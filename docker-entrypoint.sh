@@ -1,10 +1,8 @@
 #!/bin/sh
 set -e
 
-# Cache config, route, dan view biar loading enteng
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+# Bersihkan cache lama (jauh lebih aman dibanding config:cache saat DB belum siap)
+php artisan optimize:clear || true
 
 # Jalankan Apache di foreground
 exec apache2-foreground
