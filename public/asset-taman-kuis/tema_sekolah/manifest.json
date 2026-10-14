@@ -1,0 +1,306 @@
+{
+ "tile": 16,
+ "scale_folder": "3x",
+ "files": {
+  "tiles/keramik.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lantai_kayu.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lapangan.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lapangan_garis_h.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lapangan_garis_v.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lapangan_garis_sudut_nw.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lapangan_garis_sudut_ne.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lapangan_garis_sudut_sw.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lapangan_garis_sudut_se.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/lapangan_garis_silang.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/paving_conblock.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/atap_genteng.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/dinding_kelas.png": {
+   "size": [
+    16,
+    32
+   ]
+  },
+  "tiles/dinding_jendela.png": {
+   "size": [
+    16,
+    32
+   ]
+  },
+  "tiles/pintu_kelas.png": {
+   "size": [
+    16,
+    32
+   ]
+  },
+  "props/papan_tulis.png": {
+   "size": [
+    52,
+    40
+   ]
+  },
+  "props/meja_kursi_siswa.png": {
+   "size": [
+    28,
+    34
+   ]
+  },
+  "props/rak_buku.png": {
+   "size": [
+    34,
+    44
+   ]
+  },
+  "props/pot_tanaman.png": {
+   "size": [
+    18,
+    28
+   ]
+  },
+  "props/ring_basket.png": {
+   "size": [
+    36,
+    60
+   ]
+  },
+  "props/sepeda.png": {
+   "size": [
+    36,
+    24
+   ]
+  },
+  "props/mading.png": {
+   "size": [
+    46,
+    40
+   ]
+  },
+  "props/gerobak_kantin.png": {
+   "size": [
+    54,
+    50
+   ]
+  },
+  "props/tempat_sampah_3_jenis.png": {
+   "size": [
+    48,
+    26
+   ]
+  },
+  "props/loker.png": {
+   "size": [
+    36,
+    40
+   ]
+  },
+  "props/bola_basket.png": {
+   "size": [
+    14,
+    14
+   ]
+  },
+  "props/bola_sepak.png": {
+   "size": [
+    14,
+    14
+   ]
+  },
+  "props/tiang_bendera_1.png": {
+   "size": [
+    24,
+    74
+   ],
+   "anim": "bendera",
+   "frame": 0
+  },
+  "props/tiang_bendera_2.png": {
+   "size": [
+    24,
+    74
+   ],
+   "anim": "bendera",
+   "frame": 1
+  },
+  "pos_kuis/pos_idle.png": {
+   "size": [
+    36,
+    54
+   ]
+  },
+  "pos_kuis/penanda_lantai_idle.png": {
+   "size": [
+    36,
+    18
+   ]
+  },
+  "pos_kuis/pos_active.png": {
+   "size": [
+    36,
+    54
+   ]
+  },
+  "pos_kuis/penanda_lantai_active.png": {
+   "size": [
+    36,
+    18
+   ]
+  },
+  "pos_kuis/pos_done.png": {
+   "size": [
+    36,
+    54
+   ]
+  },
+  "pos_kuis/penanda_lantai_done.png": {
+   "size": [
+    36,
+    18
+   ]
+  },
+  "pos_kuis/pos_locked.png": {
+   "size": [
+    36,
+    54
+   ]
+  },
+  "pos_kuis/penanda_lantai_locked.png": {
+   "size": [
+    36,
+    18
+   ]
+  },
+  "karakter/pramuka_putra.png": {
+   "size": [
+    64,
+    96
+   ],
+   "frame": [
+    16,
+    24
+   ],
+   "rows": [
+    "bawah",
+    "kiri",
+    "kanan",
+    "atas"
+   ],
+   "cols": 4
+  },
+  "karakter/pramuka_putri_hijab.png": {
+   "size": [
+    64,
+    96
+   ],
+   "frame": [
+    16,
+    24
+   ],
+   "rows": [
+    "bawah",
+    "kiri",
+    "kanan",
+    "atas"
+   ],
+   "cols": 4
+  },
+  "karakter/olahraga_putra.png": {
+   "size": [
+    64,
+    96
+   ],
+   "frame": [
+    16,
+    24
+   ],
+   "rows": [
+    "bawah",
+    "kiri",
+    "kanan",
+    "atas"
+   ],
+   "cols": 4
+  },
+  "karakter/olahraga_putri.png": {
+   "size": [
+    64,
+    96
+   ],
+   "frame": [
+    16,
+    24
+   ],
+   "rows": [
+    "bawah",
+    "kiri",
+    "kanan",
+    "atas"
+   ],
+   "cols": 4
+  },
+  "karakter/bayangan.png": {
+   "size": [
+    16,
+    6
+   ]
+  }
+ }
+}

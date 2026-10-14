@@ -1,0 +1,580 @@
+{
+ "tile": 16,
+ "scale_folder": "3x",
+ "files": {
+  "tiles/pasir_1.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/pasir_2.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/pasir_3.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/pasir_kerang.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/pasir_jejak_kaki.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/pasir_basah.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/laut_1.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "laut",
+   "frame": 0
+  },
+  "tiles/laut_dalam_1.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "laut_dalam",
+   "frame": 0
+  },
+  "tiles/laut_2.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "laut",
+   "frame": 1
+  },
+  "tiles/laut_dalam_2.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "laut_dalam",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame1/nw.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/n.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/ne.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/w.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/c.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/e.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/sw.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/s.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/se.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/inw.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/ine.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/isw.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame1/ise.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 0
+  },
+  "tiles/tepi_ombak/frame2/nw.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/n.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/ne.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/w.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/c.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/e.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/sw.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/s.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/se.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/inw.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/ine.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/isw.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/tepi_ombak/frame2/ise.png": {
+   "size": [
+    16,
+    16
+   ],
+   "anim": "ombak",
+   "frame": 1
+  },
+  "tiles/dermaga_vertikal.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "tiles/dermaga_horizontal.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "props/pohon_kelapa.png": {
+   "size": [
+    40,
+    56
+   ]
+  },
+  "props/pohon_kelapa_miring.png": {
+   "size": [
+    40,
+    56
+   ]
+  },
+  "props/payung_pantai_merah.png": {
+   "size": [
+    34,
+    36
+   ]
+  },
+  "props/payung_pantai_biru.png": {
+   "size": [
+    34,
+    36
+   ]
+  },
+  "props/kursi_pantai.png": {
+   "size": [
+    20,
+    28
+   ]
+  },
+  "props/kursi_pantai_oranye.png": {
+   "size": [
+    20,
+    28
+   ]
+  },
+  "props/handuk_kuning.png": {
+   "size": [
+    18,
+    28
+   ]
+  },
+  "props/handuk_pink.png": {
+   "size": [
+    18,
+    28
+   ]
+  },
+  "props/istana_pasir.png": {
+   "size": [
+    28,
+    24
+   ]
+  },
+  "props/bola_pantai.png": {
+   "size": [
+    14,
+    14
+   ]
+  },
+  "props/bintang_laut.png": {
+   "size": [
+    14,
+    14
+   ]
+  },
+  "props/kerang.png": {
+   "size": [
+    12,
+    10
+   ]
+  },
+  "props/batu_karang.png": {
+   "size": [
+    26,
+    18
+   ]
+  },
+  "props/perahu.png": {
+   "size": [
+    54,
+    28
+   ]
+  },
+  "props/pelampung.png": {
+   "size": [
+    16,
+    16
+   ]
+  },
+  "props/menara_penjaga_pantai.png": {
+   "size": [
+    38,
+    58
+   ]
+  },
+  "props/papan_selancar.png": {
+   "size": [
+    14,
+    36
+   ]
+  },
+  "props/papan_selancar_merah.png": {
+   "size": [
+    14,
+    36
+   ]
+  },
+  "props/ember_sekop.png": {
+   "size": [
+    18,
+    16
+   ]
+  },
+  "props/peti_harta.png": {
+   "size": [
+    20,
+    18
+   ]
+  },
+  "props/peti_harta_terbuka.png": {
+   "size": [
+    20,
+    18
+   ]
+  },
+  "props/kios_es_kelapa.png": {
+   "size": [
+    54,
+    54
+   ]
+  },
+  "props/kepiting_1.png": {
+   "size": [
+    18,
+    14
+   ],
+   "anim": "kepiting",
+   "frame": 0
+  },
+  "props/api_unggun_1.png": {
+   "size": [
+    20,
+    22
+   ],
+   "anim": "api_unggun",
+   "frame": 0
+  },
+  "props/kepiting_2.png": {
+   "size": [
+    18,
+    14
+   ],
+   "anim": "kepiting",
+   "frame": 1
+  },
+  "props/api_unggun_2.png": {
+   "size": [
+    20,
+    22
+   ],
+   "anim": "api_unggun",
+   "frame": 1
+  },
+  "pos_kuis/pos_idle.png": {
+   "size": [
+    36,
+    54
+   ]
+  },
+  "pos_kuis/penanda_lantai_idle.png": {
+   "size": [
+    36,
+    18
+   ]
+  },
+  "pos_kuis/pos_active.png": {
+   "size": [
+    36,
+    54
+   ]
+  },
+  "pos_kuis/penanda_lantai_active.png": {
+   "size": [
+    36,
+    18
+   ]
+  },
+  "pos_kuis/pos_done.png": {
+   "size": [
+    36,
+    54
+   ]
+  },
+  "pos_kuis/penanda_lantai_done.png": {
+   "size": [
+    36,
+    18
+   ]
+  },
+  "pos_kuis/pos_locked.png": {
+   "size": [
+    36,
+    54
+   ]
+  },
+  "pos_kuis/penanda_lantai_locked.png": {
+   "size": [
+    36,
+    18
+   ]
+  },
+  "karakter/santai_putra_1.png": {
+   "size": [
+    64,
+    96
+   ],
+   "frame": [
+    16,
+    24
+   ],
+   "rows": [
+    "bawah",
+    "kiri",
+    "kanan",
+    "atas"
+   ],
+   "cols": 4
+  },
+  "karakter/santai_putra_2.png": {
+   "size": [
+    64,
+    96
+   ],
+   "frame": [
+    16,
+    24
+   ],
+   "rows": [
+    "bawah",
+    "kiri",
+    "kanan",
+    "atas"
+   ],
+   "cols": 4
+  },
+  "karakter/santai_putri_1.png": {
+   "size": [
+    64,
+    96
+   ],
+   "frame": [
+    16,
+    24
+   ],
+   "rows": [
+    "bawah",
+    "kiri",
+    "kanan",
+    "atas"
+   ],
+   "cols": 4
+  },
+  "karakter/santai_putri_hijab.png": {
+   "size": [
+    64,
+    96
+   ],
+   "frame": [
+    16,
+    24
+   ],
+   "rows": [
+    "bawah",
+    "kiri",
+    "kanan",
+    "atas"
+   ],
+   "cols": 4
+  },
+  "karakter/bayangan.png": {
+   "size": [
+    16,
+    6
+   ]
+  }
+ }
+}
