@@ -1,4 +1,4 @@
-FROM php:8.2-apache
+FROM php:8.3-apache
 
 # Install dependency sistem dan ekstensi PHP yang dibutuhin Laravel
 RUN apt-get update && apt-get install -y \
