@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\Subject;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +18,8 @@ class QuizController extends Controller
      */
     public function index(Request $request)
     {
-        $userId = Auth::id() ?? User::first()?->id;
         $currentUser = Auth::user();
+        $userId = Auth::id();
 
         // 1. Jalankan auto-purge: Hapus permanen soal yang telah berada di arsip lebih dari 30 hari
         Quiz::onlyTrashed()
@@ -183,7 +182,7 @@ class QuizController extends Controller
 
         return DB::transaction(function () use ($validated, $request) {
             $quiz = Quiz::create([
-                'user_id' => Auth::id() ?? User::first()?->id,
+                'user_id' => Auth::id(),
                 'title' => $validated['title'],
                 'subject' => $validated['subject'] ?? 'umum',
                 'grade' => $validated['grade'] ?? '7',

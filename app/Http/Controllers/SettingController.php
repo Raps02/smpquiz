@@ -14,12 +14,9 @@ use Illuminate\View\View;
 
 class SettingController extends Controller
 {
-    /**
-     * Tampilkan halaman pengaturan akun & preferensi kuis.
-     */
     public function index(): View
     {
-        $user = Auth::user() ?? User::where('role', 'guru')->first() ?? User::first();
+        $user = Auth::user();
         $allSubjects = Subject::orderBy('name')->get();
         $approvedSubjects = $user ? $user->approvedSubjects()->get() : collect();
         $pendingSubjects = $user ? $user->pendingSubjects()->get() : collect();
@@ -33,7 +30,7 @@ class SettingController extends Controller
     public function updateProfile(Request $request): RedirectResponse
     {
         /** @var User $user */
-        $user = Auth::user() ?? User::firstOrFail();
+        $user = Auth::user();
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -74,7 +71,7 @@ class SettingController extends Controller
     public function destroyAvatar(): RedirectResponse
     {
         /** @var User $user */
-        $user = Auth::user() ?? User::firstOrFail();
+        $user = Auth::user();
 
         if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
             Storage::disk('public')->delete($user->avatar);
@@ -93,7 +90,7 @@ class SettingController extends Controller
     public function updatePassword(Request $request): RedirectResponse
     {
         /** @var User $user */
-        $user = Auth::user() ?? User::firstOrFail();
+        $user = Auth::user();
 
         $request->validate([
             'current_password' => ['required', 'string'],
@@ -122,7 +119,7 @@ class SettingController extends Controller
     public function requestSubject(Request $request): RedirectResponse
     {
         /** @var User $user */
-        $user = Auth::user() ?? User::firstOrFail();
+        $user = Auth::user();
 
         $validated = $request->validate([
             'subject_id' => ['required', 'exists:subjects,id'],
@@ -164,7 +161,7 @@ class SettingController extends Controller
     public function cancelSubjectRequest(Subject $subject): RedirectResponse
     {
         /** @var User $user */
-        $user = Auth::user() ?? User::firstOrFail();
+        $user = Auth::user();
 
         $user->subjects()->detach($subject->id);
 

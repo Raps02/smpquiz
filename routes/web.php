@@ -60,62 +60,63 @@ Route::post('/game/{room_code}/trigger-sabotage', [StudentGameController::class,
 Route::post('/game/{room_code}/resolve-sabotage', [StudentGameController::class, 'resolveSabotage'])->name('game.resolve_sabotage');
 Route::post('/game/{room_code}/emergency-meeting', [StudentGameController::class, 'callEmergencyMeeting'])->name('game.emergency_meeting');
 
-// 4. Panel Dashboard & Modul Pengajar
-// (Mendukung preview UI/UX dan autentikasi resmi)
-Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+// 4. Panel Dashboard & Modul Pengajar (Wajib Login)
+Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-Route::get('/games', [GameController::class, 'index'])->name('games.index');
+    Route::get('/games', [GameController::class, 'index'])->name('games.index');
 
-Route::get('/games/arena', function () {
-    return view('games.arena');
-})->name('games.arena');
+    Route::get('/games/arena', function () {
+        return view('games.arena');
+    })->name('games.arena');
 
-Route::get('/games/play', function () {
-    return view('games.arena');
-})->name('games.play');
+    Route::get('/games/play', function () {
+        return view('games.arena');
+    })->name('games.play');
 
-Route::get('/quiz', [QuizController::class, 'index'])->name('quiz.index');
-Route::get('/quiz/create', [QuizController::class, 'create'])->name('quiz.create');
-Route::post('/quiz', [QuizController::class, 'store'])->name('quiz.store');
-Route::get('/quiz/{quiz}/edit', [QuizController::class, 'edit'])->name('quiz.edit');
-Route::put('/quiz/{quiz}', [QuizController::class, 'update'])->name('quiz.update');
-Route::delete('/quiz/{quiz}', [QuizController::class, 'destroy'])->name('quiz.destroy');
-Route::post('/quiz/{id}/restore', [QuizController::class, 'restore'])->name('quiz.restore');
-Route::delete('/quiz/{id}/force', [QuizController::class, 'forceDelete'])->name('quiz.forceDelete');
-Route::get('/quiz/template/excel', [QuizController::class, 'downloadExcelTemplate'])->name('quiz.template.excel');
-Route::post('/quiz/ai-generate', [QuizController::class, 'aiGenerate'])->name('quiz.ai.generate');
-Route::post('/quiz/import-excel', [QuizController::class, 'importExcel'])->name('quiz.import.excel');
+    Route::get('/quiz', [QuizController::class, 'index'])->name('quiz.index');
+    Route::get('/quiz/create', [QuizController::class, 'create'])->name('quiz.create');
+    Route::post('/quiz', [QuizController::class, 'store'])->name('quiz.store');
+    Route::get('/quiz/{quiz}/edit', [QuizController::class, 'edit'])->name('quiz.edit');
+    Route::put('/quiz/{quiz}', [QuizController::class, 'update'])->name('quiz.update');
+    Route::delete('/quiz/{quiz}', [QuizController::class, 'destroy'])->name('quiz.destroy');
+    Route::post('/quiz/{id}/restore', [QuizController::class, 'restore'])->name('quiz.restore');
+    Route::delete('/quiz/{id}/force', [QuizController::class, 'forceDelete'])->name('quiz.forceDelete');
+    Route::get('/quiz/template/excel', [QuizController::class, 'downloadExcelTemplate'])->name('quiz.template.excel');
+    Route::post('/quiz/ai-generate', [QuizController::class, 'aiGenerate'])->name('quiz.ai.generate');
+    Route::post('/quiz/import-excel', [QuizController::class, 'importExcel'])->name('quiz.import.excel');
 
-Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
 
-Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
+    Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
 
-Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
-Route::post('/settings/profile', [SettingController::class, 'updateProfile'])->name('settings.profile.update');
-Route::delete('/settings/avatar', [SettingController::class, 'destroyAvatar'])->name('settings.avatar.destroy');
-Route::post('/settings/password', [SettingController::class, 'updatePassword'])->name('settings.password.update');
-Route::post('/settings/request-subject', [SettingController::class, 'requestSubject'])->name('settings.subject.request');
-Route::delete('/settings/cancel-subject/{subject}', [SettingController::class, 'cancelSubjectRequest'])->name('settings.subject.cancel');
+    Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
+    Route::post('/settings/profile', [SettingController::class, 'updateProfile'])->name('settings.profile.update');
+    Route::delete('/settings/avatar', [SettingController::class, 'destroyAvatar'])->name('settings.avatar.destroy');
+    Route::post('/settings/password', [SettingController::class, 'updatePassword'])->name('settings.password.update');
+    Route::post('/settings/request-subject', [SettingController::class, 'requestSubject'])->name('settings.subject.request');
+    Route::delete('/settings/cancel-subject/{subject}', [SettingController::class, 'cancelSubjectRequest'])->name('settings.subject.cancel');
 
-// 5. Kelola Sesi Kuis & Layar Proyektor Guru
-Route::post('/session', [SessionController::class, 'store'])->name('session.store');
-Route::get('/session/{room_code}/lobby', [SessionController::class, 'lobby'])->name('session.lobby');
-Route::get('/session/{room_code}/monitor', [SessionController::class, 'lobby'])->name('game.teacher-monitor');
-Route::get('/session/{room_code}/participants', [SessionController::class, 'getParticipants'])->name('session.participants');
-Route::match(['delete', 'post'], '/session/{room_code}/kick-participant', [SessionController::class, 'removeParticipant'])->name('session.participants.kick');
-Route::post('/session/{room_code}/toggle-lock', [SessionController::class, 'toggleLock'])->name('session.toggle_lock');
-Route::post('/session/{room_code}/start', [SessionController::class, 'start'])->name('session.start');
-Route::post('/session/{room_code}/close', [SessionController::class, 'close'])->name('session.close');
-Route::post('/session/{room_code}/groups/divide-random', [SessionController::class, 'divideGroupsRandom'])->name('session.groups.random');
-Route::post('/session/{room_code}/groups/enable-choice', [SessionController::class, 'enableGroupChoice'])->name('session.groups.enable_choice');
-Route::post('/session/{room_code}/groups/move-participant', [SessionController::class, 'moveParticipantGroup'])->name('session.groups.move_participant');
-Route::post('/session/{room_code}/groups/reset', [SessionController::class, 'resetGroups'])->name('session.groups.reset');
+    // 5. Kelola Sesi Kuis & Layar Proyektor Guru
+    Route::post('/session', [SessionController::class, 'store'])->name('session.store');
+    Route::get('/session/{room_code}/lobby', [SessionController::class, 'lobby'])->name('session.lobby');
+    Route::get('/session/{room_code}/monitor', [SessionController::class, 'lobby'])->name('game.teacher-monitor');
+    Route::get('/session/{room_code}/participants', [SessionController::class, 'getParticipants'])->name('session.participants');
+    Route::match(['delete', 'post'], '/session/{room_code}/kick-participant', [SessionController::class, 'removeParticipant'])->name('session.participants.kick');
+    Route::post('/session/{room_code}/toggle-lock', [SessionController::class, 'toggleLock'])->name('session.toggle_lock');
+    Route::post('/session/{room_code}/start', [SessionController::class, 'start'])->name('session.start');
+    Route::post('/session/{room_code}/close', [SessionController::class, 'close'])->name('session.close');
+    Route::post('/session/{room_code}/groups/divide-random', [SessionController::class, 'divideGroupsRandom'])->name('session.groups.random');
+    Route::post('/session/{room_code}/groups/enable-choice', [SessionController::class, 'enableGroupChoice'])->name('session.groups.enable_choice');
+    Route::post('/session/{room_code}/groups/move-participant', [SessionController::class, 'moveParticipantGroup'])->name('session.groups.move_participant');
+    Route::post('/session/{room_code}/groups/reset', [SessionController::class, 'resetGroups'])->name('session.groups.reset');
 
-Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
+});
 
 // 6. Panel Administrator (CRUD Mata Pelajaran & Kelola Akun)
-Route::middleware(['admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     // Kelola Mata Pelajaran
     Route::get('/subjects', [SubjectController::class, 'index'])->name('subjects.index');
     Route::post('/subjects', [SubjectController::class, 'store'])->name('subjects.store');

@@ -33,8 +33,7 @@ class AuthController extends Controller
         // Otomatis login akun yang baru dibuat
         Auth::login($user);
 
-        // Redirect dengan session flash agar modal terbuka
-        return redirect()->route('register')->with('success', 'Akun pengajar berhasil dibuat. Mengalihkan ke dashboard...');
+        return redirect()->route('dashboard')->with('success', 'Akun pengajar berhasil dibuat. Selamat datang di Portal Kuis!');
     }
 
     // --- PROSES LOGIN ---

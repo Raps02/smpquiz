@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\SessionParticipant;
+use App\Models\Subject;
+use App\Models\User;
 use Database\Seeders\EducationalDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -13,10 +15,32 @@ class UiViewsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected User $teacher;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(EducationalDataSeeder::class);
+        $this->teacher = User::where('role', 'guru')->first() ?? User::first();
+
+        $subject = Subject::firstOrCreate(['name' => 'IPA (Fisika) - Kelas 8 SMP']);
+        if (! $this->teacher->subjects()->where('subjects.id', $subject->id)->exists()) {
+            $this->teacher->subjects()->attach($subject->id, ['status' => 'approved']);
+        }
+
+        $subjectMtk = Subject::firstOrCreate(['name' => 'Matematika - Kelas 7']);
+        if (! $this->teacher->subjects()->where('subjects.id', $subjectMtk->id)->exists()) {
+            $this->teacher->subjects()->attach($subjectMtk->id, ['status' => 'approved']);
+        }
+
+        foreach (Quiz::pluck('subject')->unique() as $subName) {
+            if ($subName) {
+                $s = Subject::firstOrCreate(['name' => $subName]);
+                if (! $this->teacher->subjects()->where('subjects.id', $s->id)->exists()) {
+                    $this->teacher->subjects()->attach($s->id, ['status' => 'approved']);
+                }
+            }
+        }
     }
 
     /**
@@ -50,12 +74,23 @@ class UiViewsTest extends TestCase
         $response->assertSee('Daftar Akun Pengajar');
     }
 
+    public function test_guest_cannot_access_protected_teacher_routes(): void
+    {
+        $this->get('/dashboard')->assertRedirect(route('login'));
+        $this->get('/games')->assertRedirect(route('login'));
+        $this->get('/quiz')->assertRedirect(route('login'));
+        $this->get('/reports')->assertRedirect(route('login'));
+        $this->get('/sessions')->assertRedirect(route('login'));
+        $this->get('/settings')->assertRedirect(route('login'));
+        $this->get('/session/682910/lobby')->assertRedirect(route('login'));
+    }
+
     /**
      * Test Dashboard page renders successfully.
      */
     public function test_dashboard_page_renders_successfully(): void
     {
-        $response = $this->get('/dashboard');
+        $response = $this->actingAs($this->teacher)->get('/dashboard');
         $response->assertStatus(200);
         $response->assertSee('Ringkasan Aktivitas');
     }
@@ -65,7 +100,7 @@ class UiViewsTest extends TestCase
      */
     public function test_games_selection_page_renders_successfully(): void
     {
-        $response = $this->get('/games');
+        $response = $this->actingAs($this->teacher)->get('/games');
         $response->assertStatus(200);
         $response->assertSee('Pilihan Kuis & Game Edukasi');
         $response->assertSee('Format Kuis');
@@ -104,7 +139,7 @@ class UiViewsTest extends TestCase
      */
     public function test_quiz_bank_page_renders_successfully(): void
     {
-        $response = $this->get('/quiz');
+        $response = $this->actingAs($this->teacher)->get('/quiz');
         $response->assertStatus(200);
         $response->assertSee('Bank Soal Kuis');
     }
@@ -114,7 +149,7 @@ class UiViewsTest extends TestCase
      */
     public function test_quiz_create_page_renders_successfully(): void
     {
-        $response = $this->get('/quiz/create');
+        $response = $this->actingAs($this->teacher)->get('/quiz/create');
         $response->assertStatus(200);
         $response->assertSee('Editor & Generator Soal');
     }
@@ -124,7 +159,7 @@ class UiViewsTest extends TestCase
      */
     public function test_quiz_excel_template_download(): void
     {
-        $response = $this->get('/quiz/template/excel');
+        $response = $this->actingAs($this->teacher)->get('/quiz/template/excel');
         $response->assertStatus(200);
         $response->assertHeader('Content-Disposition', 'attachment; filename="format-contoh-soal-kuis-smp.csv"');
     }
@@ -134,7 +169,7 @@ class UiViewsTest extends TestCase
      */
     public function test_quiz_ai_generator_endpoint(): void
     {
-        $response = $this->postJson('/quiz/ai-generate', [
+        $response = $this->actingAs($this->teacher)->postJson('/quiz/ai-generate', [
             'subject' => 'IPA (Fisika) - Kelas 8 SMP',
             'topic' => 'Hukum Newton tentang Gerak',
             'notes' => 'Fokus Hukum Newton I dan II',
@@ -166,7 +201,7 @@ class UiViewsTest extends TestCase
      */
     public function test_reports_page_renders_successfully(): void
     {
-        $response = $this->get('/reports');
+        $response = $this->actingAs($this->teacher)->get('/reports');
         $response->assertStatus(200);
         $response->assertSee('Laporan Nilai');
     }
@@ -176,7 +211,7 @@ class UiViewsTest extends TestCase
      */
     public function test_sessions_page_renders_successfully(): void
     {
-        $response = $this->get('/sessions');
+        $response = $this->actingAs($this->teacher)->get('/sessions');
         $response->assertStatus(200);
         $response->assertSee('Riwayat Sesi Kuis');
     }
@@ -186,7 +221,7 @@ class UiViewsTest extends TestCase
      */
     public function test_settings_page_renders_successfully(): void
     {
-        $response = $this->get('/settings');
+        $response = $this->actingAs($this->teacher)->get('/settings');
         $response->assertStatus(200);
         $response->assertSee('Pengaturan & Preferensi');
     }
@@ -196,7 +231,7 @@ class UiViewsTest extends TestCase
      */
     public function test_session_lobby_page_renders_successfully(): void
     {
-        $response = $this->get('/session/682910/lobby');
+        $response = $this->actingAs($this->teacher)->get('/session/682910/lobby');
         $response->assertStatus(200);
         $response->assertSee('Lobi Layar Proyektor');
     }
@@ -216,12 +251,12 @@ class UiViewsTest extends TestCase
      */
     public function test_unity_game_arena_page_renders_successfully(): void
     {
-        $response = $this->get('/games/arena');
+        $response = $this->actingAs($this->teacher)->get('/games/arena');
         $response->assertStatus(200);
         $response->assertSee('Arena Game Unity 3D');
         $response->assertSee('webgl-build.loader.js');
 
-        $playResponse = $this->get('/games/play');
+        $playResponse = $this->actingAs($this->teacher)->get('/games/play');
         $playResponse->assertStatus(200);
         $playResponse->assertSee('Arena Game Unity 3D');
     }
@@ -231,7 +266,7 @@ class UiViewsTest extends TestCase
      */
     public function test_quiz_store_saves_quiz_and_questions_to_database(): void
     {
-        $response = $this->postJson('/quiz', [
+        $response = $this->actingAs($this->teacher)->postJson('/quiz', [
             'title' => 'Kuis Uji Coba Matematika',
             'subject' => 'Matematika - Kelas 7',
             'grade' => '7',
@@ -269,7 +304,7 @@ class UiViewsTest extends TestCase
         $quiz = Quiz::first();
         $this->assertNotNull($quiz);
 
-        $response = $this->get(route('quiz.edit', $quiz->id));
+        $response = $this->actingAs($this->teacher)->get(route('quiz.edit', $quiz->id));
         $response->assertStatus(200);
         $response->assertSee($quiz->title);
     }
@@ -282,7 +317,7 @@ class UiViewsTest extends TestCase
         $quiz = Quiz::first();
         $this->assertNotNull($quiz);
 
-        $response = $this->putJson(route('quiz.update', $quiz->id), [
+        $response = $this->actingAs($this->teacher)->putJson(route('quiz.update', $quiz->id), [
             'title' => 'Judul Kuis Diperbarui',
             'subject' => $quiz->subject,
             'grade' => '8',
@@ -323,7 +358,7 @@ class UiViewsTest extends TestCase
      */
     public function test_reports_csv_export(): void
     {
-        $response = $this->get('/reports/export');
+        $response = $this->actingAs($this->teacher)->get('/reports/export');
         $response->assertStatus(200);
         $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
     }
@@ -333,10 +368,10 @@ class UiViewsTest extends TestCase
      */
     public function test_logout_redirects_cleanly(): void
     {
-        $response = $this->post('/logout');
+        $response = $this->actingAs($this->teacher)->post('/logout');
         $response->assertRedirect(route('login'));
 
-        $getResponse = $this->get('/logout');
+        $getResponse = $this->actingAs($this->teacher)->get('/logout');
         $getResponse->assertRedirect(route('login'));
     }
 
@@ -351,7 +386,7 @@ class UiViewsTest extends TestCase
         $participant = SessionParticipant::where('game_session_id', $session->id)->first();
         $this->assertNotNull($participant);
 
-        $response = $this->postJson("/session/{$session->room_code}/kick-participant", [
+        $response = $this->actingAs($this->teacher)->postJson("/session/{$session->room_code}/kick-participant", [
             'participant_id' => $participant->id,
         ]);
 
@@ -437,7 +472,7 @@ class UiViewsTest extends TestCase
     public function test_lobby_renders_copy_elements_and_participant_avatar(): void
     {
         $session = GameSession::where('room_code', '682910')->first();
-        $response = $this->get("/session/{$session->room_code}/lobby");
+        $response = $this->actingAs($this->teacher)->get("/session/{$session->room_code}/lobby");
 
         $response->assertStatus(200);
         $response->assertSee('btnCopyJoinLink');
@@ -467,7 +502,7 @@ class UiViewsTest extends TestCase
      */
     public function test_games_index_lists_among_us_card(): void
     {
-        $response = $this->get('/games');
+        $response = $this->actingAs($this->teacher)->get('/games');
 
         $response->assertStatus(200);
         $response->assertSee('Among Us: Task to Quiz');

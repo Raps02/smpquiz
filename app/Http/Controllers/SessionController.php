@@ -6,7 +6,6 @@ use App\Models\Classroom;
 use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\SessionParticipant;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +20,7 @@ class SessionController extends Controller
     public function index(Request $request): View
     {
         $currentUser = Auth::user();
-        $userId = Auth::id() ?? User::first()?->id;
+        $userId = Auth::id();
 
         $query = GameSession::with('participants')->latest();
 
@@ -79,7 +78,7 @@ class SessionController extends Controller
         ]);
 
         $currentUser = Auth::user();
-        $userId = Auth::id() ?? User::first()?->id;
+        $userId = Auth::id();
 
         // Aturan 1: Guru hanya boleh memiliki maksimal 1 sesi aktif (waiting atau playing).
         // Admin dikecualikan (dapat membuat lebih dari 1 sesi).
@@ -191,7 +190,7 @@ class SessionController extends Controller
             ];
         }
 
-        $user = Auth::user() ?? User::where('role', 'guru')->first() ?? User::first();
+        $user = Auth::user();
 
         $participants = $session instanceof GameSession
             ? $session->participants()->latest()->get()

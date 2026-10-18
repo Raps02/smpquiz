@@ -1,5 +1,5 @@
 @php
-    $currentUser = Auth::user() ?? (isset($user) && $user ? $user : (\App\Models\User::where('role', 'guru')->first() ?? \App\Models\User::first()));
+    $currentUser = Auth::user() ?? ($user ?? null);
     $userName = $currentUser?->name ?? 'Pengajar';
     $userEmail = $currentUser?->email ?? 'pengajar@smpip.sch.id';
     $userRole = $currentUser?->role ?? 'guru';

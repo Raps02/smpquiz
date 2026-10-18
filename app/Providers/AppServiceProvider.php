@@ -2,9 +2,8 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\URL;
-use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,18 +23,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if (config('app.env') === 'production') {
-        URL::forceScheme('https');
-    }
+            URL::forceScheme('https');
+        }
         View::composer('*', function ($view) {
-            if (Auth::check()) {
-                $currentUser = Auth::user();
-            } else {
-                try {
-                    $currentUser = User::where('role', 'guru')->first() ?? User::first();
-                } catch (\Throwable $e) {
-                    $currentUser = null;
-                }
-            }
+            $currentUser = Auth::user();
 
             if (! $view->offsetExists('user') && $currentUser) {
                 $view->with('user', $currentUser);

@@ -19,8 +19,8 @@ class ReportController extends Controller
      */
     public function index(Request $request): View
     {
-        $userId = Auth::id() ?? 1;
         $currentUser = Auth::user();
+        $userId = Auth::id();
 
         $baseSessionsQuery = GameSession::query();
         if (! $currentUser || $currentUser->role !== 'admin') {

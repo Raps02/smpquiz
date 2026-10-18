@@ -157,7 +157,7 @@ class StudentGameController extends Controller
             'student_name' => trim($validated['student_name']),
             'avatar' => $validated['avatar'],
             'score' => 0,
-            'team' => $teamNumber,
+            'team' => $teamNumber ?? 0,
         ]);
 
         // Simpan ke session browser siswa

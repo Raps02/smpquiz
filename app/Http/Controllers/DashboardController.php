@@ -5,25 +5,19 @@ namespace App\Http\Controllers;
 use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\SessionParticipant;
-use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
     public function index()
     {
-        $user = Auth::user() ?? User::where('role', 'guru')->first() ?? User::first();
+        $user = Auth::user();
 
         if (! $user) {
-            $user = (object) [
-                'id' => 1,
-                'name' => 'Pengajar',
-                'email' => 'pengajar@smpip.sch.id',
-                'role' => 'guru',
-            ];
+            return redirect()->route('login');
         }
 
-        $userId = $user->id ?? 1;
+        $userId = $user->id;
         $userRole = $user->role ?? 'guru';
 
         // Query metrik riil dari database SESUAI AKUN MASING-MASING
