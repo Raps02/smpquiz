@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\GameSessionFinished;
 use App\Models\Classroom;
 use App\Models\GameSession;
 use App\Models\Quiz;
@@ -247,6 +248,10 @@ class SessionController extends Controller
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
+        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
         $participantId = $request->input('participant_id', $request->route('participant_id'));
 
         $participant = SessionParticipant::where('game_session_id', $session->id)
@@ -320,6 +325,12 @@ class SessionController extends Controller
         }
 
         $session->update(['status' => 'finished']);
+
+        try {
+            broadcast(new GameSessionFinished($roomCode));
+        } catch (\Throwable $e) {
+            // Abaikan jika server reverb belum dinyalakan saat testing lokal
+        }
 
         return redirect()->route('dashboard')
             ->with('success', 'Sesi permainan telah ditutup.');

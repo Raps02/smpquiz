@@ -72,6 +72,17 @@ class QuizController extends Controller
      */
     public function destroy(Quiz $quiz)
     {
+        $currentUser = Auth::user();
+        if ($quiz->user_id !== $currentUser->id && $currentUser->role !== 'admin') {
+            if (request()->wantsJson() || request()->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak akses untuk menghapus paket soal ini.',
+                ], 403);
+            }
+            abort(403, 'Anda tidak memiliki hak akses untuk menghapus paket soal ini.');
+        }
+
         $title = $quiz->title;
         $quiz->delete();
 
@@ -91,6 +102,17 @@ class QuizController extends Controller
     public function restore($id)
     {
         $quiz = Quiz::onlyTrashed()->findOrFail($id);
+        $currentUser = Auth::user();
+        if ($quiz->user_id !== $currentUser->id && $currentUser->role !== 'admin') {
+            if (request()->wantsJson() || request()->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak akses untuk memulihkan paket soal ini.',
+                ], 403);
+            }
+            abort(403, 'Anda tidak memiliki hak akses untuk memulihkan paket soal ini.');
+        }
+
         $title = $quiz->title;
         $quiz->restore();
 
@@ -110,6 +132,17 @@ class QuizController extends Controller
     public function forceDelete($id)
     {
         $quiz = Quiz::onlyTrashed()->findOrFail($id);
+        $currentUser = Auth::user();
+        if ($quiz->user_id !== $currentUser->id && $currentUser->role !== 'admin') {
+            if (request()->wantsJson() || request()->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak akses untuk menghapus permanen paket soal ini.',
+                ], 403);
+            }
+            abort(403, 'Anda tidak memiliki hak akses untuk menghapus permanen paket soal ini.');
+        }
+
         $title = $quiz->title;
         $quiz->forceDelete();
 
@@ -235,6 +268,10 @@ class QuizController extends Controller
     {
         $currentUser = Auth::user();
 
+        if ($quiz->user_id !== $currentUser->id && $currentUser->role !== 'admin') {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengedit paket soal ini.');
+        }
+
         if (! $currentUser || $currentUser->role === 'admin') {
             $subjects = Subject::orderBy('name')->get();
         } else {
@@ -257,6 +294,18 @@ class QuizController extends Controller
      */
     public function update(Request $request, Quiz $quiz)
     {
+        $currentUser = Auth::user();
+
+        if ($quiz->user_id !== $currentUser->id && $currentUser->role !== 'admin') {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki hak akses untuk mengubah paket soal ini.',
+                ], 403);
+            }
+            abort(403, 'Anda tidak memiliki hak akses untuk mengubah paket soal ini.');
+        }
+
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'subject' => ['nullable', 'string', 'max:100'],
@@ -580,41 +629,75 @@ class QuizController extends Controller
     }
 
     /**
-     * Endpoint Parser Import Excel / CSV
+     * Endpoint Parser Import Excel / CSV yang diperketat dari ancaman:
+     * - CSV / Formula Injection (CWE-1236)
+     * - File Injection & Executable scripts
+     * - Stored XSS
+     * - SSRF / Invalid Image schemes
+     * - Resource Exhaustion (DoS / Memory limit)
      */
     public function importExcel(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|max:5120', // Max 5MB
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'], // Maksimal 2MB, format teks/csv
+        ], [
+            'file.required' => 'File CSV soal wajib diunggah.',
+            'file.file' => 'File yang diunggah tidak valid.',
+            'file.mimes' => 'Format file wajib berupa file .csv atau .txt.',
+            'file.max' => 'Ukuran file CSV maksimal 2 MB.',
         ]);
 
         $file = $request->file('file');
-        $extension = strtolower($file->getClientOriginalExtension());
+        $realPath = $file->getRealPath();
 
-        if (! in_array($extension, ['csv', 'txt', 'xls', 'xlsx'])) {
+        if (! $realPath || ! is_readable($realPath)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Format file wajib berupa .csv, .xls, atau .xlsx',
+                'message' => 'Gagal membaca file yang diunggah.',
             ], 422);
         }
 
-        $questions = [];
-        $rows = [];
+        // Inspeksi keamanan: Blokir file yang mengandung script PHP, tag eksekusi, atau null-byte
+        $sample = file_get_contents($realPath, false, null, 0, 8192);
+        if ($sample !== false) {
+            if (
+                str_contains($sample, '<?php') ||
+                str_contains($sample, '<?=') ||
+                str_contains($sample, '<%') ||
+                str_contains($sample, "\0") ||
+                preg_match('/<script\b[^>]*>/i', $sample)
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'File ditolak karena terindikasi mengandung script atau payload yang tidak aman.',
+                ], 422);
+            }
+        }
 
-        // Baca file CSV/Text
-        if (($handle = fopen($file->getRealPath(), 'r')) !== false) {
-            // Hilangkan BOM jika ada
+        $questions = [];
+
+        // Baca file CSV/Text secara streaming
+        if (($handle = fopen($realPath, 'r')) !== false) {
+            // Hilangkan UTF-8 BOM jika ada
             $bom = fread($handle, 3);
-            if ($bom != "\xEF\xBB\xBF") {
+            if ($bom !== "\xEF\xBB\xBF") {
                 rewind($handle);
             }
 
             $hasImageCol = false;
             $rowIndex = 0;
-            while (($data = fgetcsv($handle, 2000, ',')) !== false) {
+            $maxQuestions = 100; // Batas maksimal butir soal per impor untuk mencegah DoS
+
+            while (($data = fgetcsv($handle, 4000, ',')) !== false) {
                 $rowIndex++;
+
+                // Lewati baris kosong
+                if (empty($data) || (count($data) === 1 && $data[0] === null)) {
+                    continue;
+                }
+
                 if ($rowIndex === 1) {
-                    $headerRowStr = strtolower(implode(' ', $data));
+                    $headerRowStr = strtolower(implode(' ', array_filter($data)));
                     if (str_contains($headerRowStr, 'gambar') || str_contains($headerRowStr, 'image') || count($data) >= 13) {
                         $hasImageCol = true;
                     }
@@ -626,44 +709,59 @@ class QuizController extends Controller
                     continue;
                 }
 
-                $nomor = (int) ($data[0] ?? $rowIndex - 1);
-                $pertanyaan = trim($data[1] ?? '');
+                // Stop jika sudah mencapai batas maksimal soal
+                if (count($questions) >= $maxQuestions) {
+                    break;
+                }
+
+                $nomor = (int) ($data[0] ?? count($questions) + 1);
+                $pertanyaan = $this->sanitizeCsvField($data[1] ?? '', 1000);
+
+                if (empty($pertanyaan)) {
+                    continue;
+                }
 
                 if ($hasImageCol) {
-                    $gambar = trim($data[2] ?? '');
-                    $opsiA = trim($data[3] ?? '');
-                    $penjelasanA = trim($data[4] ?? 'Pilihan ini belum tepat.');
-                    $opsiB = trim($data[5] ?? '');
-                    $penjelasanB = trim($data[6] ?? 'Pilihan ini belum tepat.');
-                    $opsiC = trim($data[7] ?? '');
-                    $penjelasanC = trim($data[8] ?? 'Pilihan ini belum tepat.');
-                    $opsiD = trim($data[9] ?? '');
-                    $penjelasanD = trim($data[10] ?? 'Pilihan ini belum tepat.');
+                    $gambarRaw = trim($data[2] ?? '');
+                    $opsiA = $this->sanitizeCsvField($data[3] ?? '', 255);
+                    $penjelasanA = $this->sanitizeCsvField($data[4] ?? 'Pilihan ini belum tepat.', 1000);
+                    $opsiB = $this->sanitizeCsvField($data[5] ?? '', 255);
+                    $penjelasanB = $this->sanitizeCsvField($data[6] ?? 'Pilihan ini belum tepat.', 1000);
+                    $opsiC = $this->sanitizeCsvField($data[7] ?? '', 255);
+                    $penjelasanC = $this->sanitizeCsvField($data[8] ?? 'Pilihan ini belum tepat.', 1000);
+                    $opsiD = $this->sanitizeCsvField($data[9] ?? '', 255);
+                    $penjelasanD = $this->sanitizeCsvField($data[10] ?? 'Pilihan ini belum tepat.', 1000);
                     $kunci = strtoupper(trim($data[11] ?? 'A'));
                     $durasi = (int) ($data[12] ?? 20);
                 } else {
-                    $gambar = null;
-                    $opsiA = trim($data[2] ?? '');
-                    $penjelasanA = trim($data[3] ?? 'Pilihan ini belum tepat.');
-                    $opsiB = trim($data[4] ?? '');
-                    $penjelasanB = trim($data[5] ?? 'Pilihan ini belum tepat.');
-                    $opsiC = trim($data[6] ?? '');
-                    $penjelasanC = trim($data[7] ?? 'Pilihan ini belum tepat.');
-                    $opsiD = trim($data[8] ?? '');
-                    $penjelasanD = trim($data[9] ?? 'Pilihan ini belum tepat.');
+                    $gambarRaw = null;
+                    $opsiA = $this->sanitizeCsvField($data[2] ?? '', 255);
+                    $penjelasanA = $this->sanitizeCsvField($data[3] ?? 'Pilihan ini belum tepat.', 1000);
+                    $opsiB = $this->sanitizeCsvField($data[4] ?? '', 255);
+                    $penjelasanB = $this->sanitizeCsvField($data[5] ?? 'Pilihan ini belum tepat.', 1000);
+                    $opsiC = $this->sanitizeCsvField($data[6] ?? '', 255);
+                    $penjelasanC = $this->sanitizeCsvField($data[7] ?? 'Pilihan ini belum tepat.', 1000);
+                    $opsiD = $this->sanitizeCsvField($data[8] ?? '', 255);
+                    $penjelasanD = $this->sanitizeCsvField($data[9] ?? 'Pilihan ini belum tepat.', 1000);
                     $kunci = strtoupper(trim($data[10] ?? 'A'));
                     $durasi = (int) ($data[11] ?? 20);
                 }
 
-                if (! in_array($kunci, ['A', 'B', 'C', 'D'])) {
+                if (! in_array($kunci, ['A', 'B', 'C', 'D'], true)) {
                     $kunci = 'A';
                 }
 
+                // Sanitasi dan validasi format URL gambar (anti SSRF & protokol berbahaya)
+                $gambar = $this->sanitizeImageUrl($gambarRaw);
+
+                // Batasi durasi soal antara 5 detik sampai 300 detik
+                $durasi = max(5, min(300, $durasi));
+
                 $questions[] = [
-                    'nomor' => $nomor,
+                    'nomor' => $nomor > 0 ? $nomor : count($questions) + 1,
                     'pertanyaan' => $pertanyaan,
-                    'gambar' => $gambar ?: null,
-                    'durasi' => $durasi > 0 ? $durasi : 20,
+                    'gambar' => $gambar,
+                    'durasi' => $durasi,
                     'pilihan' => [
                         [
                             'kode' => 'A',
@@ -698,15 +796,65 @@ class QuizController extends Controller
         if (empty($questions)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Tidak ditemukan butir soal valid dalam file. Pastikan menggunakan format template yang disediakan.',
+                'message' => 'Tidak ditemukan butir soal valid dalam file. Pastikan menggunakan format template CSV yang disediakan.',
             ], 422);
         }
 
         return response()->json([
             'success' => true,
-            'message' => count($questions).' butir soal berhasil diimpor dari file!',
+            'message' => count($questions).' butir soal berhasil diimpor dengan aman dari file!',
             'questions' => $questions,
         ]);
+    }
+
+    /**
+     * Sanitasi nilai kolom teks CSV:
+     * 1. Menghapus tag HTML (Anti-Stored XSS)
+     * 2. Menetralisir CSV / Formula Injection (CWE-1236)
+     * 3. Membatasi panjang karakter
+     */
+    protected function sanitizeCsvField(?string $value, int $maxLength = 1000): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        // Hapus tag HTML
+        $clean = strip_tags(trim($value));
+
+        // Netralisir Formula / CSV Injection (jika diawali =, +, -, @, tab, newline)
+        if (preg_match('/^[\=\+\-\@\t\r]/', $clean)) {
+            $clean = "'".$clean;
+        }
+
+        return mb_substr($clean, 0, $maxLength);
+    }
+
+    /**
+     * Validasi dan sanitasi URL gambar dari file CSV (Anti SSRF / URI Scheme Injection)
+     */
+    protected function sanitizeImageUrl(?string $url): ?string
+    {
+        if (empty($url)) {
+            return null;
+        }
+
+        $url = trim($url);
+
+        // Izinkan data URL base64 gambar yang aman
+        if (preg_match('/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+\/=\s]+$/i', $url)) {
+            return $url;
+        }
+
+        // Izinkan hanya scheme HTTP dan HTTPS yang valid (blokir file://, phar://, javascript:, dsb.)
+        if (filter_var($url, FILTER_VALIDATE_URL)) {
+            $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+            if (in_array($scheme, ['http', 'https'], true)) {
+                return $url;
+            }
+        }
+
+        return null;
     }
 
     /**

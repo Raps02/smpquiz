@@ -97,6 +97,7 @@
             this.buildWorld();
             this.setupStations();
             this.setupClassmates();
+            this.initRealtimeWebSocket();
 
             // Mulai polling status room untuk deteksi ketika guru mengakhiri game
             this.startRoomStatusPolling();
@@ -294,40 +295,65 @@
             const joystickKnob = document.getElementById('touchJoystickKnob');
 
             if (joystickBase && joystickKnob) {
-                let startX, startY;
-                const maxDist = 35;
+                let activeTouchId = null;
 
                 joystickBase.addEventListener('touchstart', (e) => {
-                    const touch = e.touches[0];
+                    e.preventDefault();
+                    if (activeTouchId !== null) return;
+                    const touch = e.changedTouches[0];
+                    activeTouchId = touch.identifier;
                     const rect = joystickBase.getBoundingClientRect();
                     startX = rect.left + rect.width / 2;
                     startY = rect.top + rect.height / 2;
                     this.touchInput.active = true;
                     this.updateJoystick(touch.clientX, touch.clientY, startX, startY, maxDist, joystickKnob);
-                    e.preventDefault();
                 }, { passive: false });
 
                 window.addEventListener('touchmove', (e) => {
-                    if (!this.touchInput.active) return;
-                    const touch = e.touches[0];
-                    this.updateJoystick(touch.clientX, touch.clientY, startX, startY, maxDist, joystickKnob);
+                    if (!this.touchInput.active || activeTouchId === null) return;
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        const touch = e.changedTouches[i];
+                        if (touch.identifier === activeTouchId) {
+                            e.preventDefault();
+                            this.updateJoystick(touch.clientX, touch.clientY, startX, startY, maxDist, joystickKnob);
+                            break;
+                        }
+                    }
                 }, { passive: false });
 
-                const endTouch = () => {
-                    this.touchInput.active = false;
-                    this.touchInput.x = 0;
-                    this.touchInput.y = 0;
-                    joystickKnob.style.transform = `translate(0px, 0px)`;
+                const endTouch = (e) => {
+                    if (activeTouchId === null) return;
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        const touch = e.changedTouches[i];
+                        if (touch.identifier === activeTouchId) {
+                            this.touchInput.active = false;
+                            this.touchInput.x = 0;
+                            this.touchInput.y = 0;
+                            joystickKnob.style.transform = `translate(0px, 0px)`;
+                            activeTouchId = null;
+                            break;
+                        }
+                    }
                 };
 
-                window.addEventListener('touchend', endTouch);
-                window.addEventListener('touchcancel', endTouch);
+                window.addEventListener('touchend', endTouch, { passive: false });
+                window.addEventListener('touchcancel', endTouch, { passive: false });
+                joystickBase.addEventListener('contextmenu', (e) => e.preventDefault());
             }
 
-            document.getElementById('touchBtnJump')?.addEventListener('click', () => this.jump());
-            document.getElementById('touchBtnInteract')?.addEventListener('click', () => {
-                if (this.currentNearbyStation) this.openStationQuiz(this.currentNearbyStation);
-            });
+            const btnJump = document.getElementById('touchBtnJump');
+            if (btnJump) {
+                btnJump.addEventListener('click', () => this.jump());
+                btnJump.addEventListener('contextmenu', (e) => e.preventDefault());
+            }
+
+            const btnInteract = document.getElementById('touchBtnInteract');
+            if (btnInteract) {
+                btnInteract.addEventListener('click', () => {
+                    if (this.currentNearbyStation) this.openStationQuiz(this.currentNearbyStation);
+                });
+                btnInteract.addEventListener('contextmenu', (e) => e.preventDefault());
+            }
         }
 
         updateJoystick(clientX, clientY, startX, startY, maxDist, knob) {
@@ -369,6 +395,7 @@
             this.player.emote = emoteKey;
             this.player.emoteTimer = 180; // ~3 detik
             audioGame.playEmote();
+            this.broadcastMyPosition(true);
         }
 
         /* ---------------- BUILD PIXEL ART WORLD ---------------- */
@@ -686,8 +713,136 @@
         }
 
         setupClassmates() {
-            // Mode Pure Player: Tidak ada bot NPC artifisial, murni pemain nyata
+            // Mode Multiplayer Nyata (Reverb WebSockets)
             this.classmates = [];
+            this.classmatesMap = new Map();
+        }
+
+        /* ---------------- WEBSOCKET MULTIPLAYER REALTIME (REVERB) ---------------- */
+        initRealtimeWebSocket() {
+            if (!ROOM_DATA.code) return;
+            this.lastMoveBroadcast = 0;
+
+            const connectChannel = () => {
+                if (!window.Echo) {
+                    setTimeout(connectChannel, 150);
+                    return;
+                }
+
+                try {
+                    this.gameChannel = window.Echo.join('game.' + ROOM_DATA.code);
+
+                    this.gameChannel.here((members) => {
+                        members.forEach(m => {
+                            if (String(m.id) !== String(MY_PLAYER_ID)) {
+                                this.classmatesMap.set(String(m.id), {
+                                    id: m.id,
+                                    name: m.name || 'Teman',
+                                    character: m.avatar || 'siswa_putra_1',
+                                    x: 1056 + (Math.random() - 0.5) * 60,
+                                    y: 840 + (Math.random() - 0.5) * 60,
+                                    targetX: 1056,
+                                    targetY: 840,
+                                    dir: 'down',
+                                    isMoving: false,
+                                    animFrame: 0,
+                                    speed: 2.8,
+                                    emote: null,
+                                    score: m.score || 0
+                                });
+                            }
+                        });
+                        this.classmates = Array.from(this.classmatesMap.values());
+                    });
+
+                    this.gameChannel.joining((m) => {
+                        if (String(m.id) !== String(MY_PLAYER_ID)) {
+                            this.classmatesMap.set(String(m.id), {
+                                id: m.id,
+                                name: m.name || 'Teman',
+                                character: m.avatar || 'siswa_putra_1',
+                                x: 1056,
+                                y: 840,
+                                targetX: 1056,
+                                targetY: 840,
+                                dir: 'down',
+                                isMoving: false,
+                                animFrame: 0,
+                                speed: 2.8,
+                                emote: null,
+                                score: m.score || 0
+                            });
+                            this.classmates = Array.from(this.classmatesMap.values());
+                        }
+                    });
+
+                    this.gameChannel.leaving((m) => {
+                        this.classmatesMap.delete(String(m.id));
+                        this.classmates = Array.from(this.classmatesMap.values());
+                    });
+
+                    this.gameChannel.listenForWhisper('player-move', (data) => {
+                        if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID)) return;
+                        const key = String(data.id);
+                        let c = this.classmatesMap.get(key);
+                        if (!c) {
+                            c = {
+                                id: data.id,
+                                name: data.name || 'Teman',
+                                character: data.character || 'siswa_putra_1',
+                                x: data.x,
+                                y: data.y,
+                                targetX: data.x,
+                                targetY: data.y,
+                                dir: data.dir || 'down',
+                                isMoving: !!data.isMoving,
+                                animFrame: 0,
+                                speed: 2.8,
+                                emote: data.emote || null
+                            };
+                            this.classmatesMap.set(key, c);
+                        } else {
+                            c.targetX = data.x;
+                            c.targetY = data.y;
+                            c.dir = data.dir || c.dir;
+                            c.isMoving = !!data.isMoving;
+                            c.character = data.character || c.character;
+                            if (data.emote) c.emote = data.emote;
+                        }
+                        this.classmates = Array.from(this.classmatesMap.values());
+                    });
+
+                    this.gameChannel.listenForWhisper('game-ended', () => {
+                        this.onGameEndedByTeacher();
+                    });
+                    this.gameChannel.listen('.GameSessionFinished', () => {
+                        this.onGameEndedByTeacher();
+                    });
+                } catch (e) {
+                    console.warn('Realtime playground join error:', e);
+                }
+            };
+
+            connectChannel();
+        }
+
+        broadcastMyPosition(force = false) {
+            if (!this.gameChannel || !this.player || this.gameFinished) return;
+            const now = performance.now();
+            if (!force && now - this.lastMoveBroadcast < 80) return;
+            this.lastMoveBroadcast = now;
+
+            this.gameChannel.whisper('player-move', {
+                id: MY_PLAYER_ID,
+                name: this.player.name,
+                character: this.player.character,
+                x: Math.round(this.player.x),
+                y: Math.round(this.player.y),
+                dir: this.player.dir,
+                isMoving: this.player.isMoving,
+                emote: this.player.emote,
+                score: this.player.score
+            });
         }
 
         setupUIHandlers() {
@@ -1053,6 +1208,7 @@
 
                 this.player.isMoving = true;
                 this.player.animFrame += dt * (this.player.isSprinting ? 12 : 8);
+                this.broadcastMyPosition(false);
 
                 // Footstep & dust
                 if (Math.floor(this.player.animFrame) % 4 === 0) {
@@ -1122,27 +1278,17 @@
 
         updateClassmates(dt) {
             this.classmates.forEach(npc => {
-                if (npc.idleTime > 0) {
-                    npc.idleTime -= dt * 10;
-                    npc.isMoving = false;
-                    npc.animFrame = 0;
-                    if (npc.idleTime <= 0) {
-                        npc.targetX = 1056 + (Math.random() - 0.5) * 800;
-                        npc.targetY = 840 + (Math.random() - 0.5) * 500;
-                    }
-                } else {
+                if (npc.targetX !== undefined) {
                     const dx = npc.targetX - npc.x;
                     const dy = npc.targetY - npc.y;
                     const dist = Math.hypot(dx, dy);
 
-                    if (dist > 12) {
-                        npc.x += (dx / dist) * npc.speed;
-                        npc.y += (dy / dist) * npc.speed;
-                        npc.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-                        npc.isMoving = true;
-                        npc.animFrame += dt * 7;
+                    if (dist > 1.5) {
+                        npc.x += dx * Math.min(1, dt * 14);
+                        npc.y += dy * Math.min(1, dt * 14);
+                        npc.animFrame += dt * 8;
                     } else {
-                        npc.idleTime = 50 + Math.random() * 100;
+                        npc.animFrame = 0;
                     }
                 }
             });

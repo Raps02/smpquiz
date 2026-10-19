@@ -8,6 +8,9 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
@@ -45,16 +48,30 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        $throttleKey = Str::transliterate(Str::lower($request->input('email')).'|'.$request->ip());
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            throw ValidationException::withMessages([
+                'email' => "Terlalu banyak percobaan masuk. Akun ditangguhkan sementara. Silakan coba lagi dalam {$seconds} detik.",
+            ]);
+        }
+
         $credentials = $request->only('email', 'password');
         $remember = $request->has('remember');
 
         // 2. Percobaan Autentikasi
         if (Auth::attempt($credentials, $remember)) {
+            RateLimiter::clear($throttleKey);
+
             // Mencegah kerentanan Session Fixation
             $request->session()->regenerate();
 
             return redirect()->intended('dashboard');
         }
+
+        RateLimiter::hit($throttleKey, 60);
 
         // 3. Jika gagal, kembalikan dengan pesan error
         return back()->withErrors([

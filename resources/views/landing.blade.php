@@ -139,6 +139,33 @@
                 <!-- Form Card Utama (Input PIN Gamified) -->
                 <div id="pinCard" class="w-full bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-[0_20px_45px_-12px_rgba(0,0,0,0.07)] qm-card-hover reveal delay-100">
                     
+                    @if (!empty($activeSession))
+                        <div class="mb-5 p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0 w-full sm:w-auto">
+                                <div class="w-10 h-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-xl shrink-0 shadow-sm">
+                                    🎮
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded-md bg-emerald-200/70 text-emerald-900 text-[10px] font-black uppercase tracking-wider">
+                                            Sesi Aktif
+                                        </span>
+                                        <span class="font-mono text-xs font-black text-emerald-800">
+                                            PIN: {{ $activeSession->room_code }}
+                                        </span>
+                                    </div>
+                                    <p class="text-xs font-bold text-slate-800 truncate mt-0.5">
+                                        {{ $activeParticipant ? 'Pemain: ' . $activeParticipant->student_name : ($activeSession->quiz_title ?? 'Kuis Berlangsung') }}
+                                    </p>
+                                </div>
+                            </div>
+                            <a href="{{ $activeSession->status === 'playing' ? route('game.play', ['room_code' => $activeSession->room_code]) : route('game.waiting', ['room_code' => $activeSession->room_code]) }}" class="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-emerald hover:bg-emerald-600 text-white text-xs font-black transition-all shadow-md active:scale-95">
+                                <span>Lanjut Main</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </a>
+                        </div>
+                    @endif
+
                     @if ($errors->any())
                         <div class="mb-5 p-3.5 bg-rose-50 border-l-4 border-rose-500 text-rose-700 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2.5">
                             <i data-lucide="triangle-alert" class="w-5 h-5 text-rose-500 shrink-0" aria-hidden="true"></i>

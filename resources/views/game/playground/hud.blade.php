@@ -45,7 +45,7 @@
             <button class="hud-icon-btn" id="btnToggleFullscreen" title="Layar Penuh">
                 <i class="bi bi-arrows-fullscreen"></i>
             </button>
-            <a href="{{ route('dashboard') }}" class="hud-icon-btn text-danger" title="Keluar Game" onclick="return confirm('Apakah kamu yakin ingin keluar dari permainan?');">
+            <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="hud-icon-btn text-danger" title="{{ Auth::check() ? 'Kembali ke Katalog Game' : 'Keluar ke Beranda' }}" onclick="return confirm('Apakah kamu yakin ingin keluar dari permainan?');">
                 <i class="bi bi-box-arrow-right"></i>
             </a>
         </div>

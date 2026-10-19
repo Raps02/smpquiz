@@ -17,6 +17,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>🎪 Taman Petualangan ({{ $themeTitle }}) - {{ $room->title ?? $room->quiz_title ?? 'SMP' }} | QuizMaster</title>
+    @vite(['resources/js/app.js'])
 
     <!-- Bootstrap 5 & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -59,6 +60,7 @@
         const INITIAL_PLAYERS = @json($roomPlayers ?? []);
         const CURRENT_PLAYER_NAME = "{{ $playerName ?? 'Siswa' }}";
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const MY_PLAYER_ID = "{{ auth()->check() ? 'host_' . auth()->id() : (session('participant_id') ? 'u_' . session('participant_id') : 'p_' . uniqid()) }}";
     </script>
 
     <!-- 4. Pure Web Audio Synthesizer -->

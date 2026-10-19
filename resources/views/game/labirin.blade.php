@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>🧩 Labirin Kuis - {{ $room->title ?? $room->quiz_title ?? 'Labirin SMP' }} | QuizMaster</title>
+@vite(['resources/js/app.js'])
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -59,15 +60,129 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
 @keyframes bob{50%{transform:translate(-50%,-115%)}}
 .toast{position:fixed;top:78px;left:50%;transform:translateX(-50%);z-index:30;padding:10px 18px;font-weight:700;border-radius:14px;animation:fadein .2s;max-width:90vw;text-align:center}
 
-/* ===== MOBILE CONTROLS ===== */
-#touch{position:fixed;inset:0;pointer-events:none;z-index:6}
-.dpad{position:absolute;left:18px;bottom:22px;width:150px;height:150px;pointer-events:auto}
-.dpad button{position:absolute;width:52px;height:52px;border-radius:14px;background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.2);font-size:1.3rem;color:#e2e8f0;touch-action:none}
-.dpad button.on{background:rgba(96,165,250,.55)}
-.dpad .u{left:49px;top:0}.dpad .d{left:49px;bottom:0}.dpad .l{left:0;top:49px}.dpad .r{right:0;top:49px}
-.act{position:absolute;right:24px;bottom:190px;width:70px;height:70px;border-radius:50%;background:#f59e0b;box-shadow:0 5px 0 #b45309;font-weight:800;font-size:1.3rem;pointer-events:auto;color:#111;touch-action:none}
-.act.sprint{right:104px;bottom:170px;width:56px;height:56px;background:#334155;box-shadow:0 4px 0 #0f172a;color:#e2e8f0;font-size:.75rem}
-.act.sprint.on{background:#2563eb}
+/* ===== MOBILE CONTROLS (ANALOG JOYSTICK & ANTI-SALIN) ===== */
+#touch {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  touch-action: none;
+}
+#touch * {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+.analog-container {
+  position: absolute;
+  left: 20px;
+  bottom: 24px;
+  width: 130px;
+  height: 130px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.analog-base {
+  position: relative;
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.75) 0%, rgba(15, 23, 42, 0.94) 100%);
+  border: 2px solid rgba(251, 191, 36, 0.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), inset 0 0 16px rgba(251, 191, 36, 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: pointer;
+}
+.analog-base.active {
+  border-color: rgba(251, 191, 36, 0.85);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(251, 191, 36, 0.3);
+}
+.analog-crosshair {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.15);
+  pointer-events: none;
+}
+.analog-crosshair.vertical {
+  width: 2px;
+  height: 44px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.analog-crosshair.horizontal {
+  width: 44px;
+  height: 2px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.analog-knob {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 2px 4px rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  touch-action: none;
+  will-change: transform;
+}
+.analog-knob-core {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+.act {
+  position: absolute;
+  right: 24px;
+  bottom: 170px;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 5px 0 #b45309;
+  font-weight: 800;
+  font-size: 1.3rem;
+  pointer-events: auto;
+  color: #111;
+  touch-action: none;
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  cursor: pointer;
+}
+.act:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #b45309;
+}
+.act.sprint {
+  right: 104px;
+  bottom: 155px;
+  width: 56px;
+  height: 56px;
+  background: #334155;
+  box-shadow: 0 4px 0 #0f172a;
+  color: #e2e8f0;
+  font-size: .75rem;
+}
+.act.sprint.on {
+  background: #2563eb;
+  box-shadow: 0 4px 0 #1d4ed8;
+}
 
 /* ===== OVERLAY / MODAL ===== */
 .overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(2,6,23,.78);animation:fadein .2s}
@@ -217,7 +332,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
     </div>
 
     <div style="display:flex;gap:12px;flex-wrap:wrap">
-      <a href="{{ route('dashboard') }}" class="btn ghost" style="flex:1;">🏠 Ke Dashboard</a>
+      <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn ghost" style="flex:1;">{{ Auth::check() ? '🎮 Katalog Game' : '🏠 Ke Beranda' }}</a>
       <button type="button" class="btn green" id="startBtn" style="flex:2;font-size:1.1rem">Mulai Petualangan ▶</button>
     </div>
   </div>
@@ -258,9 +373,14 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
 
 <!-- TOUCH -->
 <div id="touch" class="hidden">
-  <div class="dpad">
-    <button type="button" class="u" data-k="up">▲</button><button type="button" class="l" data-k="left">◀</button>
-    <button type="button" class="r" data-k="right">▶</button><button type="button" class="d" data-k="down">▼</button>
+  <div class="analog-container" id="dpadContainer">
+    <div class="analog-base" id="analogBase" aria-label="Analog Joystick Pengendali Karakter">
+      <div class="analog-crosshair vertical"></div>
+      <div class="analog-crosshair horizontal"></div>
+      <div class="analog-knob" id="analogKnob">
+        <div class="analog-knob-core"></div>
+      </div>
+    </div>
   </div>
   <button type="button" class="act sprint" id="sprintBtn">LARI</button>
   <button type="button" class="act" id="actBtn">E</button>
@@ -572,76 +692,135 @@ async function loadQuestions(){
 }
 function nextQ(){ if(!QPOOL.length) QPOOL = shuffle([...QALL]); return QPOOL.pop(); }
 
-/* ================= PROGRESS REPORTING & REAL-TIME MULTIPLAYER SYNC ================= */
+/* ================= PROGRESS REPORTING & REAL-TIME MULTIPLAYER SYNC (REVERB) ================= */
 let otherPlayers = {};
-let syncInterval = null;
+let gameChannel = null;
+let lastMoveBroadcast = 0;
+
+const MY_PLAYER_ID = "{{ auth()->check() ? 'host_' . auth()->id() : (session('participant_id') ? 'u_' . session('participant_id') : 'p_' . uniqid()) }}";
 
 function sendProgressUpdate(score, stage) {
     if (!ROOM_DATA.code || IS_HOST) return;
-    fetch(`/api/room/${ROOM_DATA.code}/progress`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': CSRF_TOKEN
-        },
-        body: JSON.stringify({ score: score, stage: stage })
-    }).catch(e => console.warn('Gagal kirim update skor:', e));
+    broadcastMyPosition(true);
 }
 
 function startSyncLoop() {
     if (!ROOM_DATA.code) return;
-    if (syncInterval) clearInterval(syncInterval);
-    syncInterval = setInterval(syncWithServer, 1000);
-    syncWithServer();
+    initRealtimeSync();
 }
 
-async function syncWithServer() {
-    if (!running || !player) return;
-    try {
-        const res = await fetch(`/api/room/${ROOM_DATA.code}/sync`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': CSRF_TOKEN
-            },
-            body: JSON.stringify({
-                x: Math.round(player.x),
-                y: Math.round(player.y),
-                dir: player.dir,
-                moving: player.moving,
-                char: player.char,
-                isHost: IS_HOST,
-                name: player.name,
-                stage: G ? G.gates.filter(g => g.state === 'open').length : 0,
-                score: G ? G.score : 0
-            })
-        });
-        if (res.ok) {
-            const data = await res.json();
-            if (data.status === 'finished' && !IS_HOST) {
-                if (syncInterval) clearInterval(syncInterval);
-                running = false;
-                $('overlayRoot').innerHTML = `
-                    <div class="overlay"><div class="modal" style="max-width:440px;text-align:center;">
-                        <div style="font-size:3rem;margin-bottom:8px">🛑</div>
-                        <div class="title" style="font-size:1.8rem;color:#fde68a;">SESI DIAKHIRI</div>
-                        <p class="sub" style="margin:10px 0 20px;">Guru telah mengakhiri sesi kuis ini. Skor akhirmu telah tersimpan ke sistem.</p>
-                        <a href="{{ route('dashboard') }}" class="btn green" style="display:inline-block;width:100%;text-decoration:none;">🏠 Kembali ke Dashboard</a>
-                    </div></div>`;
-                modalOpen = true;
-                return;
-            }
-            if (Array.isArray(data.players)) {
-                const nextMap = {};
-                for (const p of data.players) {
-                    nextMap[p.id] = p;
-                }
-                otherPlayers = nextMap;
-            }
+function initRealtimeSync() {
+    if (!ROOM_DATA.code) return;
+
+    const connectChannel = () => {
+        if (!window.Echo) {
+            setTimeout(connectChannel, 150);
+            return;
         }
-    } catch (e) {
-        // abaikan kendala jaringan sesaat
-    }
+
+        try {
+            gameChannel = window.Echo.join('game.' + ROOM_DATA.code);
+
+            gameChannel.here((members) => {
+                members.forEach(m => {
+                    if (String(m.id) !== String(MY_PLAYER_ID)) {
+                        otherPlayers[m.id] = {
+                            id: m.id,
+                            name: m.name || 'Teman',
+                            char: m.avatar || 'siswa_putra_1',
+                            x: 24,
+                            y: 24,
+                            dir: 'down',
+                            moving: false,
+                            isHost: m.role === 'host',
+                            score: m.score || 0
+                        };
+                    }
+                });
+            });
+
+            gameChannel.joining((m) => {
+                if (String(m.id) !== String(MY_PLAYER_ID)) {
+                    otherPlayers[m.id] = {
+                        id: m.id,
+                        name: m.name || 'Teman',
+                        char: m.avatar || 'siswa_putra_1',
+                        x: 24,
+                        y: 24,
+                        dir: 'down',
+                        moving: false,
+                        isHost: m.role === 'host',
+                        score: m.score || 0
+                    };
+                }
+            });
+
+            gameChannel.leaving((m) => {
+                delete otherPlayers[m.id];
+            });
+
+            gameChannel.listenForWhisper('player-move', (data) => {
+                if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID)) return;
+                otherPlayers[data.id] = Object.assign(otherPlayers[data.id] || {}, data);
+            });
+
+            gameChannel.listenForWhisper('gate-opened', (data) => {
+                if (!data) return;
+                if (G && Array.isArray(G.gates) && data.gateIndex !== undefined && G.gates[data.gateIndex]) {
+                    G.gates[data.gateIndex].state = 'open';
+                }
+            });
+
+            const onSessionEnd = () => {
+                if (!IS_HOST) {
+                    running = false;
+                    $('overlayRoot').innerHTML = `
+                        <div class="overlay"><div class="modal" style="max-width:440px;text-align:center;">
+                            <div style="font-size:3rem;margin-bottom:8px">🛑</div>
+                            <div class="title" style="font-size:1.8rem;color:#fde68a;">SESI DIAKHIRI</div>
+                            <p class="sub" style="margin:10px 0 20px;">Guru telah mengakhiri sesi kuis ini. Skor akhirmu telah tersimpan ke sistem.</p>
+                            <a href="{{ route('dashboard') }}" class="btn green" style="display:inline-block;width:100%;text-decoration:none;">🏠 Kembali ke Dashboard</a>
+                        </div></div>`;
+                    modalOpen = true;
+                }
+            };
+
+            gameChannel.listenForWhisper('game-ended', onSessionEnd);
+            gameChannel.listen('.GameSessionFinished', onSessionEnd);
+        } catch (err) {
+            console.warn('Realtime join error:', err);
+        }
+    };
+
+    connectChannel();
+}
+
+function broadcastMyPosition(force = false) {
+    if (!gameChannel || !player || !running) return;
+    const now = performance.now();
+    if (!force && now - lastMoveBroadcast < 80) return; // ~12 fps untuk koordinat mulus
+    lastMoveBroadcast = now;
+
+    gameChannel.whisper('player-move', {
+        id: MY_PLAYER_ID,
+        x: Math.round(player.x),
+        y: Math.round(player.y),
+        dir: player.dir,
+        moving: player.moving,
+        char: player.char,
+        isHost: IS_HOST,
+        name: player.name,
+        stage: G ? G.gates.filter(g => g.state === 'open').length : 0,
+        score: G ? G.score : 0
+    });
+}
+
+function broadcastGateOpened(gateIndex) {
+    if (!gameChannel) return;
+    gameChannel.whisper('gate-opened', {
+        gateIndex: gateIndex,
+        by: player ? player.name : CURRENT_PLAYER_NAME
+    });
 }
 
 /* ================= LABIRIN ENGINE ================= */
@@ -688,6 +867,7 @@ let running = false, paused = false, modalOpen = false;
 let player = null, selChar = 0, selLevel = 0, fogOn = true;
 let staticLayer = null, fogCv = document.createElement('canvas'), fogCtx = fogCv.getContext('2d');
 const keys = {};
+let analogInput = { x: 0, y: 0 };
 let particles = [], floaters = [];
 
 function resize(){
@@ -854,16 +1034,131 @@ function setupTouch(){
   const coarse = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
   if(!coarse) return;
   $('touch').classList.remove('hidden');
-  document.querySelectorAll('.dpad button').forEach(b=>{
+
+  const analogBase = $('analogBase');
+  const analogKnob = $('analogKnob');
+
+  if (analogBase && analogKnob) {
+    let activeTouchId = null;
+    let isDragging = false;
+    const maxRadius = 38;
+
+    const updateKnob = (clientX, clientY) => {
+      const rect = analogBase.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const deltaX = clientX - centerX;
+      const deltaY = clientY - centerY;
+      const distance = Math.hypot(deltaX, deltaY);
+
+      if (distance === 0) {
+        analogKnob.style.transform = 'translate(0px, 0px)';
+        analogInput = { x: 0, y: 0 };
+        return;
+      }
+
+      const clampedDistance = Math.min(distance, maxRadius);
+      const normX = deltaX / distance;
+      const normY = deltaY / distance;
+      const knobX = normX * clampedDistance;
+      const knobY = normY * clampedDistance;
+
+      analogKnob.style.transform = `translate(${knobX}px, ${knobY}px)`;
+
+      const intensity = clampedDistance / maxRadius;
+      analogInput = {
+        x: normX * intensity,
+        y: normY * intensity
+      };
+    };
+
+    const resetKnob = () => {
+      analogKnob.style.transform = 'translate(0px, 0px)';
+      analogBase.classList.remove('active');
+      analogInput = { x: 0, y: 0 };
+      activeTouchId = null;
+      isDragging = false;
+    };
+
+    analogBase.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (activeTouchId !== null) return;
+      const touch = e.changedTouches[0];
+      activeTouchId = touch.identifier;
+      analogBase.classList.add('active');
+      updateKnob(touch.clientX, touch.clientY);
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        if (touch.identifier === activeTouchId) {
+          e.preventDefault();
+          updateKnob(touch.clientX, touch.clientY);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    const onTouchEnd = (e) => {
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const touch = e.changedTouches[i];
+        if (touch.identifier === activeTouchId) {
+          resetKnob();
+          break;
+        }
+      }
+    };
+
+    window.addEventListener('touchend', onTouchEnd, { passive: false });
+    window.addEventListener('touchcancel', onTouchEnd, { passive: false });
+
+    analogBase.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      isDragging = true;
+      analogBase.classList.add('active');
+      updateKnob(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      updateKnob(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isDragging) resetKnob();
+    });
+
+    analogBase.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // Legacy dpad button fallback (if elements exist)
+  document.querySelectorAll('.dpad button').forEach(b => {
     const k = b.dataset.k;
-    const on = e=>{ e.preventDefault(); keys[k]=true; b.classList.add('on'); };
-    const off = e=>{ e.preventDefault(); keys[k]=false; b.classList.remove('on'); };
+    const on = e => { e.preventDefault(); keys[k] = true; b.classList.add('on'); };
+    const off = e => { e.preventDefault(); keys[k] = false; b.classList.remove('on'); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
     b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+    b.addEventListener('contextmenu', e => e.preventDefault());
   });
-  $('actBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); interact(); });
+
+  const actBtn = $('actBtn');
+  if (actBtn) {
+    actBtn.addEventListener('pointerdown', e => { e.preventDefault(); interact(); });
+    actBtn.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
   const sb = $('sprintBtn');
-  sb.addEventListener('pointerdown', e=>{ e.preventDefault(); keys.sprint = !keys.sprint; sb.classList.toggle('on', keys.sprint); });
+  if (sb) {
+    sb.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      keys.sprint = !keys.sprint;
+      sb.classList.toggle('on', keys.sprint);
+    });
+    sb.addEventListener('contextmenu', e => e.preventDefault());
+  }
 }
 
 /* ================= INTERAKSI ================= */
@@ -971,6 +1266,10 @@ function answer(i){
   updateHUD();
   const gatesOpen = G.gates.filter(gg=>gg.state==='open').length;
   sendProgressUpdate(G.score, gatesOpen);
+  if (target.kind === 'gate' && ok) {
+    const gateIndex = G.gates.indexOf(o);
+    if (gateIndex >= 0) broadcastGateOpened(gateIndex);
+  }
 
   $('qRow').classList.remove('hidden');
   const close = ()=>{ $('overlayRoot').innerHTML=''; modalOpen=false; QUIZ=null; player.cool=0.6; };
@@ -1041,16 +1340,24 @@ function update(dt){
   if(keys.left) mx -= 1;
   if(keys.right) mx += 1;
 
-  player.moving = (mx!==0 || my!==0);
+  if (analogInput && (analogInput.x !== 0 || analogInput.y !== 0)) {
+    mx = analogInput.x;
+    my = analogInput.y;
+  }
+
+  const mag = Math.hypot(mx, my);
+  player.moving = mag > 0.05;
   if(player.moving){
-    if(Math.abs(mx)>Math.abs(my)) player.dir = mx>0?'right':'left';
-    else player.dir = my>0?'down':'up';
+    if(Math.abs(mx) > Math.abs(my)) player.dir = mx > 0 ? 'right' : 'left';
+    else player.dir = my > 0 ? 'down' : 'up';
     const baseSpd = keys.sprint ? 58 : 42;
-    const spd = baseSpd * (G.boots>0 ? 1.45 : 1);
-    const len = Math.hypot(mx,my) || 1;
-    const movedX = moveAxis(mx/len * spd * dt, 0);
-    const movedY = moveAxis(0, my/len * spd * dt);
-    player.anim += dt * (keys.sprint?11:8);
+    const spd = baseSpd * (G.boots > 0 ? 1.45 : 1);
+    const len = mag || 1;
+    const factor = Math.min(1, mag);
+    const movedX = moveAxis((mx / len) * factor * spd * dt, 0);
+    const movedY = moveAxis(0, (my / len) * factor * spd * dt);
+    player.anim += dt * (keys.sprint ? 11 : 8);
+    broadcastMyPosition(false);
   } else player.anim = 0;
 
   const tx = Math.floor(player.x/TILE), ty = Math.floor((player.y-3)/TILE);
@@ -1404,7 +1711,7 @@ function endLevel(win){
     </div>
     ${wrong.length?`<div style="font-weight:800;margin-top:10px">📚 Evaluasi Soal yang Belum Tepat:</div><div class="wrong-list">${wrong.map(a=>`<div class="wrong-item">${esc(a.soal)}<br><span style="color:#f87171">Jawabanmu: ${esc(a.pilihan)}</span> · Kunci: <em>${esc(a.kunci)}</em>${a.pembahasan?`<br><span style="color:#94a3b8;font-size:0.85rem">${esc(a.pembahasan)}</span>`:''}</div>`).join('')}</div>`:''}
     <div class="row">
-      <a href="{{ route('dashboard') }}" class="btn ghost" style="text-decoration:none;">🏠 Ke Dashboard</a>
+      <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn ghost" style="text-decoration:none;">{{ Auth::check() ? '🎮 Katalog Game' : '🏠 Ke Beranda' }}</a>
       <button type="button" class="btn ${hasNext?'ghost':''}" id="again">🔁 Main Lagi</button>
       ${hasNext?`<button type="button" class="btn green" id="nextLv">Level ${LEVELS[G.li+1].name} ▶</button>`:''}
     </div>
@@ -1421,7 +1728,7 @@ function openPause(){
     <div class="title" style="font-size:2rem">JEDA GAME</div>
     <p class="sub" style="margin:10px 0 20px;">Permainan dihentikan sementara.</p>
     <div class="row">
-      <a href="{{ route('dashboard') }}" class="btn ghost" style="text-decoration:none;">🏠 Ke Dashboard</a>
+      <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn ghost" style="text-decoration:none;">{{ Auth::check() ? '🎮 Katalog Game' : '🏠 Ke Beranda' }}</a>
       <button type="button" class="btn green" id="pResume">▶ Lanjut Main</button>
     </div>
   </div></div>`;

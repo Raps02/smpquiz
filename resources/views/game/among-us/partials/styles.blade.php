@@ -97,54 +97,104 @@ canvas#gameCanvas {
     inset: 0;
     pointer-events: none;
     z-index: 10;
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
 }
 #touchLayer > * {
     pointer-events: auto;
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
 }
 
-/* D-Pad Controller */
-.dpad-container {
+/* Analog Joystick Controller (Anti-Salin & Smooth Touch) */
+.analog-container {
     position: absolute;
     left: 20px;
     bottom: 24px;
-    width: 156px;
-    height: 156px;
+    width: 140px;
+    height: 140px;
     touch-action: none;
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    z-index: 25;
 }
-.dpad-btn {
-    position: absolute;
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    background: rgba(15, 23, 42, 0.78);
-    border: 2px solid rgba(255, 255, 255, 0.18);
+
+.analog-base {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.92) 100%);
+    border: 2px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 16px rgba(56, 189, 248, 0.12);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #e2e8f0;
-    font-size: 1.3rem;
-    transition: all 0.1s ease;
     touch-action: none;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    cursor: pointer;
 }
-.dpad-btn:active, .dpad-btn.pressed {
-    background: rgba(56, 189, 248, 0.45);
-    border-color: #38bdf8;
-    transform: scale(0.92);
+
+.analog-base.active {
+    border-color: rgba(56, 189, 248, 0.75);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(56, 189, 248, 0.25);
 }
-.dpad-up { left: 52px; top: 0; }
-.dpad-down { left: 52px; bottom: 0; }
-.dpad-left { left: 0; top: 52px; }
-.dpad-right { right: 0; top: 52px; }
-.dpad-center {
+
+.analog-crosshair {
     position: absolute;
-    left: 54px;
-    top: 54px;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(255, 255, 255, 0.12);
     pointer-events: none;
+}
+
+.analog-crosshair.vertical {
+    width: 2px;
+    height: 48px;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.analog-crosshair.horizontal {
+    width: 48px;
+    height: 2px;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.analog-knob {
+    position: absolute;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    will-change: transform;
+    transition: transform 0.04s ease-out;
+}
+
+.analog-knob.returning {
+    transition: transform 0.18s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.analog-knob-core {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.75);
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
 }
 
 /* Action Buttons (USE & EMERGENCY) */
@@ -176,6 +226,9 @@ canvas#gameCanvas {
     transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     touch-action: none;
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
     cursor: not-allowed;
     opacity: 0.6;
 }
@@ -213,6 +266,9 @@ canvas#gameCanvas {
     box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
     cursor: pointer;
     touch-action: none;
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
     transition: transform 0.1s ease;
 }
 .btn-emergency-action:active {

@@ -15,7 +15,7 @@
     <div class="modalBackdrop absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
     
     <!-- Modal Card Container -->
-    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl mx-4 relative z-10 transform scale-95 transition-transform duration-300 overflow-hidden border border-slate-100 max-h-[92vh] flex flex-col" id="modalSesiCard">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl mx-4 relative z-10 transform scale-95 transition-transform duration-300 overflow-hidden border border-slate-100 max-h-[92vh] flex flex-col" id="modalSesiCard">
         
         <!-- Header Modal -->
         <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/60">
@@ -127,48 +127,342 @@
             </div>
 
             <!-- 1B. Sub-Pilihan Game & Tema (Hanya muncul jika Format Game dipilih) -->
-            <div id="gameDetailsSection" class="hidden space-y-4 p-4 rounded-2xl bg-amber-50/50 border border-yellow-200/80 transition-all">
-                <div class="space-y-1.5">
-                    <label for="select_game_key" class="block text-xs font-bold uppercase tracking-wider text-yellow-900">
-                        Pilih Game Edukasi
-                    </label>
-                    <div class="custom-select-wrapper relative">
-                        <select id="select_game_key" name="game_key" class="peer w-full min-h-[44px] px-3.5 py-2.5 pr-10 bg-white border border-yellow-300 rounded-xl text-slate-900 text-xs sm:text-sm font-bold outline-none focus:border-brand-emerald focus:ring-2 focus:ring-emerald-50 transition-all cursor-pointer appearance-none">
-                            <optgroup label="🎮 Game Individu">
-                                <option value="taman_bermain" selected>🎪 Taman Bermain Kuis 2D (Eksplorasi Taman & Pos Soal)</option>
-                                <option value="labirin">🧩 Labirin Kuis 2D (Jelajah Labirin, Peti Harta & Gerbang)</option>
-                                <option value="among_us">🚀 Among Us: Task to Quiz (Eksplorasi Kapal The Skeld & Task Soal)</option>
-                            </optgroup>
-                            <optgroup label="👥 Game Kelompok (Metaverse Tim)">
-                                <option value="arena">🚩 Arena Zona Kelompok (Lari ke Zona A/B/C/D Bersama)</option>
-                                <option value="kelompok_labirin">🏰 Labirin Kelompok (Injak Tombol Bersama & Jawaban Tim)</option>
-                                <option value="rebut">⚔️ Rebut Wilayah (Kuasai Pos Soal 5 Menit Berkelompok)</option>
-                                <option value="kata">🔤 Kepingan Kata (Kumpul Huruf Peti & Susun Kata Rahasia)</option>
-                                <option value="estafet">🏃 Estafet Kuis (Lari Bergantian & Bantuan 50:50)</option>
-                            </optgroup>
-                        </select>
-                        <span class="select-chevron text-slate-400">
-                            <i data-lucide="chevron-down" class="w-4 h-4" aria-hidden="true"></i>
-                        </span>
+            <div id="gameDetailsSection" class="hidden space-y-4 p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-yellow-200/80 transition-all">
+                <!-- Hidden inputs for backend form submission -->
+                <input type="hidden" id="select_game_key" name="game_key" value="taman_bermain">
+                <input type="hidden" id="select_game_theme" name="game_theme" value="taman_sekolah">
+
+                <!-- Header & Segmented Pill Switcher -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-yellow-200/70">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-black uppercase tracking-wider text-yellow-950">
+                                Pilih Arena Game Edukasi
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-yellow-200/80 text-yellow-900" id="badgeActiveCategory">
+                                Mode Individu
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Game individu dan kelompok terpisah sesuai mode pembelajaran</p>
+                    </div>
+
+                    <!-- Segmented Switcher Tab: Individu vs Kelompok -->
+                    <div class="inline-flex p-1 bg-amber-100/90 rounded-xl border border-yellow-300/70 gap-1 shrink-0 self-start sm:self-auto" role="tablist" aria-label="Kategori Game">
+                        <button type="button" id="tabBtnIndividu" role="tab" aria-selected="true" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 bg-brand-emerald text-white shadow-xs">
+                            <i data-lucide="user" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                            <span>Individu (7)</span>
+                        </button>
+                        <button type="button" id="tabBtnKelompok" role="tab" aria-selected="false" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 text-slate-700 hover:text-slate-900 hover:bg-white/60">
+                            <i data-lucide="users" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                            <span>Kelompok (6)</span>
+                        </button>
                     </div>
                 </div>
 
-                <div class="space-y-1.5" id="gameThemeWrapper">
-                    <label for="select_game_theme" class="block text-xs font-bold uppercase tracking-wider text-yellow-900">
-                        Tema Peta Permainan
-                    </label>
-                    <div class="custom-select-wrapper relative">
-                        <select id="select_game_theme" name="game_theme" class="peer w-full min-h-[44px] px-3.5 py-2.5 pr-10 bg-white border border-yellow-300 rounded-xl text-slate-900 text-xs sm:text-sm font-semibold outline-none focus:border-brand-emerald focus:ring-2 focus:ring-emerald-50 transition-all cursor-pointer appearance-none">
-                            <option value="taman_sekolah" selected>🏫 Lingkungan Sekolah SMP (Kelas & Lapangan)</option>
-                            <option value="taman_pantai">🌴 Pantai Tropis Asri (Pesisir & Pohon Kelapa)</option>
-                            <option value="taman">🌳 Taman Misterius Hijau</option>
-                            <option value="kastil">🏰 Kastil Bawah Tanah & Dungeon Kuno</option>
-                            <option value="es">❄️ Labirin Es & Salju Abadi</option>
-                            <option value="gua">💎 Gua Batu & Kristal Magis</option>
-                        </select>
-                        <span class="select-chevron text-slate-400">
-                            <i data-lucide="chevron-down" class="w-4 h-4" aria-hidden="true"></i>
-                        </span>
+                <!-- 1. Container Game Individu (7 Games) -->
+                <div id="containerGameIndividu" class="space-y-2">
+                    <div class="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Pilih salah satu game personal murid:</span>
+                        <span class="text-[10px] font-bold text-brand-emerald bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">1 Siswa 1 HP</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 max-h-[300px] overflow-y-auto p-1 rounded-xl">
+                        <!-- Card: Taman Bermain (Default Active) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-brand-emerald bg-emerald-50/60 ring-2 ring-brand-emerald/20 shadow-xs cursor-pointer transition-all flex flex-col group select-none hover:shadow-md" data-game-key="taman_bermain" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-taman-kuis/tema_sekolah/preview_contoh_scene.png') }}" alt="Taman Bermain Kuis" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🎪 Eksplorasi</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white flex items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Taman Bermain 2D</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Eksplorasi Taman & Pos Soal</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Labirin Kuis -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="labirin" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-labirin-kuis/tema/preview_taman.png') }}" alt="Labirin Kuis" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🧩 Dungeon</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Labirin Kuis 2D</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Peti Harta & Gerbang Kuis</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Among Us -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="among_us" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('assets/amongus/Maps/TheSkeld_FullMap_3200.webp') }}" alt="Among Us: Task Quiz" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🚀 The Skeld</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Among Us: Quiz</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Selesaikan Task & Jawab Soal</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Merge & Harvest -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="merge_harvest" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('images/games/merge_harvest.png') }}" alt="Merge & Harvest" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🌾 Farming</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Merge & Harvest</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Pertanian & Kuis Interval</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Cat Them All -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="cat_them_all" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('images/games/cat_them_all.png') }}" alt="Cat Them All" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🐱 Petualangan</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Cat Them All</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Petualangan Kucing Lucu</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Night Lake -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="night_lake" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('images/games/night_lake.png') }}" alt="Night Lake" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🌙 Danau</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Night Lake</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Danau Malam & Kuis Interval</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Bubble Pop Frenzy -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="bubble_pop_frenzy" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('images/games/bubble_pop_frenzy.png') }}" alt="Bubble Pop Frenzy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🫧 Tembak Balon</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Bubble Pop Frenzy</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Tembak Gelembung Seru</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Container Game Kelompok (6 Games) -->
+                <div id="containerGameKelompok" class="hidden space-y-2">
+                    <div class="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Pilih salah satu game tim metaverse:</span>
+                        <span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">Adu Tim / Kelompok</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 max-h-[300px] overflow-y-auto p-1 rounded-xl">
+                        <!-- Card: Arena Zona Kelompok -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="arena" data-mode="pvp_kelompok">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-kelompok-games/preview_arena.png') }}" alt="Arena Zona Kelompok" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🚩 4 Kuadran</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Arena Zona Kelompok</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Lari ke Zona A/B/C/D Tim</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Labirin Kelompok -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="kelompok_labirin" data-mode="pvp_kelompok">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-kelompok-games/preview_labirin.png') }}" alt="Labirin Kelompok" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🏰 Labirin Tim</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Labirin Kelompok</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Injak Tombol & Jawab Tim</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Rebut Wilayah -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="rebut" data-mode="pvp_kelompok">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-kelompok-games/preview_rebut.png') }}" alt="Rebut Wilayah" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">⚔️ Kuasai Pos</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Rebut Wilayah</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Kuasai 5 Pos Soal Kelompok</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Kepingan Kata -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="kata" data-mode="pvp_kelompok">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-kelompok-games/preview_kata.png') }}" alt="Kepingan Kata" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🔤 Susun Kata</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Kepingan Kata</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Kumpul Huruf & Tebak Kata</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Estafet Kuis -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="estafet" data-mode="pvp_kelompok">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-kelompok-games/preview_estafet.png') }}" alt="Estafet Kuis" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🏃 Estafet</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Estafet Kuis</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Lari Bergantian & 50:50</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Battle Tarik Tambang -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="tarik_tambang" data-mode="pvp_kelompok">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-kelompok-games/preview_tarik_tambang.png') }}" alt="Battle Tarik Tambang" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🪢 Merah vs Biru</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Tarik Tambang Kuis</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Tug of War Realtime Tim</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Theme Selection Card Section (Muncul jika game terpilih memiliki tema: taman_bermain atau labirin) -->
+                <div id="gameThemeCardSection" class="pt-3 border-t border-yellow-200/70 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-yellow-900">
+                            Pilih Tema Peta Permainan
+                        </label>
+                        <span class="text-[10px] text-slate-500">Visual lingkungan dalam game</span>
+                    </div>
+
+                    <!-- Theme Cards for Taman Bermain -->
+                    <div id="themeCardsTamanBermain" class="grid grid-cols-2 gap-2.5">
+                        <div class="theme-card-item relative p-2 rounded-2xl border-2 border-brand-emerald bg-emerald-50/60 ring-2 ring-brand-emerald/20 shadow-xs cursor-pointer transition-all flex flex-col group select-none hover:shadow-md" data-theme-key="taman_sekolah">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-taman-kuis/tema_sekolah/preview_contoh_scene.png') }}" alt="Sekolah SMP" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <div class="theme-check-badge absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-brand-emerald text-white flex items-center justify-center shadow">
+                                    <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5">
+                                <span class="block text-xs font-extrabold text-slate-900 leading-tight line-clamp-1">Sekolah SMP</span>
+                                <span class="block text-[10px] text-slate-500 line-clamp-1">Ruang Kelas & Lapangan</span>
+                            </div>
+                        </div>
+
+                        <div class="theme-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-theme-key="taman_pantai">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-taman-kuis/tema_pantai/preview_contoh_scene.png') }}" alt="Pantai Tropis" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <div class="theme-check-badge absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow">
+                                    <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5">
+                                <span class="block text-xs font-extrabold text-slate-900 leading-tight line-clamp-1">Pantai Tropis</span>
+                                <span class="block text-[10px] text-slate-500 line-clamp-1">Pesisir & Pohon Kelapa</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Theme Cards for Labirin -->
+                    <div id="themeCardsLabirin" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div class="theme-card-item relative p-2 rounded-2xl border-2 border-brand-emerald bg-emerald-50/60 ring-2 ring-brand-emerald/20 shadow-xs cursor-pointer transition-all flex flex-col group select-none hover:shadow-md" data-theme-key="taman">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-labirin-kuis/tema/preview_taman.png') }}" alt="Taman Misterius" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <div class="theme-check-badge absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-brand-emerald text-white flex items-center justify-center shadow">
+                                    <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5">
+                                <span class="block text-xs font-extrabold text-slate-900 leading-tight line-clamp-1">Taman Misterius</span>
+                                <span class="block text-[10px] text-slate-500 line-clamp-1">Semak & Labirin Hijau</span>
+                            </div>
+                        </div>
+
+                        <div class="theme-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-theme-key="kastil">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-labirin-kuis/tema/preview_kastil.png') }}" alt="Kastil Kuno" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <div class="theme-check-badge absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow">
+                                    <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5">
+                                <span class="block text-xs font-extrabold text-slate-900 leading-tight line-clamp-1">Kastil Kuno</span>
+                                <span class="block text-[10px] text-slate-500 line-clamp-1">Dungeon & Obor Batu</span>
+                            </div>
+                        </div>
+
+                        <div class="theme-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-theme-key="es">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-labirin-kuis/tema/preview_es.png') }}" alt="Labirin Es" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <div class="theme-check-badge absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow">
+                                    <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5">
+                                <span class="block text-xs font-extrabold text-slate-900 leading-tight line-clamp-1">Labirin Es</span>
+                                <span class="block text-[10px] text-slate-500 line-clamp-1">Salju & Es Abadi</span>
+                            </div>
+                        </div>
+
+                        <div class="theme-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-theme-key="gua">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('asset-labirin-kuis/tema/preview_gua.png') }}" alt="Gua Kristal" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <div class="theme-check-badge absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow">
+                                    <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5">
+                                <span class="block text-xs font-extrabold text-slate-900 leading-tight line-clamp-1">Gua Kristal</span>
+                                <span class="block text-[10px] text-slate-500 line-clamp-1">Kristal Magis Biru</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -329,8 +623,21 @@
         const radioGame = document.getElementById('radioTypeGame');
         const gameSection = document.getElementById('gameDetailsSection');
         const selectGame = document.getElementById('select_game_key');
+        const selectTheme = document.getElementById('select_game_theme');
         const radioIndividu = document.getElementById('radioModeIndividu');
         const radioKelompok = document.getElementById('radioModeKelompok');
+
+        const tabBtnIndividu = document.getElementById('tabBtnIndividu');
+        const tabBtnKelompok = document.getElementById('tabBtnKelompok');
+        const containerGameIndividu = document.getElementById('containerGameIndividu');
+        const containerGameKelompok = document.getElementById('containerGameKelompok');
+        const badgeActiveCategory = document.getElementById('badgeActiveCategory');
+        const gameThemeCardSection = document.getElementById('gameThemeCardSection');
+        const themeCardsTamanBermain = document.getElementById('themeCardsTamanBermain');
+        const themeCardsLabirin = document.getElementById('themeCardsLabirin');
+
+        const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang'];
+        const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'among_us', 'merge_harvest', 'cat_them_all', 'night_lake', 'bubble_pop_frenzy'];
 
         // Fail-safe close modal controller
         function closeModalSesiDirectly() {
@@ -363,20 +670,205 @@
             } else {
                 gameSection?.classList.add('hidden');
             }
+            if (window.lucide) window.lucide.createIcons();
         }
 
         radioKuis?.addEventListener('change', updateFormatUI);
         radioGame?.addEventListener('change', updateFormatUI);
 
-        // Auto-select kelompok jika game kelompok dipilih
+        // Switch category tab (Individu vs Kelompok)
+        function setCategoryTab(category, autoSelectFirst = true) {
+            if (category === 'kelompok') {
+                tabBtnKelompok?.classList.remove('text-slate-700', 'hover:text-slate-900', 'hover:bg-white/60');
+                tabBtnKelompok?.classList.add('bg-blue-600', 'text-white', 'shadow-xs');
+                tabBtnKelompok?.setAttribute('aria-selected', 'true');
+
+                tabBtnIndividu?.classList.remove('bg-brand-emerald', 'text-white', 'shadow-xs');
+                tabBtnIndividu?.classList.add('text-slate-700', 'hover:text-slate-900', 'hover:bg-white/60');
+                tabBtnIndividu?.setAttribute('aria-selected', 'false');
+
+                containerGameKelompok?.classList.remove('hidden');
+                containerGameIndividu?.classList.add('hidden');
+
+                if (badgeActiveCategory) {
+                    badgeActiveCategory.textContent = 'Mode Kelompok';
+                    badgeActiveCategory.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-blue-100 text-blue-800';
+                }
+
+                if (radioKelompok) radioKelompok.checked = true;
+
+                if (autoSelectFirst && (!selectGame || !KELOMPOK_KEYS.includes(selectGame.value))) {
+                    selectGameCard('arena');
+                }
+            } else {
+                tabBtnIndividu?.classList.remove('text-slate-700', 'hover:text-slate-900', 'hover:bg-white/60');
+                tabBtnIndividu?.classList.add('bg-brand-emerald', 'text-white', 'shadow-xs');
+                tabBtnIndividu?.setAttribute('aria-selected', 'true');
+
+                tabBtnKelompok?.classList.remove('bg-blue-600', 'text-white', 'shadow-xs');
+                tabBtnKelompok?.classList.add('text-slate-700', 'hover:text-slate-900', 'hover:bg-white/60');
+                tabBtnKelompok?.setAttribute('aria-selected', 'false');
+
+                containerGameIndividu?.classList.remove('hidden');
+                containerGameKelompok?.classList.add('hidden');
+
+                if (badgeActiveCategory) {
+                    badgeActiveCategory.textContent = 'Mode Individu';
+                    badgeActiveCategory.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-yellow-200/80 text-yellow-900';
+                }
+
+                if (radioIndividu) radioIndividu.checked = true;
+
+                if (autoSelectFirst && (!selectGame || !INDIVIDU_KEYS.includes(selectGame.value))) {
+                    selectGameCard('taman_bermain');
+                }
+            }
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        tabBtnIndividu?.addEventListener('click', () => setCategoryTab('individu'));
+        tabBtnKelompok?.addEventListener('click', () => setCategoryTab('kelompok'));
+
+        // Select a Game Card
+        function selectGameCard(gameKey) {
+            if (!gameKey) return;
+            if (selectGame) selectGame.value = gameKey;
+
+            const isKelompok = KELOMPOK_KEYS.includes(gameKey);
+
+            // Update active state visual on all game cards
+            document.querySelectorAll('.game-card-item').forEach(card => {
+                const k = card.getAttribute('data-game-key');
+                const badge = card.querySelector('.card-check-badge');
+                if (k === gameKey) {
+                    if (isKelompok) {
+                        card.className = 'game-card-item relative p-2 rounded-2xl border-2 border-blue-600 bg-blue-50/60 ring-2 ring-blue-500/20 shadow-xs cursor-pointer transition-all flex flex-col group select-none hover:shadow-md';
+                    } else {
+                        card.className = 'game-card-item relative p-2 rounded-2xl border-2 border-brand-emerald bg-emerald-50/60 ring-2 ring-brand-emerald/20 shadow-xs cursor-pointer transition-all flex flex-col group select-none hover:shadow-md';
+                    }
+                    badge?.classList.remove('hidden');
+                    badge?.classList.add('flex');
+                } else {
+                    card.className = 'game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md';
+                    badge?.classList.add('hidden');
+                    badge?.classList.remove('flex');
+                }
+            });
+
+            // Handle theme options display
+            if (gameKey === 'taman_bermain') {
+                gameThemeCardSection?.classList.remove('hidden');
+                themeCardsTamanBermain?.classList.remove('hidden');
+                themeCardsLabirin?.classList.add('hidden');
+                const curTheme = selectTheme ? selectTheme.value : '';
+                if (!['taman_sekolah', 'taman_pantai'].includes(curTheme)) {
+                    selectThemeCard('taman_sekolah');
+                } else {
+                    selectThemeCard(curTheme);
+                }
+            } else if (gameKey === 'labirin') {
+                gameThemeCardSection?.classList.remove('hidden');
+                themeCardsLabirin?.classList.remove('hidden');
+                themeCardsTamanBermain?.classList.add('hidden');
+                const curTheme = selectTheme ? selectTheme.value : '';
+                if (!['taman', 'kastil', 'es', 'gua'].includes(curTheme)) {
+                    selectThemeCard('taman');
+                } else {
+                    selectThemeCard(curTheme);
+                }
+            } else {
+                gameThemeCardSection?.classList.add('hidden');
+                themeCardsTamanBermain?.classList.add('hidden');
+                themeCardsLabirin?.classList.add('hidden');
+            }
+
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        // Select a Theme Card
+        function selectThemeCard(themeKey) {
+            if (!themeKey) return;
+            if (selectTheme) selectTheme.value = themeKey;
+
+            document.querySelectorAll('.theme-card-item').forEach(card => {
+                const tk = card.getAttribute('data-theme-key');
+                const badge = card.querySelector('.theme-check-badge');
+                if (tk === themeKey) {
+                    card.className = 'theme-card-item relative p-2 rounded-2xl border-2 border-brand-emerald bg-emerald-50/60 ring-2 ring-brand-emerald/20 shadow-xs cursor-pointer transition-all flex flex-col group select-none hover:shadow-md';
+                    badge?.classList.remove('hidden');
+                    badge?.classList.add('flex');
+                } else {
+                    card.className = 'theme-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md';
+                    badge?.classList.add('hidden');
+                    badge?.classList.remove('flex');
+                }
+            });
+
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        // Attach click listener to each game card
+        document.querySelectorAll('.game-card-item').forEach(card => {
+            card.addEventListener('click', () => {
+                const key = card.getAttribute('data-game-key');
+                const mode = card.getAttribute('data-mode');
+                selectGameCard(key);
+                if (mode === 'pvp_kelompok') {
+                    if (radioKelompok) radioKelompok.checked = true;
+                } else {
+                    if (radioIndividu) radioIndividu.checked = true;
+                }
+            });
+        });
+
+        // Attach click listener to each theme card
+        document.querySelectorAll('.theme-card-item').forEach(card => {
+            card.addEventListener('click', () => {
+                const key = card.getAttribute('data-theme-key');
+                selectThemeCard(key);
+            });
+        });
+
+        // Listen for programmatic updates on select_game_key (e.g. from games/index.blade.php)
         selectGame?.addEventListener('change', () => {
             const val = selectGame.value;
-            if (['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet'].includes(val)) {
-                if (radioKelompok) radioKelompok.checked = true;
+            if (KELOMPOK_KEYS.includes(val)) {
+                setCategoryTab('kelompok', false);
             } else {
-                if (radioIndividu) radioIndividu.checked = true;
+                setCategoryTab('individu', false);
+            }
+            selectGameCard(val);
+            if (selectTheme && selectTheme.value) {
+                selectThemeCard(selectTheme.value);
             }
         });
+
+        // Listen for programmatic updates on select_game_theme
+        selectTheme?.addEventListener('change', () => {
+            selectThemeCard(selectTheme.value);
+        });
+
+        // Step 4 Mode Radio change listener: bidirectional sync
+        radioKelompok?.addEventListener('change', () => {
+            if (radioKelompok.checked && radioGame && radioGame.checked) {
+                setCategoryTab('kelompok');
+            }
+        });
+
+        radioIndividu?.addEventListener('change', () => {
+            if (radioIndividu.checked && radioGame && radioGame.checked) {
+                setCategoryTab('individu');
+            }
+        });
+
+        // Initialize default selection
+        const initialGameKey = selectGame?.value || 'taman_bermain';
+        if (KELOMPOK_KEYS.includes(initialGameKey)) {
+            setCategoryTab('kelompok', false);
+        } else {
+            setCategoryTab('individu', false);
+        }
+        selectGameCard(initialGameKey);
 
         updateFormatUI();
 

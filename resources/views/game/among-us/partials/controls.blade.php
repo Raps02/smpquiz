@@ -1,21 +1,15 @@
 <!-- VIRTUAL CONTROLLER LAYER (TOUCH HP & DESKTOP HELPERS) -->
 <div id="touchLayer">
 
-    <!-- 1. D-PAD VIRTUAL JOYSTICK (Pojok Kiri Bawah) -->
-    <div class="dpad-container" id="dpadContainer">
-        <button type="button" class="dpad-btn dpad-up" id="btnDpadUp" aria-label="Gerak Ke Atas">
-            <i data-lucide="chevron-up" class="w-6 h-6 pointer-events-none" aria-hidden="true"></i>
-        </button>
-        <button type="button" class="dpad-btn dpad-left" id="btnDpadLeft" aria-label="Gerak Ke Kiri">
-            <i data-lucide="chevron-left" class="w-6 h-6 pointer-events-none" aria-hidden="true"></i>
-        </button>
-        <div class="dpad-center"></div>
-        <button type="button" class="dpad-btn dpad-right" id="btnDpadRight" aria-label="Gerak Ke Kanan">
-            <i data-lucide="chevron-right" class="w-6 h-6 pointer-events-none" aria-hidden="true"></i>
-        </button>
-        <button type="button" class="dpad-btn dpad-down" id="btnDpadDown" aria-label="Gerak Ke Bawah">
-            <i data-lucide="chevron-down" class="w-6 h-6 pointer-events-none" aria-hidden="true"></i>
-        </button>
+    <!-- 1. VIRTUAL ANALOG JOYSTICK (Pojok Kiri Bawah) -->
+    <div class="analog-container" id="dpadContainer">
+        <div class="analog-base" id="analogBase" aria-label="Analog Joystick Pengendali Karakter">
+            <div class="analog-crosshair vertical"></div>
+            <div class="analog-crosshair horizontal"></div>
+            <div class="analog-knob" id="analogKnob">
+                <div class="analog-knob-core"></div>
+            </div>
+        </div>
     </div>
 
     <!-- 2. ACTION BUTTONS: USE & EMERGENCY (Pojok Kanan Bawah) -->

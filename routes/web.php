@@ -11,6 +11,8 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StudentGameController;
+use App\Models\GameSession;
+use App\Models\SessionParticipant;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,7 +23,24 @@ use Illuminate\Support\Facades\Route;
 
 // 1. Landing Page Siswa & Tamu
 Route::get('/', function () {
-    return view('landing');
+    $activeSession = null;
+    $activeParticipant = null;
+
+    $roomCode = session('room_code');
+    $participantId = session('participant_id');
+
+    if ($roomCode) {
+        $activeSession = GameSession::where('room_code', $roomCode)->first();
+        if ($activeSession && $activeSession->status === 'finished') {
+            $activeSession = null;
+        } elseif ($activeSession && $participantId) {
+            $activeParticipant = SessionParticipant::where('game_session_id', $activeSession->id)
+                ->where('id', $participantId)
+                ->first();
+        }
+    }
+
+    return view('landing', compact('activeSession', 'activeParticipant'));
 })->name('landing');
 
 // 2. Autentikasi Pengajar (Login & Register)
@@ -34,8 +53,8 @@ Route::middleware('guest')->group(function () {
         return view('loginpage.daftar');
     })->name('register');
 
-    Route::post('/masuk', [AuthController::class, 'login'])->name('login.post');
-    Route::post('/daftar', [AuthController::class, 'register'])->name('register.post');
+    Route::post('/masuk', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.post');
+    Route::post('/daftar', [AuthController::class, 'register'])->middleware('throttle:register')->name('register.post');
 });
 
 // Alias rute masuk untuk kompatibilitas
@@ -45,8 +64,8 @@ Route::get('/login', function () {
 
 // 3. Alur Permainan Siswa (Guest Mode Tanpa Login)
 // Murid hanya butuh scan barcode atau salin kode kuis PIN
-Route::match(['get', 'post'], '/join', [StudentGameController::class, 'join'])->name('join');
-Route::match(['get', 'post'], '/game/join', [StudentGameController::class, 'join'])->name('game.join');
+Route::match(['get', 'post'], '/join', [StudentGameController::class, 'join'])->middleware('throttle:game-join')->name('join');
+Route::match(['get', 'post'], '/game/join', [StudentGameController::class, 'join'])->middleware('throttle:game-join')->name('game.join');
 Route::get('/game/{room_code}/waiting', [StudentGameController::class, 'waiting'])->name('game.waiting');
 Route::post('/game/{room_code}/register-player', [StudentGameController::class, 'registerPlayer'])->name('game.register_player');
 Route::post('/game/{room_code}/choose-group', [StudentGameController::class, 'chooseGroup'])->name('game.choose_group');
@@ -54,11 +73,11 @@ Route::get('/game/{room_code}/status', [StudentGameController::class, 'checkStat
 Route::get('/game/{room_code}/play', [StudentGameController::class, 'play'])->name('game.play');
 Route::get('/game/preview/{game}', [StudentGameController::class, 'preview'])->name('game.preview');
 Route::post('/game/kelompok/hasil', [StudentGameController::class, 'saveKelompokHasil'])->name('game.kelompok.hasil');
-Route::post('/game/{room_code}/submit-task', [StudentGameController::class, 'submitTask'])->name('game.submit_task');
+Route::post('/game/{room_code}/submit-task', [StudentGameController::class, 'submitTask'])->middleware('throttle:game-actions')->name('game.submit_task');
 Route::get('/game/{room_code}/sync-progress', [StudentGameController::class, 'syncProgress'])->name('game.sync_progress');
-Route::post('/game/{room_code}/trigger-sabotage', [StudentGameController::class, 'triggerSabotage'])->name('game.trigger_sabotage');
-Route::post('/game/{room_code}/resolve-sabotage', [StudentGameController::class, 'resolveSabotage'])->name('game.resolve_sabotage');
-Route::post('/game/{room_code}/emergency-meeting', [StudentGameController::class, 'callEmergencyMeeting'])->name('game.emergency_meeting');
+Route::post('/game/{room_code}/trigger-sabotage', [StudentGameController::class, 'triggerSabotage'])->middleware('throttle:game-actions')->name('game.trigger_sabotage');
+Route::post('/game/{room_code}/resolve-sabotage', [StudentGameController::class, 'resolveSabotage'])->middleware('throttle:game-actions')->name('game.resolve_sabotage');
+Route::post('/game/{room_code}/emergency-meeting', [StudentGameController::class, 'callEmergencyMeeting'])->middleware('throttle:game-actions')->name('game.emergency_meeting');
 
 // 4. Panel Dashboard & Modul Pengajar (Wajib Login)
 Route::middleware('auth')->group(function () {
@@ -83,8 +102,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/quiz/{id}/restore', [QuizController::class, 'restore'])->name('quiz.restore');
     Route::delete('/quiz/{id}/force', [QuizController::class, 'forceDelete'])->name('quiz.forceDelete');
     Route::get('/quiz/template/excel', [QuizController::class, 'downloadExcelTemplate'])->name('quiz.template.excel');
-    Route::post('/quiz/ai-generate', [QuizController::class, 'aiGenerate'])->name('quiz.ai.generate');
-    Route::post('/quiz/import-excel', [QuizController::class, 'importExcel'])->name('quiz.import.excel');
+    Route::post('/quiz/ai-generate', [QuizController::class, 'aiGenerate'])->middleware('throttle:ai-generate')->name('quiz.ai.generate');
+    Route::post('/quiz/import-excel', [QuizController::class, 'importExcel'])->middleware('throttle:import-excel')->name('quiz.import.excel');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');

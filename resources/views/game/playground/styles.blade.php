@@ -377,6 +377,9 @@
         pointer-events: none;
         z-index: 55;
         display: none; /* Shown via JS on touch devices */
+        -webkit-touch-callout: none !important;
+        -webkit-user-select: none !important;
+        user-select: none !important;
     }
 
     .touch-joystick-base {
@@ -391,6 +394,9 @@
         backdrop-filter: blur(8px);
         pointer-events: auto;
         touch-action: none;
+        -webkit-touch-callout: none !important;
+        -webkit-user-select: none !important;
+        user-select: none !important;
     }
 
     .touch-joystick-knob {
@@ -404,6 +410,7 @@
         border: 2px solid #ffffff;
         box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
         pointer-events: none;
+        touch-action: none;
     }
 
     .touch-action-buttons {
@@ -414,6 +421,9 @@
         flex-direction: column;
         gap: 14px;
         pointer-events: auto;
+        -webkit-touch-callout: none !important;
+        -webkit-user-select: none !important;
+        user-select: none !important;
     }
 
     .touch-btn {
@@ -430,6 +440,10 @@
         justify-content: center;
         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
         cursor: pointer;
+        touch-action: none;
+        -webkit-touch-callout: none !important;
+        -webkit-user-select: none !important;
+        user-select: none !important;
     }
 
     .touch-btn:active {

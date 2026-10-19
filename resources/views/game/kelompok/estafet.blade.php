@@ -16,12 +16,13 @@
 <title>🏃 Estafet Kuis - {{ $roomTitle }} | QuizMaster</title>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('asset-kelompok-games/shared/style.css') }}">
+@vite(['resources/js/app.js'])
 <script>
   window.MV_CONFIG = {
-    mode: "{{ request('mode', 'demo') }}",
+    mode: "{{ request('mode', 'reverb') }}",
     room: "{{ $roomCode }}",
     host: {{ $isHost ? 'true' : 'false' }},
-    userId: {{ $currentUser->id ?? 0 }},
+    userId: {{ $currentUser->id ?? (session('participant_id') ?? 0) }},
     name: "{{ $pName }}",
     char: "{{ request('char', '') }}",
     team: {{ (int) request('team', ($player->team ?? 0)) }},

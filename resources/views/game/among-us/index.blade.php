@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>🚀 Among Us: Task to Quiz - {{ $room->title ?? $room->quiz_title ?? 'The Skeld SMP' }} | QuizMaster</title>
+    @vite(['resources/js/app.js'])
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
 
     <!-- Google Fonts -->
@@ -130,6 +131,7 @@
         const CURRENT_PLAYER_NAME = "{{ $playerName ?? 'Pemain Murid' }}";
         const IS_HOST = {{ !empty($isHost) ? 'true' : 'false' }};
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const MY_PLAYER_ID = "{{ auth()->check() ? 'host_' . auth()->id() : (session('participant_id') ? 'u_' . session('participant_id') : 'p_' . uniqid()) }}";
     </script>
 
     <!-- 8. Web Audio Synthesizer -->

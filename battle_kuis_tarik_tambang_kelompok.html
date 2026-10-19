@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Battle Kuis Tarik Tambang Kelompok (Tug of War)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Pusher JS for Laravel Reverb Compatibility -->
+    <script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+
+    <style>
+        :root {
+            --red-team: #ef4444;
+            --red-glow: rgba(239, 68, 68, 0.45);
+            --blue-team: #3b82f6;
+            --blue-glow: rgba(59, 130, 246, 0.45);
+            --gold: #f59e0b;
+            --dark-bg: #0f172a;
+            --glass-bg: rgba(15, 23, 42, 0.78);
+            --glass-border: rgba(255, 255, 255, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--dark-bg);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            touch-action: none; /* Prevent pull-to-refresh & scrolling on mobile */
+            color: #f8fafc;
+        }
+
+        h1, h2, h3, .font-game {
+            font-family: 'Fredoka', sans-serif;
+            letter-spacing: 0.5px;
+        }
+
+        /* Fullscreen Canvas Arena */
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+        }
+
+        /* Glassmorphism HUD Overlays */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Top HUD Bar */
+        .hud-top {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            width: 96%;
+            max-width: 1100px;
+            padding: 10px 18px;
+            pointer-events: auto;
+        }
+
+        /* Tug Progress Bar */
+        .tug-meter-container {
+            position: relative;
+            height: 24px;
+            background: linear-gradient(90deg, rgba(239,68,68,0.25) 0%, rgba(30,41,59,0.9) 50%, rgba(59,130,246,0.25) 100%);
+            border-radius: 999px;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            overflow: hidden;
+            box-shadow: inset 0 3px 6px rgba(0,0,0,0.6);
+        }
+
+        .tug-meter-fill-red {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, #b91c1c, #ef4444);
+            transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .tug-meter-fill-blue {
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            background: linear-gradient(270deg, #1d4ed8, #3b82f6);
+            transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .tug-center-pin {
+            position: absolute;
+            top: -2px;
+            bottom: -2px;
+            width: 6px;
+            background: #fbbf24;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: 0 0 10px #fbbf24;
+            z-index: 3;
+            transition: left 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .win-zone-marker {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: rgba(255, 255, 255, 0.6);
+            z-index: 2;
+        }
+
+        /* Quiz Overlay Box */
+        .quiz-card {
+            position: absolute;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            width: 92%;
+            max-width: 680px;
+            padding: 16px 20px;
+            pointer-events: auto;
+            transition: all 0.25s ease;
+        }
+
+        .option-btn {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1.5px solid rgba(255, 255, 255, 0.16);
+            color: #f8fafc;
+            border-radius: 12px;
+            padding: 10px 14px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.92rem;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .option-btn:hover {
+            background: rgba(51, 65, 85, 0.95);
+            border-color: #38bdf8;
+            transform: translateY(-2px);
+        }
+
+        .option-btn.selected {
+            border-color: #fbbf24;
+            background: rgba(245, 158, 11, 0.22);
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
+        }
+
+        .option-btn.correct {
+            border-color: #22c55e;
+            background: rgba(34, 197, 94, 0.28);
+        }
+
+        .option-btn.wrong {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.28);
+        }
+
+        .key-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.12);
+            font-weight: 800;
+            font-size: 0.8rem;
+            color: #fbbf24;
+        }
+
+        /* Virtual Analog Joystick (Bottom Left) */
+        .joystick-zone {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            width: 120px;
+            height: 120px;
+            z-index: 12;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.55);
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(6px);
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .joystick-knob {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #fbbf24, #d97706);
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.6);
+            border: 2px solid #fff;
+            pointer-events: none;
+            transform: translate(0px, 0px);
+        }
+
+        /* Action & Emote Buttons (Bottom Right) */
+        .action-zone {
+            position: absolute;
+            bottom: 24px;
+            right: 24px;
+            z-index: 12;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+        }
+
+        .pull-burst-btn {
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b);
+            border: 3px solid #fca5a5;
+            color: white;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            box-shadow: 0 0 24px rgba(239, 68, 68, 0.65);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s;
+            cursor: pointer;
+        }
+
+        .pull-burst-btn:active {
+            transform: scale(0.9);
+        }
+
+        .emote-bar {
+            display: flex;
+            gap: 6px;
+        }
+
+        .emote-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255,255,255,0.2);
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+
+        .emote-btn:hover {
+            transform: scale(1.15);
+            border-color: #fbbf24;
+        }
+
+        /* Modals (Team Select, Settings Config, Winner) */
+        .custom-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.82);
+            backdrop-filter: blur(10px);
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 780px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 24px;
+            touch-action: pan-y;
+            user-select: text;
+        }
+
+        .team-select-card {
+            cursor: pointer;
+            border-radius: 16px;
+            padding: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            background: rgba(30, 41, 59, 0.6);
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .team-select-card.red-card:hover, .team-select-card.red-card.active {
+            border-color: var(--red-team);
+            background: rgba(239, 68, 68, 0.18);
+            box-shadow: 0 0 25px var(--red-glow);
+        }
+
+        .team-select-card.blue-card:hover, .team-select-card.blue-card.active {
+            border-color: var(--blue-team);
+            background: rgba(59, 130, 246, 0.18);
+            box-shadow: 0 0 25px var(--blue-glow);
+        }
+
+        /* Responsive adjustments for smaller mobile screens */
+        @media (max-width: 900px) {
+            .quiz-card {
+                bottom: 155px;
+                padding: 12px 14px;
+            }
+            .joystick-zone {
+                width: 96px;
+                height: 96px;
+                bottom: 14px;
+                left: 14px;
+            }
+            .joystick-knob {
+                width: 38px;
+                height: 38px;
+            }
+            .action-zone {
+                bottom: 14px;
+                right: 14px;
+            }
+            .pull-burst-btn {
+                width: 68px;
+                height: 68px;
+                font-size: 0.78rem;
+            }
+        }
+
+        .form-control, .form-select {
+            background-color: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+        .form-control:focus, .form-select:focus {
+            background-color: rgba(15, 23, 42, 1);
+            border-color: #38bdf8;
+            color: #fff;
+            box-shadow: 0 0 0 0.2rem rgba(56, 189, 248, 0.25);
+        }
+        code.code-snippet {
+            display: block;
+            background: #020617;
+            color: #38bdf8;
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            white-space: pre-wrap;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hud-top glass-panel">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+            <!-- Left Team Info -->
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-danger px-3 py-2 rounded-pill font-game fs-6">
+                    <i class="fa-solid fa-fire me-1"></i> TIM MERAH: <span id="redScoreDisplay">0</span>
+                </span>
+                <span class="badge bg-secondary bg-opacity-50 text-light d-none d-md-inline" id="redMembersCount">
+                    4 Pemain
+                </span>
+            </div>
+
+            <!-- Center Status & Config Button -->
+            <div class="d-flex align-items-center gap-2">
+                <span id="connectionBadge" class="badge bg-warning text-dark px-2 py-1 rounded-pill" style="font-size:0.75rem;">
+                    <i class="fa-solid fa-bolt me-1"></i>Mode: Simulasi Lokal
+                </span>
+                <button class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="openLobbyModal()">
+                    <i class="fa-solid fa-users me-1"></i>Tim
+                </button>
+                <button class="btn btn-sm btn-info text-dark fw-bold rounded-pill px-3" onclick="openConfigModal()">
+                    <i class="fa-solid fa-sliders me-1"></i>Konfigurasi
+                </button>
+            </div>
+
+            <!-- Right Team Info -->
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-secondary bg-opacity-50 text-light d-none d-md-inline" id="blueMembersCount">
+                    4 Pemain
+                </span>
+                <span class="badge bg-primary px-3 py-2 rounded-pill font-game fs-6">
+                    TIM BIRU: <span id="blueScoreDisplay">0</span> <i class="fa-solid fa-water ms-1"></i>
+                </span>
+            </div>
+        </div>
+
+        <!-- Tug of War Rope Meter -->
+        <div class="tug-meter-container">
+            <div class="win-zone-marker" style="left: 15%;" title="Garis Menang Tim Merah"></div>
+            <div class="win-zone-marker" style="left: 85%;" title="Garis Menang Tim Biru"></div>
+            <div id="meterRed" class="tug-meter-fill-red" style="width: 50%;"></div>
+            <div id="meterBlue" class="tug-meter-fill-blue" style="width: 50%;"></div>
+            <div id="meterPin" class="tug-center-pin" style="left: 50%;"></div>
+        </div>
+        <div class="d-flex justify-content-between mt-1" style="font-size: 0.72rem; color: #94a3b8;">
+            <span><i class="fa-solid fa-flag-checkered text-danger me-1"></i>Batas Menang Merah (-100)</span>
+            <span id="ropePosText" class="fw-bold text-warning">Posisi Pita: 0 (Seimbang)</span>
+            <span>Batas Menang Biru (+100) <i class="fa-solid fa-flag-checkered text-primary ms-1"></i></span>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Quiz Floating Panel -->
+    <div class="quiz-card glass-panel" id="quizPanel">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-warning text-dark fw-bold rounded-pill px-3 py-1">
+                <i class="fa-solid fa-brain me-1"></i>SOAL #<span id="qNumber">1</span>
+            </span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="text-info small fw-bold" id="streakText"><i class="fa-solid fa-fire-flame-curved me-1"></i>Streak: 0x</span>
+                <span class="badge bg-dark border border-secondary text-light" id="playerIdentityBadge">
+                    Kamu: Tim Merah
+                </span>
+            </div>
+        </div>
+
+        <h6 class="fw-bold mb-3 text-white" id="questionText" style="line-height: 1.4;">
+            Memuat pertanyaan kuis...
+        </h6>
+
+        <div class="row g-2" id="optionsContainer">
+            <!-- Options populated dynamically -->
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-2 pt-1 border-top border-secondary border-opacity-25" style="font-size: 0.75rem; color: #cbd5e1;">
+            <span><i class="fa-regular fa-keyboard me-1"></i>Shortcut: <b>A / B / C / D</b> pilih jawaban | <b>SPACE</b> Tarik Burst | <b>1-4</b> Emote</span>
+            <span id="feedbackStatus" class="fw-bold text-warning">Jawab benar untuk menarik tali!</span>
+        </div>
+    </div>
+
+    <!-- Virtual Analog Joystick (Touch & Mouse Drag) -->
+    <div class="joystick-zone" id="joystickZone" title="Geser untuk menggerakkan karaktermu di kubu tim">
+        <div class="joystick-knob" id="joystickKnob"></div>
+    </div>
+
+    <!-- Touch Action & Emote Bar -->
+    <div class="action-zone">
+        <div class="emote-bar">
+            <button class="emote-btn" onclick="sendEmote('🔥')" title="Key 1">🔥</button>
+            <button class="emote-btn" onclick="sendEmote('💪')" title="Key 2">💪</button>
+            <button class="emote-btn" onclick="sendEmote('😂')" title="Key 3">😂</button>
+            <button class="emote-btn" onclick="sendEmote('⚡')" title="Key 4">⚡</button>
+        </div>
+        <button class="pull-burst-btn" id="burstBtn" onclick="triggerBurstPull()">
+            <i class="fa-solid fa-hand-fist fs-4 mb-1"></i>
+            <span>TARIK!</span>
+            <small style="font-size: 0.65rem; opacity: 0.85;" id="staminaLabel">100%</small>
+        </button>
+    </div>
+
+    <!-- Lobby / Team Selection Modal -->
+    <div class="custom-modal-backdrop" id="lobbyModal">
+        <div class="modal-card glass-panel">
+            <div class="text-center mb-4">
+                <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-bold mb-2">MULTIPLAYER GROUP ARENA</span>
+                <h2 class="font-game text-white mb-1">🪢 Battle Kuis Tarik Tambang</h2>
+                <p class="text-secondary small mb-0">Pilih kubu kelompokmu, jawab kuis secepat mungkin, dan tarik kelompok lawan melewati garis batas!</p>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label small text-secondary fw-bold">NAMA PEMAIN / NICKNAME</label>
+                    <input type="text" id="playerNameInput" class="form-control rounded-3" value="Kapten_Chibi" maxlength="16">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small text-secondary fw-bold">ROOM ID (MULTIPLAYER)</label>
+                    <input type="text" id="roomIdInput" class="form-control rounded-3" value="room-kelas-12">
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-6">
+                    <div class="team-select-card red-card active" id="selectRedCard" onclick="selectTeam('red')">
+                        <div class="fs-1 mb-2">🔴</div>
+                        <h4 class="font-game text-danger mb-1">TIM MERAH</h4>
+                        <p class="small text-light opacity-75 mb-0">Kubu Kiri • Tarik ke arah Negatif (-100)</p>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="team-select-card blue-card" id="selectBlueCard" onclick="selectTeam('blue')">
+                        <div class="fs-1 mb-2">🔵</div>
+                        <h4 class="font-game text-primary mb-1">TIM BIRU</h4>
+                        <p class="small text-light opacity-75 mb-0">Kubu Kanan • Tarik ke arah Positif (+100)</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <button class="btn btn-outline-info rounded-pill px-4" onclick="closeLobbyModal(); openConfigModal();">
+                    <i class="fa-solid fa-gear me-1"></i>Atur Konfigurasi Sendiri
+                </button>
+                <button class="btn btn-warning fw-bold text-dark rounded-pill px-5 py-2 font-game fs-5" onclick="startGameSession()">
+                    <i class="fa-solid fa-play me-2"></i>MASUK ARENA!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Self-Configuration Modal (Laravel 13 Reverb + Custom Quiz + Physics) -->
+    <div class="custom-modal-backdrop d-none" id="configModal">
+        <div class="modal-card glass-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
+                <div>
+                    <h4 class="font-game text-info mb-0"><i class="fa-solid fa-sliders me-2"></i>Panel Konfigurasi Mandiri</h4>
+                    <small class="text-secondary">Sesuaikan koneksi Laravel 13 Reverb, parameter tarikan, dan daftar soal kuis</small>
+                </div>
+                <button class="btn btn-sm btn-outline-light rounded-circle" onclick="closeConfigModal()">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Tabs -->
+            <ul class="nav nav-pills mb-3 gap-2" id="configTabs">
+                <li class="nav-item">
+                    <button class="nav-link active rounded-pill py-1 px-3 small fw-bold" onclick="switchConfigTab('tabBackend', this)">
+                        1. Koneksi Laravel 13 & Reverb
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link rounded-pill py-1 px-3 small fw-bold" onclick="switchConfigTab('tabGameplay', this)">
+                        2. Fisika & Bot Kelompok
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link rounded-pill py-1 px-3 small fw-bold" onclick="switchConfigTab('tabQuestions', this)">
+                        3. Bank Soal JSON
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Tab 1: Laravel 13 & Reverb Config -->
+            <div id="tabBackend" class="config-tab-pane">
+                <div class="p-3 rounded-3 mb-3" style="background: rgba(15,23,42,0.65); border: 1px solid rgba(56,189,248,0.3);">
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="cfgEnableBackend">
+                        <label class="form-check-label fw-bold text-warning" for="cfgEnableBackend">
+                            Aktifkan Koneksi Live ke Backend Laravel 13 & Reverb WebSocket
+                        </label>
+                    </div>
+                    <small class="text-secondary d-block">
+                        Jika dimatikan, game berjalan dalam <b>Mode Simulasi Mandiri</b> (lengkap dengan Bot AI anggota kelompok agar kamu bisa langsung mengetes gameplay). Jika diaktifkan, setiap jawaban benar akan mengirim <code>fetch()</code> ke endpoint Laravel kamu dan mendengarkan broadcast Reverb.
+                    </small>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Laravel API Endpoint (POST Tarikan)</label>
+                        <input type="text" id="cfgApiUrl" class="form-control form-control-sm" value="http://localhost:8000/api/tug-of-war/pull">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">CSRF Token (Opsional jika rute Web)</label>
+                        <input type="text" id="cfgCsrfToken" class="form-control form-control-sm" placeholder="Kosongkan jika menggunakan rute api.php">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Reverb App Key</label>
+                        <input type="text" id="cfgReverbKey" class="form-control form-control-sm" value="reverb-app-key-123">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Reverb Host</label>
+                        <input type="text" id="cfgReverbHost" class="form-control form-control-sm" value="127.0.0.1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">Reverb Port & Scheme</label>
+                        <div class="input-group input-group-sm">
+                            <input type="number" id="cfgReverbPort" class="form-control" value="8080">
+                            <select id="cfgReverbScheme" class="form-select">
+                                <option value="http" selected>ws (http)</option>
+                                <option value="https">wss (https)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Nama Channel Broadcast</label>
+                        <input type="text" id="cfgChannelName" class="form-control form-control-sm" value="tug-of-war.room-kelas-12">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Nama Event Broadcast</label>
+                        <input type="text" id="cfgEventName" class="form-control form-control-sm" value=".RopePulled">
+                    </div>
+                </div>
+
+                <label class="form-label small fw-bold text-info">Contoh Payload JSON yang Dikirim & Diterima dari Laravel 13:</label>
+                <code class="code-snippet">// Saat Jawaban Benar (POST ke Laravel API):
+{ "room_id": "room-kelas-12", "player": "Kapten_Chibi", "team": "red", "power": 12, "emote": "💪" }
+
+// Event Broadcast dari Laravel Reverb (.RopePulled):
+{ "ropePosition": -24, "redScore": 120, "blueScore": 80, "lastPuller": "Kapten_Chibi", "team": "red" }</code>
+            </div>
+
+            <!-- Tab 2: Gameplay & Physics Parameters -->
+            <div id="tabGameplay" class="config-tab-pane d-none">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Kekuatan Tarikan per Jawaban Benar</label>
+                        <input type="number" id="cfgPullPower" class="form-control" value="14" min="2" max="50">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Penalti Jawaban Salah (Dorongan Lawan)</label>
+                        <input type="number" id="cfgPenaltyPower" class="form-control" value="6" min="0" max="30">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Jumlah Anggota per Kelompok (Visual Chibi)</label>
+                        <input type="number" id="cfgTeamSize" class="form-control" value="4" min="1" max="8">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">Tema Latar Arena (Background & Tekstur)</label>
+                        <select id="cfgArenaTheme" class="form-select">
+                            <option value="kemerdekaan" selected>🇮🇩 Lomba 17 Agustus di Halaman Sekolah</option>
+                            <option value="sekolah">🏫 Lapangan Upacara Sekolah (Pagi Cerah)</option>
+                            <option value="stadion">🏟️ Stadion Malam (Lampu Sorot)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-bold">Simulasi Bot AI (Aktif saat Mode Lokal)</label>
+                        <select id="cfgBotDifficulty" class="form-select">
+                            <option value="off">Matikan Bot (Manual Murni)</option>
+                            <option value="easy">Santai (Bot menarik tiap 3.5 detik)</option>
+                            <option value="normal" selected>Kompetitif (Bot menarik tiap 2.2 detik)</option>
+                            <option value="hard">Sengit / Chaos (Bot menarik tiap 1.2 detik)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Custom Quiz Bank JSON -->
+            <div id="tabQuestions" class="config-tab-pane d-none">
+                <label class="form-label small fw-bold">Daftar Soal Kuis (Format JSON Array - Bebas Kamu Edit)</label>
+                <textarea id="cfgQuestionsJson" class="form-control font-monospace" rows="9" style="font-size: 0.8rem;"></textarea>
+                <small class="text-secondary d-block mt-1">Pastikan <code>answer</code> bernilai index <code>0</code> (A), <code>1</code> (B), <code>2</code> (C), atau <code>3</code> (D).</small>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top border-secondary">
+                <button class="btn btn-outline-light rounded-pill px-4" onclick="resetMatchState()">
+                    <i class="fa-solid fa-rotate-left me-1"></i>Reset Posisi Tali
+                </button>
+                <button class="btn btn-success fw-bold rounded-pill px-4" onclick="saveCustomConfig()">
+                    <i class="fa-solid fa-floppy-disk me-1"></i>Simpan & Terapkan Konfigurasi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Winner Modal -->
+    <div class="custom-modal-backdrop d-none" id="winnerModal">
+        <div class="modal-card glass-panel text-center" style="max-width: 500px;">
+            <div class="display-1 mb-2" id="winnerTrophy">🏆</div>
+            <h2 class="font-game mb-2" id="winnerTitle">TIM MERAH MENANG!</h2>
+            <p class="text-light opacity-75 mb-4" id="winnerDesc">
+                Kerja sama tim yang luar biasa! Pita tambang berhasil ditarik melewati garis batas kemenangan.
+            </p>
+            <div class="d-flex justify-content-center gap-3">
+                <button class="btn btn-outline-light rounded-pill px-4" onclick="openConfigModal()">
+                    <i class="fa-solid fa-sliders me-1"></i>Konfigurasi
+                </button>
+                <button class="btn btn-warning fw-bold text-dark rounded-pill px-5 font-game" onclick="resetMatchState()">
+                    <i class="fa-solid fa-rotate-right me-1"></i>MAIN LAGI
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. KONFIGURASI MANDIRI (USER CONFIGURABLE SETTINGS)
+         * Kamu bisa mengubah nilai default di bawah ini langsung di kode atau lewat UI
+         * ============================================================================
+         */
+        const GAME_CONFIG = {
+            useLaravelBackend: false, // Set true jika Reverb & Laravel API sudah jalan
+            apiEndpoint: 'http://localhost:8000/api/tug-of-war/pull',
+            csrfToken: '',
+            reverb: {
+                key: 'reverb-app-key-123',
+                wsHost: '127.0.0.1',
+                wsPort: 8080,
+                wssPort: 8080,
+                forceTLS: false,
+                channelPrefix: 'tug-of-war.room-kelas-12',
+                eventName: '.RopePulled'
+            },
+            gameplay: {
+                pullPower: 14,       // Kekuatan tarik per jawaban benar
+                penaltyPower: 6,     // Dorongan ke lawan jika salah jawab
+                winThreshold: 100,   // Batas menang (-100 untuk Merah, +100 untuk Biru)
+                teamSize: 4,         // Jumlah karakter chibi per tim
+                arenaTheme: 'kemerdekaan', // 'kemerdekaan', 'sekolah', 'stadion'
+                botDifficulty: 'normal' // 'off', 'easy', 'normal', 'hard'
+            },
+            questions: [
+                {
+                    q: "Command Artisan di Laravel 13 untuk menginstal WebSocket server resmi adalah...",
+                    options: ["php artisan make:socket", "php artisan install:broadcasting", "php artisan reverb:new", "php artisan websocket:serve"],
+                    answer: 1
+                },
+                {
+                    q: "Fungsi matematika JavaScript untuk menghitung sudut arah Virtual Analog dari koordinat sentuhan (dy, dx) adalah...",
+                    options: ["Math.atan2(dy, dx)", "Math.hypot(dx, dy)", "Math.cos(dx * dy)", "Math.RandomAngle()"],
+                    answer: 0
+                },
+                {
+                    q: "Properti CSS yang wajib dipasang agar layar HP tidak melakukan pull-to-refresh saat menggeser analog adalah...",
+                    options: ["overflow: scroll", "pointer-events: none", "touch-action: none", "user-drag: auto"],
+                    answer: 2
+                },
+                {
+                    q: "Interface yang digunakan pada class Event Laravel agar otomatis dipancarkan secara real-time tanpa antrean queue adalah...",
+                    options: ["ShouldQueue", "ShouldBroadcastNow", "BroadcastInstant", "ReverbDispatch"],
+                    answer: 1
+                },
+                {
+                    q: "Pada HTML5 Canvas 2D, method untuk memulai pembuatan jalur gambar garis atau tali tambang adalah...",
+                    options: ["ctx.startLine()", "ctx.newShape()", "ctx.beginPath()", "ctx.drawRope()"],
+                    answer: 2
+                },
+                {
+                    q: "Port default yang digunakan oleh server Laravel Reverb saat dijalankan secara lokal adalah...",
+                    options: ["3000", "5173", "8080", "6001"],
+                    answer: 2
+                },
+                {
+                    q: "Method JavaScript untuk menjalankan game loop dengan frame rate halus 60 FPS mengikuti refresh layar adalah...",
+                    options: ["setInterval()", "requestAnimationFrame()", "setTimeout()", "window.renderLoop()"],
+                    answer: 1
+                }
+            ]
+        };
+
+        // Web Audio API Sound Effects (Tanpa file audio eksternal)
+        const SoundFX = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+            },
+            playTone(freq, type = 'sine', duration = 0.15, vol = 0.15) {
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            },
+            correct() {
+                this.playTone(523.25, 'triangle', 0.12, 0.2);
+                setTimeout(() => this.playTone(659.25, 'triangle', 0.18, 0.2), 90);
+            },
+            wrong() {
+                this.playTone(190, 'sawtooth', 0.22, 0.18);
+            },
+            pull() {
+                this.playTone(140, 'square', 0.1, 0.12);
+            },
+            win() {
+                [523, 659, 783, 1046].forEach((f, idx) => {
+                    setTimeout(() => this.playTone(f, 'triangle', 0.22, 0.22), idx * 110);
+                });
+            }
+        };
+
+        const state = {
+            playerName: 'Kapten_Chibi',
+            roomId: 'room-kelas-12',
+            myTeam: 'red',          // 'red' (- direction) or 'blue' (+ direction)
+            ropePos: 0,             // -100 (Red wins) to +100 (Blue wins)
+            targetRopePos: 0,       // Smooth interpolation target
+            redScore: 0,
+            blueScore: 0,
+            streak: 0,
+            stamina: 100,
+            currentQuestionIdx: 0,
+            selectedOption: null,
+            isGameOver: false,
+            animTick: 0,
+            pullFlashTimer: 0,
+            joystick: {
+                active: false,
+                angle: 0,
+                distance: 0,
+                dx: 0,
+                dy: 0
+            },
+            playerOffset: { x: 0, y: 0 }, // Offset karakter pemain yang dikendalikan analog
+            characters: [],
+            particles: [],
+            floatingTexts: [],
+            pusherInstance: null,
+            channelInstance: null,
+            botTimer: null
+        };
+
+        // Inisialisasi Karakter Chibi kedua kelompok
+        function initCharacters() {
+            state.characters = [];
+            const count = GAME_CONFIG.gameplay.teamSize;
+            const redNames = ['Raka', 'Bima', 'Sinta', 'Dito', 'Aldo', 'Nisa', 'Tegar', 'Putri'];
+            const blueNames = ['Kevin', 'Maya', 'Reza', 'Laras', 'Fajar', 'Vina', 'Bayu', 'Citra'];
+
+            for (let i = 0; i < count; i++) {
+                // Tim Merah (Kiri - Kubu Garuda / Merah)
+                state.characters.push({
+                    team: 'red',
+                    index: i,
+                    isLeader: i === 0,
+                    name: (state.myTeam === 'red' && i === 0) ? state.playerName : redNames[i % redNames.length],
+                    color: '#dc2626',
+                    pantsColor: '#ffffff',
+                    headband: '#ffffff',
+                    leanAngle: -0.25,
+                    emote: null,
+                    emoteTimer: 0
+                });
+                // Tim Biru (Kanan - Kubu Nusantara / Biru)
+                state.characters.push({
+                    team: 'blue',
+                    index: i,
+                    isLeader: i === 0,
+                    name: (state.myTeam === 'blue' && i === 0) ? state.playerName : blueNames[i % blueNames.length],
+                    color: '#2563eb',
+                    pantsColor: '#1e3a8a',
+                    headband: '#ef4444',
+                    leanAngle: 0.25,
+                    emote: null,
+                    emoteTimer: 0
+                });
+            }
+
+            document.getElementById('redMembersCount').textContent = `${count} Pemain`;
+            document.getElementById('blueMembersCount').textContent = `${count} Pemain`;
+        }
+
+        // Koneksi ke Laravel Reverb via Pusher JS
+        function setupReverbWebSocket() {
+            if (state.pusherInstance) {
+                state.pusherInstance.disconnect();
+                state.pusherInstance = null;
+            }
+
+            const badge = document.getElementById('connectionBadge');
+
+            if (!GAME_CONFIG.useLaravelBackend) {
+                badge.className = 'badge bg-warning text-dark px-2 py-1 rounded-pill';
+                badge.innerHTML = '<i class="fa-solid fa-bolt me-1"></i>Mode: Simulasi Lokal + Bot';
+                startBotSimulation();
+                return;
+            }
+
+            stopBotSimulation();
+            badge.className = 'badge bg-info text-dark px-2 py-1 rounded-pill';
+            badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Menghubungkan Reverb...';
+
+            try {
+                state.pusherInstance = new Pusher(GAME_CONFIG.reverb.key, {
+                    wsHost: GAME_CONFIG.reverb.wsHost,
+                    wsPort: Number(GAME_CONFIG.reverb.wsPort),
+                    wssPort: Number(GAME_CONFIG.reverb.wssPort),
+                    forceTLS: GAME_CONFIG.reverb.forceTLS,
+                    enabledTransports: ['ws', 'wss'],
+                    cluster: 'mt1'
+                });
+
+                state.pusherInstance.connection.bind('connected', () => {
+                    badge.className = 'badge bg-success text-white px-2 py-1 rounded-pill';
+                    badge.innerHTML = '<i class="fa-solid fa-plug-circle-check me-1"></i>Reverb Live Terhubung';
+                });
+
+                state.pusherInstance.connection.bind('error', () => {
+                    badge.className = 'badge bg-danger text-white px-2 py-1 rounded-pill';
+                    badge.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i>Reverb Gagal (Fallback Lokal)';
+                });
+
+                const ch = state.pusherInstance.subscribe(GAME_CONFIG.reverb.channelPrefix);
+                ch.bind(GAME_CONFIG.reverb.eventName, (data) => {
+                    if (typeof data.ropePosition === 'number') {
+                        state.targetRopePos = Math.max(-100, Math.min(100, data.ropePosition));
+                    }
+                    if (typeof data.redScore === 'number') state.redScore = data.redScore;
+                    if (typeof data.blueScore === 'number') state.blueScore = data.blueScore;
+                    if (data.lastPuller) {
+                        spawnFloatingText(
+                            window.innerWidth / 2,
+                            window.innerHeight * 0.42,
+                            `${data.lastPuller} Menarik!`,
+                            data.team === 'red' ? '#f87171' : '#60a5fa'
+                        );
+                    }
+                    updateHudNumbers();
+                    checkWinCondition();
+                });
+            } catch (err) {
+                console.warn('Reverb init error:', err);
+            }
+        }
+
+        // Kirim aksi tarikan ke Backend Laravel 13 atau proses lokal
+        async function dispatchRopePull(team, power, reasonText = 'TARIK!') {
+            if (state.isGameOver) return;
+
+            const direction = team === 'red' ? -1 : 1;
+            state.targetRopePos = Math.max(-100, Math.min(100, state.targetRopePos + (direction * power)));
+            state.pullFlashTimer = 12;
+
+            if (team === 'red') state.redScore += Math.round(power * 10);
+            else state.blueScore += Math.round(power * 10);
+
+            SoundFX.pull();
+            spawnDustParticles(team);
+            spawnFloatingText(
+                window.innerWidth / 2 + (direction * 60),
+                window.innerHeight * 0.45,
+                `${reasonText} (${team === 'red' ? '-' : '+'}${power})`,
+                team === 'red' ? '#f87171' : '#60a5fa'
+            );
+
+            updateHudNumbers();
+            checkWinCondition();
+
+            // Jika mode Laravel Backend aktif, kirim POST via Fetch API
+            if (GAME_CONFIG.useLaravelBackend) {
+                try {
+                    const headers = {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    };
+                    if (GAME_CONFIG.csrfToken) {
+                        headers['X-CSRF-TOKEN'] = GAME_CONFIG.csrfToken;
+                    }
+
+                    await fetch(GAME_CONFIG.apiEndpoint, {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify({
+                            room_id: state.roomId,
+                            player: state.playerName,
+                            team: team,
+                            power: power,
+                            rope_position: state.targetRopePos
+                        })
+                    });
+                } catch (e) {
+                    console.warn('Laravel Fetch API gagal terkirim, menggunakan kalkulasi lokal:', e);
+                }
+            }
+        }
+
+        function renderCurrentQuestion() {
+            if (!GAME_CONFIG.questions.length) return;
+            const qObj = GAME_CONFIG.questions[state.currentQuestionIdx % GAME_CONFIG.questions.length];
+            document.getElementById('qNumber').textContent = (state.currentQuestionIdx + 1);
+            document.getElementById('questionText').textContent = qObj.q;
+
+            const container = document.getElementById('optionsContainer');
+            container.innerHTML = '';
+            const keys = ['A', 'B', 'C', 'D'];
+
+            qObj.options.forEach((optText, idx) => {
+                const col = document.createElement('div');
+                col.className = 'col-12 col-sm-6';
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.id = `optBtn_${idx}`;
+                btn.innerHTML = `
+                    <span class="key-badge">${keys[idx]}</span>
+                    <span class="flex-grow-1">${optText}</span>
+                `;
+                btn.onclick = () => submitQuizAnswer(idx);
+                col.appendChild(btn);
+                container.appendChild(col);
+            });
+        }
+
+        function submitQuizAnswer(selectedIndex) {
+            if (state.isGameOver) return;
+            const qObj = GAME_CONFIG.questions[state.currentQuestionIdx % GAME_CONFIG.questions.length];
+            const selectedBtn = document.getElementById(`optBtn_${selectedIndex}`);
+            const correctBtn = document.getElementById(`optBtn_${qObj.answer}`);
+            const feedbackEl = document.getElementById('feedbackStatus');
+
+            if (selectedIndex === qObj.answer) {
+                if (selectedBtn) selectedBtn.classList.add('correct');
+                state.streak++;
+                const bonus = Math.min(10, (state.streak - 1) * 2);
+                const totalPower = Number(GAME_CONFIG.gameplay.pullPower) + bonus;
+
+                SoundFX.correct();
+                feedbackEl.className = 'fw-bold text-success';
+                feedbackEl.textContent = `BENAR! Tarikan Kuat +${totalPower} Power!`;
+                dispatchRopePull(state.myTeam, totalPower, `JAWAB BENAR! 🔥`);
+            } else {
+                if (selectedBtn) selectedBtn.classList.add('wrong');
+                if (correctBtn) correctBtn.classList.add('correct');
+                state.streak = 0;
+
+                const enemyTeam = state.myTeam === 'red' ? 'blue' : 'red';
+                const penalty = Number(GAME_CONFIG.gameplay.penaltyPower);
+                SoundFX.wrong();
+                feedbackEl.className = 'fw-bold text-danger';
+                feedbackEl.textContent = `SALAH! Kelompok lawan menarik +${penalty}!`;
+                if (penalty > 0) {
+                    dispatchRopePull(enemyTeam, penalty, `PENALTI LAWAN!`);
+                }
+            }
+
+            document.getElementById('streakText').innerHTML = `<i class="fa-solid fa-fire-flame-curved me-1"></i>Streak: ${state.streak}x`;
+
+            setTimeout(() => {
+                state.currentQuestionIdx++;
+                renderCurrentQuestion();
+            }, 520);
+        }
+
+        function triggerBurstPull() {
+            if (state.isGameOver || state.stamina < 25) return;
+            state.stamina = Math.max(0, state.stamina - 30);
+            updateStaminaUI();
+            const burstPower = Math.max(4, Math.round(GAME_CONFIG.gameplay.pullPower * 0.45));
+            dispatchRopePull(state.myTeam, burstPower, 'BURST TARIK! ⚡');
+        }
+
+        function sendEmote(emoji) {
+            const myChar = state.characters.find(c => c.team === state.myTeam && c.isLeader);
+            if (myChar) {
+                myChar.emote = emoji;
+                myChar.emoteTimer = 90;
+            }
+            SoundFX.playTone(620, 'sine', 0.1, 0.1);
+        }
+
+        function updateStaminaUI() {
+            const label = document.getElementById('staminaLabel');
+            const btn = document.getElementById('burstBtn');
+            label.textContent = `${Math.round(state.stamina)}%`;
+            btn.style.opacity = state.stamina >= 25 ? '1' : '0.5';
+        }
+
+        function updateHudNumbers() {
+            document.getElementById('redScoreDisplay').textContent = state.redScore;
+            document.getElementById('blueScoreDisplay').textContent = state.blueScore;
+
+            // Convert ropePos (-100..+100) to percentage (15%..85% win zone)
+            // When ropePos = -100 (Red wins), center pin moves to 15%
+            // When ropePos = +100 (Blue wins), center pin moves to 85%
+            const norm = state.targetRopePos / 100; // -1 to 1
+            const pinPercent = 50 + (norm * 35);
+            const redWidth = 100 - pinPercent;
+            const blueWidth = pinPercent;
+
+            document.getElementById('meterPin').style.left = `${pinPercent}%`;
+            document.getElementById('meterRed').style.width = `${redWidth}%`;
+            document.getElementById('meterBlue').style.width = `${blueWidth}%`;
+
+            const statusStr = state.targetRopePos < -5
+                ? `Unggul Merah (${Math.round(state.targetRopePos)})`
+                : state.targetRopePos > 5
+                    ? `Unggul Biru (+${Math.round(state.targetRopePos)})`
+                    : `0 (Seimbang)`;
+            document.getElementById('ropePosText').textContent = `Posisi Pita: ${statusStr}`;
+        }
+
+        function checkWinCondition() {
+            if (state.isGameOver) return;
+            if (state.targetRopePos <= -100) {
+                declareWinner('red');
+            } else if (state.targetRopePos >= 100) {
+                declareWinner('blue');
+            }
+        }
+
+        function declareWinner(winnerTeam) {
+            state.isGameOver = true;
+            SoundFX.win();
+            const modal = document.getElementById('winnerModal');
+            const title = document.getElementById('winnerTitle');
+            const desc = document.getElementById('winnerDesc');
+
+            if (winnerTeam === 'red') {
+                title.className = 'font-game mb-2 text-danger';
+                title.textContent = '🔴 TIM MERAH MENANG TELAK!';
+            } else {
+                title.className = 'font-game mb-2 text-primary';
+                title.textContent = '🔵 TIM BIRU MENANG TELAK!';
+            }
+
+            const isPlayerWin = winnerTeam === state.myTeam;
+            desc.textContent = isPlayerWin
+                ? `Selamat ${state.playerName}! Kelompokmu berhasil menarik tambang melewati garis kemenangan dengan skor ${winnerTeam === 'red' ? state.redScore : state.blueScore} poin!`
+                : `Kelompok lawan berhasil menarik pita melewati batas. Ayo atur strategi dan balas di ronde berikutnya!`;
+
+            modal.classList.remove('d-none');
+        }
+
+        function startBotSimulation() {
+            stopBotSimulation();
+            const diff = GAME_CONFIG.gameplay.botDifficulty;
+            if (diff === 'off' || GAME_CONFIG.useLaravelBackend) return;
+
+            const intervalMs = diff === 'easy' ? 3500 : diff === 'normal' ? 2200 : 1250;
+            state.botTimer = setInterval(() => {
+                if (state.isGameOver) return;
+                // Hanya jalan jika tidak sedang membuka modal lobby/config
+                if (!document.getElementById('lobbyModal').classList.contains('d-none')) return;
+
+                // Bot rekan satu tim dan bot lawan sama-sama punya peluang menarik
+                const randomTeam = Math.random() < 0.54 ? (state.myTeam === 'red' ? 'blue' : 'red') : state.myTeam;
+                const botPower = Math.floor(Math.random() * 8) + 5;
+                const botChars = state.characters.filter(c => c.team === randomTeam);
+                if (botChars.length > 0) {
+                    const pick = botChars[Math.floor(Math.random() * botChars.length)];
+                    if (Math.random() < 0.4) {
+                        pick.emote = ['💪', '🔥', '⚡', '😤'][Math.floor(Math.random() * 4)];
+                        pick.emoteTimer = 60;
+                    }
+                }
+                dispatchRopePull(randomTeam, botPower, `Bot ${randomTeam === 'red' ? 'Merah' : 'Biru'}`);
+            }, intervalMs);
+        }
+
+        function stopBotSimulation() {
+            if (state.botTimer) {
+                clearInterval(state.botTimer);
+                state.botTimer = null;
+            }
+        }
+
+        function initJoystickControls() {
+            const zone = document.getElementById('joystickZone');
+            const knob = document.getElementById('joystickKnob');
+            const maxRadius = 38;
+
+            function handleMove(clientX, clientY) {
+                const rect = zone.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+
+                const dx = clientX - centerX;
+                const dy = clientY - centerY;
+
+                // Sudut radian menggunakan Math.atan2 sesuai spesifikasi
+                const angle = Math.atan2(dy, dx);
+                const dist = Math.min(maxRadius, Math.hypot(dx, dy));
+
+                const knobX = Math.cos(angle) * dist;
+                const knobY = Math.sin(angle) * dist;
+                knob.style.transform = `translate(${knobX}px, ${knobY}px)`;
+
+                state.joystick.active = true;
+                state.joystick.angle = angle;
+                state.joystick.distance = dist / maxRadius;
+                state.joystick.dx = Math.cos(angle) * state.joystick.distance;
+                state.joystick.dy = Math.sin(angle) * state.joystick.distance;
+            }
+
+            function resetJoystick() {
+                state.joystick.active = false;
+                state.joystick.distance = 0;
+                state.joystick.dx = 0;
+                state.joystick.dy = 0;
+                knob.style.transform = `translate(0px, 0px)`;
+            }
+
+            zone.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const t = e.touches[0];
+                handleMove(t.clientX, t.clientY);
+            }, { passive: false });
+
+            zone.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const t = e.touches[0];
+                handleMove(t.clientX, t.clientY);
+            }, { passive: false });
+
+            zone.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                resetJoystick();
+            }, { passive: false });
+
+            // Mouse support untuk testing di Desktop
+            let mouseDown = false;
+            zone.addEventListener('mousedown', (e) => {
+                mouseDown = true;
+                handleMove(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (mouseDown) handleMove(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', () => {
+                if (mouseDown) {
+                    mouseDown = false;
+                    resetJoystick();
+                }
+            });
+
+            // Keyboard Shortcuts (A-D Jawaban, Space Burst, 1-4 Emotes, Arrow Keys gerak)
+            window.addEventListener('keydown', (e) => {
+                // Jangan intercept jika sedang mengetik di input modal
+                if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+                const key = e.key.toUpperCase();
+                if (key === 'A') submitQuizAnswer(0);
+                else if (key === 'B') submitQuizAnswer(1);
+                else if (key === 'C') submitQuizAnswer(2);
+                else if (key === 'D') submitQuizAnswer(3);
+                else if (e.code === 'Space') {
+                    e.preventDefault();
+                    triggerBurstPull();
+                }
+                else if (key === '1') sendEmote('🔥');
+                else if (key === '2') sendEmote('💪');
+                else if (key === '3') sendEmote('😂');
+                else if (key === '4') sendEmote('⚡');
+            });
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function spawnDustParticles(team) {
+            const w = canvas.width;
+            const h = canvas.height;
+            const groundY = h * 0.56;
+            const baseX = team === 'red' ? w * 0.28 : w * 0.72;
+            const isDayTheme = GAME_CONFIG.gameplay.arenaTheme !== 'stadion';
+
+            for (let i = 0; i < 12; i++) {
+                state.particles.push({
+                    x: baseX + (Math.random() - 0.5) * 140,
+                    y: groundY + 25 + (Math.random() - 0.5) * 15,
+                    vx: (team === 'red' ? 1 : -1) * (Math.random() * 3 + 1),
+                    vy: -Math.random() * 2.5 - 0.5,
+                    radius: Math.random() * 6 + 3,
+                    alpha: 0.85,
+                    color: isDayTheme ? '#d6d3d1' : (team === 'red' ? '#fca5a5' : '#93c5fd')
+                });
+            }
+        }
+
+        function spawnFloatingText(x, y, text, color) {
+            state.floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                alpha: 1,
+                vy: -1.4
+            });
+        }
+
+        function drawArenaBackground(w, h) {
+            const theme = GAME_CONFIG.gameplay.arenaTheme || 'kemerdekaan';
+            const horizonY = h * 0.50;
+            const centerX = w / 2;
+            const pitY = h * 0.56;
+            const maxPixelOffset = w * 0.16;
+
+            if (theme === 'stadion') {
+                // Tema Stadion Malam (Klasik)
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+                skyGrad.addColorStop(0, '#090d16');
+                skyGrad.addColorStop(1, '#1e293b');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, w, horizonY);
+
+                const turfGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+                turfGrad.addColorStop(0, '#14532d');
+                turfGrad.addColorStop(0.35, '#166534');
+                turfGrad.addColorStop(1, '#052e16');
+                ctx.fillStyle = turfGrad;
+                ctx.fillRect(0, horizonY, w, h - horizonY);
+            } else {
+                // 1. Langit Cerah Pagi/Siang Hari di Sekolah
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+                skyGrad.addColorStop(0, '#38bdf8');
+                skyGrad.addColorStop(0.65, '#bae6fd');
+                skyGrad.addColorStop(1, '#f0f9ff');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, w, horizonY);
+
+                // Awan Berarak Pelan
+                drawClouds(w, horizonY);
+
+                // Pepohonan Rindang di Belakang Sekolah
+                drawTrees(w, horizonY);
+
+                // 2. Gedung Sekolah Indonesia (Atap Genteng Merah & Dinding Krem)
+                drawSchoolBuilding(w, horizonY);
+
+                // Tiang Bendera Merah Putih di Halaman Sekolah
+                drawFlagpole(centerX, horizonY);
+
+                // 3. Tekstur Lapangan Halaman Sekolah (Tanah Pasir & Rumput Pinggir)
+                const fieldGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+                fieldGrad.addColorStop(0, '#84cc16');   // Rumput hijau tepi gedung
+                fieldGrad.addColorStop(0.10, '#65a30d');
+                fieldGrad.addColorStop(0.14, '#e7cba9'); // Lapangan tanah/pasir upacara
+                fieldGrad.addColorStop(0.55, '#d6b288');
+                fieldGrad.addColorStop(1, '#b88e5d');
+                ctx.fillStyle = fieldGrad;
+                ctx.fillRect(0, horizonY, w, h - horizonY);
+
+                // Tekstur Bintik Pasir/Tanah Lapangan agar tidak polos
+                ctx.fillStyle = 'rgba(120, 53, 15, 0.12)';
+                for (let i = 0; i < 36; i++) {
+                    const tx = ((i * 197) % w);
+                    const ty = horizonY + 35 + ((i * 89) % (h - horizonY - 45));
+                    ctx.fillRect(tx, ty, 5, 2.5);
+                    ctx.fillRect((tx + 80) % w, ty + 6, 3, 3);
+                }
+
+                // Garis Kapur Putih Lapangan Tarik Tambang
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(w * 0.08, pitY - 28);
+                ctx.lineTo(w * 0.92, pitY - 28);
+                ctx.moveTo(w * 0.08, pitY + 42);
+                ctx.lineTo(w * 0.92, pitY + 42);
+                ctx.stroke();
+                ctx.restore();
+
+                // 4. Dekorasi Khas Lomba 17 Agustus (Jika tema Kemerdekaan)
+                if (theme === 'kemerdekaan') {
+                    drawIndependenceDecorations(w, horizonY, pitY);
+                }
+            }
+
+            // Area Tengah (Garis Kapur Tengah & Lumpur Tipis Area Tarik)
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(centerX, pitY + 18, w * 0.075, 20, 0, 0, Math.PI * 2);
+            ctx.fillStyle = theme === 'stadion' ? '#451a03' : 'rgba(146, 64, 14, 0.35)';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.stroke();
+            ctx.restore();
+
+            // Garis Batas Menang Kiri & Kanan
+            drawBoundaryLine(centerX - maxPixelOffset, horizonY, h, '#dc2626', 'GARIS MENANG MERAH');
+            drawBoundaryLine(centerX + maxPixelOffset, horizonY, h, '#2563eb', 'GARIS MENANG BIRU');
+        }
+
+        function drawClouds(w, horizonY) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+            const drift = (state.animTick * 0.25) % (w + 200);
+            const cloudPositions = [
+                { x: (drift) - 100, y: horizonY * 0.22, s: 1 },
+                { x: (drift + w * 0.4) % (w + 200) - 100, y: horizonY * 0.32, s: 0.8 },
+                { x: (drift + w * 0.75) % (w + 200) - 100, y: horizonY * 0.18, s: 1.1 }
+            ];
+            cloudPositions.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, 22 * c.s, 0, Math.PI * 2);
+                ctx.arc(c.x + 18 * c.s, c.y - 6 * c.s, 26 * c.s, 0, Math.PI * 2);
+                ctx.arc(c.x + 38 * c.s, c.y, 20 * c.s, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        function drawTrees(w, horizonY) {
+            ctx.save();
+            const treePositions = [0.06, 0.14, 0.86, 0.94];
+            treePositions.forEach((pos, idx) => {
+                const tx = w * pos;
+                const ty = horizonY;
+                // Batang pohon
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(tx - 6, ty - 38, 12, 38);
+                // Rimbun daun
+                ctx.fillStyle = idx % 2 === 0 ? '#15803d' : '#16a34a';
+                ctx.beginPath();
+                ctx.arc(tx, ty - 52, 28, 0, Math.PI * 2);
+                ctx.arc(tx - 18, ty - 42, 22, 0, Math.PI * 2);
+                ctx.arc(tx + 18, ty - 42, 22, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        function drawSchoolBuilding(w, horizonY) {
+            ctx.save();
+            const bWidth = Math.min(w * 0.68, 760);
+            const bHeight = 86;
+            const bx = (w - bWidth) / 2;
+            const by = horizonY - bHeight;
+
+            // Dinding Sekolah (Krem hangat khas bangunan sekolah Indonesia)
+            ctx.fillStyle = '#fef3c7';
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 2;
+            ctx.fillRect(bx, by, bWidth, bHeight);
+            ctx.strokeRect(bx, by, bWidth, bHeight);
+
+            // Teras Bawah & Tiang Koridor Sekolah
+            ctx.fillStyle = '#fde68a';
+            ctx.fillRect(bx, by + bHeight - 14, bWidth, 14);
+
+            // Jendela-jendela Ruang Kelas & Pintu Tengah
+            const roomCount = 6;
+            const step = bWidth / roomCount;
+            for (let i = 0; i < roomCount; i++) {
+                const rx = bx + i * step;
+                // Pilar penyangga koridor
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(rx - 3, by + 6, 6, bHeight - 6);
+
+                if (i === 2 || i === 3) {
+                    // Area Lorong / Pintu Utama Tengah
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(rx + step * 0.3, by + 28, step * 0.4, bHeight - 28);
+                } else {
+                    // Jendela Kaca Biru Sekolah
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.fillRect(rx + step * 0.2, by + 22, step * 0.26, 30);
+                    ctx.strokeRect(rx + step * 0.2, by + 22, step * 0.26, 30);
+
+                    ctx.fillRect(rx + step * 0.54, by + 22, step * 0.26, 30);
+                    ctx.strokeRect(rx + step * 0.54, by + 22, step * 0.26, 30);
+                }
+            }
+
+            // Atap Genteng Merah Trapesium
+            ctx.beginPath();
+            ctx.moveTo(bx - 18, by + 4);
+            ctx.lineTo(bx + 26, by - 34);
+            ctx.lineTo(bx + bWidth - 26, by - 34);
+            ctx.lineTo(bx + bWidth + 18, by + 4);
+            ctx.closePath();
+            const roofGrad = ctx.createLinearGradient(0, by - 34, 0, by + 4);
+            roofGrad.addColorStop(0, '#991b1b');
+            roofGrad.addColorStop(1, '#dc2626');
+            ctx.fillStyle = roofGrad;
+            ctx.fill();
+            ctx.strokeStyle = '#7f1d1d';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Papan Nama Sekolah / Spanduk Lomba di Gedung
+            const bannerW = Math.min(bWidth * 0.52, 320);
+            const bannerX = (w - bannerW) / 2;
+            const bannerY = by + 4;
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(bannerX, bannerY, bannerW, 20);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(bannerX, bannerY, bannerW, 20);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            const bannerTitle = GAME_CONFIG.gameplay.arenaTheme === 'kemerdekaan'
+                ? 'DIRGAHAYU RI • LOMBA TARIK TAMBANG SEKOLAH'
+                : 'SD / SMA NEGERI NUSANTARA • ARENA KOMPETISI';
+            ctx.fillText(bannerTitle, w / 2, bannerY + 14);
+            ctx.restore();
+        }
+
+        function drawFlagpole(centerX, horizonY) {
+            ctx.save();
+            const poleBaseY = horizonY + 8;
+            const poleTopY = horizonY - 145;
+
+            // Umpak Tiang Bendera
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(centerX - 14, poleBaseY - 8, 28, 8);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(centerX - 18, poleBaseY - 3, 36, 5);
+
+            // Tiang Putih
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(centerX, poleBaseY - 8);
+            ctx.lineTo(centerX, poleTopY);
+            ctx.stroke();
+
+            // Bendera Merah Putih Berkibar
+            const wave = Math.sin(state.animTick * 0.12) * 4;
+            const flagW = 46;
+            const flagH = 28;
+
+            // Bagian Merah
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(centerX + 2, poleTopY + 2);
+            ctx.quadraticCurveTo(centerX + flagW * 0.5, poleTopY + wave, centerX + flagW, poleTopY + 2 - wave * 0.5);
+            ctx.lineTo(centerX + flagW, poleTopY + flagH / 2 - wave * 0.5);
+            ctx.quadraticCurveTo(centerX + flagW * 0.5, poleTopY + flagH / 2 + wave, centerX + 2, poleTopY + flagH / 2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Bagian Putih
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(centerX + 2, poleTopY + flagH / 2);
+            ctx.quadraticCurveTo(centerX + flagW * 0.5, poleTopY + flagH / 2 + wave, centerX + flagW, poleTopY + flagH / 2 - wave * 0.5);
+            ctx.lineTo(centerX + flagW, poleTopY + flagH - wave * 0.5);
+            ctx.quadraticCurveTo(centerX + flagW * 0.5, poleTopY + flagH + wave, centerX + 2, poleTopY + flagH);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawIndependenceDecorations(w, horizonY, pitY) {
+            ctx.save();
+            // 1. Umbul-umbul Kiri & Kanan Halaman Sekolah
+            const umbulPositions = [
+                { x: w * 0.10, color: '#ef4444' },
+                { x: w * 0.18, color: '#f59e0b' },
+                { x: w * 0.82, color: '#3b82f6' },
+                { x: w * 0.90, color: '#ef4444' }
+            ];
+
+            umbulPositions.forEach((u, i) => {
+                const sway = Math.sin(state.animTick * 0.08 + i) * 5;
+                const baseY = horizonY + 12;
+                const topY = horizonY - 95;
+
+                // Bambu tiang umbul-umbul
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(u.x, baseY);
+                ctx.quadraticCurveTo(u.x + sway * 0.5, (baseY + topY) / 2, u.x + sway, topY);
+                ctx.stroke();
+
+                // Kain umbul-umbul segitiga memanjang Merah-Putih
+                ctx.fillStyle = u.color;
+                ctx.beginPath();
+                ctx.moveTo(u.x + sway, topY);
+                ctx.lineTo(u.x + 14 + sway * 0.6, topY + 35);
+                ctx.lineTo(u.x + 8, baseY - 12);
+                ctx.lineTo(u.x, baseY - 12);
+                ctx.closePath();
+                ctx.fill();
+
+                // Strip putih di umbul-umbul
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.moveTo(u.x + 8, baseY - 12);
+                ctx.lineTo(u.x + 14 + sway * 0.6, topY + 35);
+                ctx.lineTo(u.x + 18 + sway * 0.6, topY + 42);
+                ctx.lineTo(u.x + 11, baseY - 12);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            // 2. Rentengan Bendera Segitiga (Bunting Flags) Merah-Putih melintang di atas arena
+            const ropeTopY = horizonY - 72;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, ropeTopY - 20);
+            ctx.quadraticCurveTo(w / 2, ropeTopY + 28, w, ropeTopY - 20);
+            ctx.stroke();
+
+            const flagCount = 24;
+            for (let i = 1; i < flagCount; i++) {
+                const t = i / flagCount;
+                const fx = t * w;
+                // Kurva kuadratik posisi Y tali gantung
+                const fy = (1 - t) * (1 - t) * (ropeTopY - 20) + 2 * (1 - t) * t * (ropeTopY + 28) + t * t * (ropeTopY - 20);
+
+                ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#ffffff';
+                ctx.beginPath();
+                ctx.moveTo(fx - 7, fy);
+                ctx.lineTo(fx + 7, fy);
+                ctx.lineTo(fx, fy + 16);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawBoundaryLine(x, topY, bottomY, color, label) {
+            ctx.save();
+            // Garis kapur putih tebal disertai aksen warna tim
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 6;
+            ctx.setLineDash([12, 8]);
+            ctx.beginPath();
+            ctx.moveTo(x, topY + 14);
+            ctx.lineTo(x, topY + 135);
+            ctx.stroke();
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x, topY + 14);
+            ctx.lineTo(x, topY + 135);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Papan Label Garis Menang
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.roundRect(x - 68, topY + 6, 136, 20, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, x, topY + 20);
+            ctx.restore();
+        }
+
+        // Gambar karakter chibi prosedural berseragam olahraga sekolah / 17 Agustus
+        function drawChibiCharacter(char, x, y, scale = 1) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            // Lean angle saat menarik tambang
+            const dynamicLean = char.leanAngle + Math.sin(state.animTick * 0.15 + char.index) * 0.08;
+            ctx.rotate(dynamicLean);
+
+            // Shadow di atas tanah lapangan
+            ctx.fillStyle = 'rgba(69, 26, 3, 0.32)';
+            ctx.beginPath();
+            ctx.ellipse(0, 32, 18, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Legs / Celana Olahraga Sekolah
+            const legSwing = Math.sin(state.animTick * 0.22 + char.index) * 5;
+            ctx.strokeStyle = char.pantsColor || '#1e293b';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-6, 14);
+            ctx.lineTo(-10 + legSwing, 30);
+            ctx.moveTo(6, 14);
+            ctx.lineTo(10 - legSwing, 30);
+            ctx.stroke();
+
+            // Body / Kaos Seragam Olahraga Sekolah (Kerah Putih)
+            ctx.fillStyle = char.color;
+            ctx.beginPath();
+            ctx.roundRect(-14, -10, 28, 26, 8);
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            // Strip Putih Seragam Olahraga di Dada
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-13, 0, 26, 4);
+
+            // Head (Chibi Big Head)
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(0, -24, 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Rambut Anak Sekolah
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(0, -27, 14.5, Math.PI, Math.PI * 2);
+            ctx.fill();
+
+            // Ikat Kepala Merah Putih Semangat 17an
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-14, -31, 28, 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-14, -28, 28, 2.5);
+
+            // Eyes & Pipi Semangat
+            const dir = char.team === 'red' ? 1 : -1;
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(4 * dir, -22, 2.2, 0, Math.PI * 2);
+            ctx.arc(10 * dir, -22, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Stiker Pipi Merah Putih kecil
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(1 * dir, -19, 4, 2);
+
+            // Hands holding rope
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(12 * dir, 4, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+
+            // Nickname Badge di atas kepala (dengan background pill supaya jelas di langit cerah)
+            ctx.save();
+            ctx.font = char.isLeader ? 'bold 11px "Plus Jakarta Sans"' : '700 10px "Plus Jakarta Sans"';
+            ctx.textAlign = 'center';
+            const textWidth = ctx.measureText(char.name).width + 12;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.beginPath();
+            ctx.roundRect(x - textWidth / 2, y - 59, textWidth, 16, 6);
+            ctx.fill();
+
+            ctx.fillStyle = char.isLeader ? '#fbbf24' : '#ffffff';
+            ctx.fillText(char.name, x, y - 47);
+
+            if (char.isLeader && char.team === state.myTeam) {
+                ctx.fillStyle = '#dc2626';
+                ctx.font = 'bold 10px "Plus Jakarta Sans"';
+                ctx.fillText('▼ KAMU', x, y - 64);
+            }
+
+            // Emote Bubble
+            if (char.emote && char.emoteTimer > 0) {
+                char.emoteTimer--;
+                ctx.font = '22px sans-serif';
+                ctx.fillText(char.emote, x, y - 78 - (60 - char.emoteTimer) * 0.15);
+            }
+            ctx.restore();
+        }
+
+        function drawRopeAndTeams(w, h) {
+            const centerX = w / 2;
+            const ropeY = h * 0.56;
+            const maxPixelOffset = w * 0.16;
+
+            // Interpolasi halus posisi tali
+            state.ropePos += (state.targetRopePos - state.ropePos) * 0.12;
+            const pixelShift = (state.ropePos / 100) * maxPixelOffset;
+            const currentFlagX = centerX + pixelShift;
+
+            // Update posisi karakter pemain dari Virtual Analog
+            if (state.joystick.active) {
+                state.playerOffset.x = Math.max(-35, Math.min(35, state.playerOffset.x + state.joystick.dx * 2.2));
+                state.playerOffset.y = Math.max(-18, Math.min(18, state.playerOffset.y + state.joystick.dy * 2.2));
+            } else {
+                state.playerOffset.x *= 0.9;
+                state.playerOffset.y *= 0.9;
+            }
+
+            // Gambar Tali Tambang Utama (Tekstur Serat)
+            const ropeLeftEnd = Math.max(40, currentFlagX - w * 0.38);
+            const ropeRightEnd = Math.min(w - 40, currentFlagX + w * 0.38);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(ropeLeftEnd, ropeY);
+            // Sedikit melengkung dinamis saat ditarik
+            const sag = Math.sin(state.animTick * 0.2) * 3;
+            ctx.quadraticCurveTo(currentFlagX, ropeY + sag, ropeRightEnd, ropeY);
+            ctx.lineWidth = state.pullFlashTimer > 0 ? 13 : 10;
+            ctx.strokeStyle = state.pullFlashTimer > 0 ? '#fde047' : '#d97706';
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // Detail lilitan tambang
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#78350f';
+            for (let rx = ropeLeftEnd + 15; rx < ropeRightEnd - 15; rx += 16) {
+                ctx.beginPath();
+                ctx.moveTo(rx - 4, ropeY - 4);
+                ctx.lineTo(rx + 4, ropeY + 4);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            if (state.pullFlashTimer > 0) state.pullFlashTimer--;
+
+            // Pita Penanda Tengah Tambang (Red/Gold Ribbon)
+            ctx.save();
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.moveTo(currentFlagX, ropeY - 6);
+            ctx.lineTo(currentFlagX - 12, ropeY + 26);
+            ctx.lineTo(currentFlagX, ropeY + 20);
+            ctx.lineTo(currentFlagX + 12, ropeY + 26);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+
+            // Gambar semua anggota kelompok di sepanjang tali
+            const spacing = Math.min(54, (w * 0.28) / Math.max(1, GAME_CONFIG.gameplay.teamSize));
+
+            state.characters.forEach((char) => {
+                const isRed = char.team === 'red';
+                const baseDist = 65 + (char.index * spacing);
+                let charX = isRed ? (currentFlagX - baseDist) : (currentFlagX + baseDist);
+                let charY = ropeY - 4;
+
+                if (char.isLeader && char.team === state.myTeam) {
+                    charX += state.playerOffset.x;
+                    charY += state.playerOffset.y;
+                }
+
+                drawChibiCharacter(char, charX, charY, w < 768 ? 0.85 : 1.05);
+            });
+        }
+
+        function drawParticlesAndFloatingText() {
+            // Dust particles
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= 0.025;
+
+                if (p.alpha <= 0) {
+                    state.particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Floating notifications
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y += ft.vy;
+                ft.alpha -= 0.02;
+
+                if (ft.alpha <= 0) {
+                    state.floatingTexts.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = ft.alpha;
+                ctx.font = 'bold 16px "Fredoka", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = ft.color;
+                ctx.shadowColor = 'rgba(0,0,0,0.8)';
+                ctx.shadowBlur = 6;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+        }
+
+        // Main Animation Loop (60 FPS)
+        function animateLoop() {
+            state.animTick++;
+
+            // Regenerasi Stamina Burst
+            if (!state.isGameOver && state.stamina < 100) {
+                state.stamina = Math.min(100, state.stamina + 0.18);
+                if (state.animTick % 10 === 0) updateStaminaUI();
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawArenaBackground(canvas.width, canvas.height);
+            drawRopeAndTeams(canvas.width, canvas.height);
+            drawParticlesAndFloatingText();
+
+            requestAnimationFrame(animateLoop);
+        }
+
+        function selectTeam(team) {
+            state.myTeam = team;
+            document.getElementById('selectRedCard').classList.toggle('active', team === 'red');
+            document.getElementById('selectBlueCard').classList.toggle('active', team === 'blue');
+        }
+
+        function startGameSession() {
+            const nameVal = document.getElementById('playerNameInput').value.trim();
+            const roomVal = document.getElementById('roomIdInput').value.trim();
+            if (nameVal) state.playerName = nameVal;
+            if (roomVal) {
+                state.roomId = roomVal;
+                GAME_CONFIG.reverb.channelPrefix = `tug-of-war.${roomVal}`;
+            }
+
+            const badge = document.getElementById('playerIdentityBadge');
+            badge.textContent = `${state.playerName} (${state.myTeam === 'red' ? 'Tim Merah' : 'Tim Biru'})`;
+            badge.className = `badge border ${state.myTeam === 'red' ? 'bg-danger border-light' : 'bg-primary border-light'} text-white`;
+
+            initCharacters();
+            renderCurrentQuestion();
+            closeLobbyModal();
+            setupReverbWebSocket();
+            SoundFX.init();
+        }
+
+        function openLobbyModal() {
+            document.getElementById('lobbyModal').classList.remove('d-none');
+        }
+
+        function closeLobbyModal() {
+            document.getElementById('lobbyModal').classList.add('d-none');
+        }
+
+        function openConfigModal() {
+            // Sync current config into inputs
+            document.getElementById('cfgEnableBackend').checked = GAME_CONFIG.useLaravelBackend;
+            document.getElementById('cfgApiUrl').value = GAME_CONFIG.apiEndpoint;
+            document.getElementById('cfgCsrfToken').value = GAME_CONFIG.csrfToken;
+            document.getElementById('cfgReverbKey').value = GAME_CONFIG.reverb.key;
+            document.getElementById('cfgReverbHost').value = GAME_CONFIG.reverb.wsHost;
+            document.getElementById('cfgReverbPort').value = GAME_CONFIG.reverb.wsPort;
+            document.getElementById('cfgReverbScheme').value = GAME_CONFIG.reverb.forceTLS ? 'https' : 'http';
+            document.getElementById('cfgChannelName').value = GAME_CONFIG.reverb.channelPrefix;
+            document.getElementById('cfgEventName').value = GAME_CONFIG.reverb.eventName;
+
+            document.getElementById('cfgPullPower').value = GAME_CONFIG.gameplay.pullPower;
+            document.getElementById('cfgPenaltyPower').value = GAME_CONFIG.gameplay.penaltyPower;
+            document.getElementById('cfgTeamSize').value = GAME_CONFIG.gameplay.teamSize;
+            document.getElementById('cfgArenaTheme').value = GAME_CONFIG.gameplay.arenaTheme || 'kemerdekaan';
+            document.getElementById('cfgBotDifficulty').value = GAME_CONFIG.gameplay.botDifficulty;
+
+            document.getElementById('cfgQuestionsJson').value = JSON.stringify(GAME_CONFIG.questions, null, 2);
+
+            document.getElementById('winnerModal').classList.add('d-none');
+            document.getElementById('configModal').classList.remove('d-none');
+        }
+
+        function closeConfigModal() {
+            document.getElementById('configModal').classList.add('d-none');
+        }
+
+        function switchConfigTab(paneId, btnEl) {
+            document.querySelectorAll('.config-tab-pane').forEach(el => el.classList.add('d-none'));
+            document.getElementById(paneId).classList.remove('d-none');
+            document.querySelectorAll('#configTabs .nav-link').forEach(el => el.classList.remove('active'));
+            btnEl.classList.add('active');
+        }
+
+        function saveCustomConfig() {
+            GAME_CONFIG.useLaravelBackend = document.getElementById('cfgEnableBackend').checked;
+            GAME_CONFIG.apiEndpoint = document.getElementById('cfgApiUrl').value.trim();
+            GAME_CONFIG.csrfToken = document.getElementById('cfgCsrfToken').value.trim();
+            GAME_CONFIG.reverb.key = document.getElementById('cfgReverbKey').value.trim();
+            GAME_CONFIG.reverb.wsHost = document.getElementById('cfgReverbHost').value.trim();
+            GAME_CONFIG.reverb.wsPort = Number(document.getElementById('cfgReverbPort').value) || 8080;
+            GAME_CONFIG.reverb.wssPort = GAME_CONFIG.reverb.wsPort;
+            GAME_CONFIG.reverb.forceTLS = document.getElementById('cfgReverbScheme').value === 'https';
+            GAME_CONFIG.reverb.channelPrefix = document.getElementById('cfgChannelName').value.trim();
+            GAME_CONFIG.reverb.eventName = document.getElementById('cfgEventName').value.trim();
+
+            GAME_CONFIG.gameplay.pullPower = Number(document.getElementById('cfgPullPower').value) || 14;
+            GAME_CONFIG.gameplay.penaltyPower = Number(document.getElementById('cfgPenaltyPower').value) || 6;
+            GAME_CONFIG.gameplay.teamSize = Math.max(1, Math.min(8, Number(document.getElementById('cfgTeamSize').value) || 4));
+            GAME_CONFIG.gameplay.arenaTheme = document.getElementById('cfgArenaTheme').value;
+            GAME_CONFIG.gameplay.botDifficulty = document.getElementById('cfgBotDifficulty').value;
+
+            try {
+                const parsedQ = JSON.parse(document.getElementById('cfgQuestionsJson').value);
+                if (Array.isArray(parsedQ) && parsedQ.length > 0) {
+                    GAME_CONFIG.questions = parsedQ;
+                }
+            } catch (err) {
+                console.warn('Format JSON Soal tidak valid, mempertahankan daftar soal sebelumnya.');
+            }
+
+            initCharacters();
+            renderCurrentQuestion();
+            setupReverbWebSocket();
+            closeConfigModal();
+        }
+
+        function resetMatchState() {
+            state.ropePos = 0;
+            state.targetRopePos = 0;
+            state.redScore = 0;
+            state.blueScore = 0;
+            state.streak = 0;
+            state.stamina = 100;
+            state.isGameOver = false;
+            updateHudNumbers();
+            updateStaminaUI();
+            document.getElementById('winnerModal').classList.add('d-none');
+            document.getElementById('configModal').classList.add('d-none');
+            renderCurrentQuestion();
+        }
+
+        window.onload = function () {
+            initCharacters();
+            initJoystickControls();
+            renderCurrentQuestion();
+            updateHudNumbers();
+            animateLoop();
+        };
+    </script>
+</body>
+</html>

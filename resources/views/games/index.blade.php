@@ -86,26 +86,29 @@
                     Model Kahoot klasik sesuai rulesgame.md: Soal & leaderboard live di layar proyektor kelas, murid menjawab via tombol 4 warna di gawai + AI privat saat salah.
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-kelompok-games/preview_kuis_individu.png') }}" 
+                        alt="Preview Kuis Layar Bersama (Individu)" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                             Proyektor + Tombol HP
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">Kahoot Style</span>
+                        <span class="px-2 py-0.5 rounded-md bg-emerald-500/30 backdrop-blur-md text-emerald-300 font-mono text-[10px] font-bold border border-emerald-400/20 shadow-xs">
+                            Kahoot Style
+                        </span>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 my-auto max-w-[200px] mx-auto w-full">
-                        <div class="h-8 rounded-lg bg-red-500/80 flex items-center justify-center font-bold text-xs text-white">▲ Merah</div>
-                        <div class="h-8 rounded-lg bg-blue-500/80 flex items-center justify-center font-bold text-xs text-white">◆ Biru</div>
-                        <div class="h-8 rounded-lg bg-amber-500/80 flex items-center justify-center font-bold text-xs text-white">● Kuning</div>
-                        <div class="h-8 rounded-lg bg-emerald-500/80 flex items-center justify-center font-bold text-xs text-white">■ Hijau</div>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
                         <span>Klasemen Personal</span>
-                        <span>Micro-Learning AI</span>
+                        <span class="text-emerald-300 font-bold">Micro-Learning AI</span>
                     </div>
                 </div>
             </div>
@@ -143,25 +146,29 @@
                     Siswa dibagi ke dalam kelompok tim kelas. Setiap jawaban benar anggota tim diakumulasikan secara kolektif di papan klasemen proyektor kelas.
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-kelompok-games/preview_kuis_kelompok.png') }}" 
+                        alt="Preview Kuis Turnamen Tim (Kelompok)" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
                             Akumulasi Skor Tim
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono text-[10px] font-bold">Multi-Team</span>
+                        <span class="px-2 py-0.5 rounded-md bg-blue-500/30 backdrop-blur-md text-blue-300 font-mono text-[10px] font-bold border border-blue-400/20 shadow-xs">
+                            Multi-Team
+                        </span>
                     </div>
 
-                    <div class="flex items-center justify-center gap-4 my-auto text-2xl">
-                        <span class="p-2 rounded-xl bg-blue-500/20 border border-blue-400/40">🔵 Tim A</span>
-                        <span class="text-xs font-mono font-bold text-yellow-400">VS</span>
-                        <span class="p-2 rounded-xl bg-rose-500/20 border border-rose-400/40">🔴 Tim B</span>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
                         <span>Kerjasama Tim Kelas</span>
-                        <span>Klasemen Proyektor</span>
+                        <span class="text-blue-300 font-bold">Klasemen Proyektor</span>
                     </div>
                 </div>
             </div>
@@ -199,25 +206,29 @@
                     Eksplorasi peta 2D bergaya ZEP: Murid menggerakkan avatar, berinteraksi dengan pos-pos kuis interaktif di taman untuk mengumpulkan bintang.
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-taman-kuis/tema_sekolah/preview_contoh_scene.png') }}" 
+                        alt="Taman Bermain Kuis 2D Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                             2D Canvas Engine &bull; Touch HP
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">Metaverse 2D</span>
+                        <span class="px-2 py-0.5 rounded-md bg-emerald-500/30 backdrop-blur-md text-emerald-300 font-mono text-[10px] font-bold border border-emerald-400/20 shadow-xs">
+                            Metaverse 2D
+                        </span>
                     </div>
 
-                    <div class="flex items-center justify-center gap-5 my-auto text-3xl">
-                        <span class="transition-transform group-hover:scale-110">🎪</span>
-                        <span class="text-xl">🏃</span>
-                        <span class="transition-transform group-hover:scale-110">⭐</span>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
                         <span>Tema: Sekolah &bull; Pantai &bull; Taman</span>
-                        <span>Sound FX Web Audio</span>
+                        <span class="text-emerald-300 font-bold">Sound FX Web Audio</span>
                     </div>
                 </div>
             </div>
@@ -255,25 +266,29 @@
                     Jelajah labirin misterius berkabut: Murid membuka gerbang berantai dan peti harta karun dengan menjawab kuis untuk mencapai pintu keluar.
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-purple-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-labirin-kuis/tema/preview_taman.png') }}" 
+                        alt="Labirin Kuis 2D Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse"></span>
                             Fog of War &bull; Mini Map
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px] font-bold">Maze Crawler</span>
+                        <span class="px-2 py-0.5 rounded-md bg-purple-500/30 backdrop-blur-md text-purple-300 font-mono text-[10px] font-bold border border-purple-400/20 shadow-xs">
+                            Maze Crawler
+                        </span>
                     </div>
 
-                    <div class="flex items-center justify-center gap-5 my-auto text-3xl">
-                        <span class="transition-transform group-hover:scale-110">🧩</span>
-                        <span class="text-xl">🗝️</span>
-                        <span class="transition-transform group-hover:scale-110">💎</span>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
                         <span>Tema: Taman &bull; Kastil &bull; Es &bull; Gua</span>
-                        <span>Item Booster Kuis</span>
+                        <span class="text-purple-300 font-bold">Item Booster Kuis</span>
                     </div>
                 </div>
             </div>
@@ -311,25 +326,38 @@
                     Eksplorasi kapal luar angkasa The Skeld: Murid mengendalikan Crewmate keliling ruangan (Kafetaria, Kelistrikan, Navigasi) untuk memecahkan pos task kuis edukasi!
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-rose-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                            Task Bar Hijau &bull; Sabotase O2
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('assets/amongus/Maps/TheSkeld_FullMap_3200.webp') }}" 
+                        alt="The Skeld Map Among Us Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-black/40 pointer-events-none"></div>
+
+                    <!-- Among Us Floating Logo Badge -->
+                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <img 
+                            src="{{ asset('assets/amongus/Logos/bannerLogo_AmongUs-sharedassets0.assets-137.png') }}" 
+                            alt="Among Us Logo" 
+                            class="max-h-11 max-w-[170px] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] filter brightness-110"
+                        >
+                    </div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Task Bar Hijau &bull; Sabotase
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono text-[10px] font-bold">The Skeld</span>
+                        <span class="px-2 py-0.5 rounded-md bg-rose-500/30 backdrop-blur-md text-rose-300 font-mono text-[10px] font-bold border border-rose-400/20 shadow-xs">
+                            The Skeld
+                        </span>
                     </div>
 
-                    <div class="flex items-center justify-center gap-4 my-auto text-3xl">
-                        <span class="transition-transform group-hover:scale-110">🚀</span>
-                        <span class="text-2xl">👨‍🚀</span>
-                        <span class="transition-transform group-hover:scale-110">⚡</span>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
                         <span>Terminal Kuis Interaktif</span>
-                        <span>Web Audio Sound FX</span>
+                        <span class="text-rose-300 font-bold">12 Ruangan Kapal</span>
                     </div>
                 </div>
             </div>
@@ -342,6 +370,250 @@
                         <span>Coba Demo</span>
                     </a>
                     <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Among Us: Task to Quiz" data-format="game" data-key="among_us" data-mode="individu">
+                        <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                        <span>Buat Sesi</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CARD: Merge & Harvest (Individu) -->
+        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="merge_harvest" data-title="Merge & Harvest">
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-bold border border-amber-200">
+                        Game Individu &bull; Pertanian & Panen
+                    </span>
+                    <span class="text-xs font-bold text-slate-400">Web Game HTML5</span>
+                </div>
+
+                <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-amber-600 transition-colors">
+                    Merge & Harvest
+                </h3>
+
+                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                    Gabungkan tanaman hasil tani dan kembangkan kebun! Game seru dengan tantangan kuis berkala (interval pop-up) untuk menguji pemahaman materi siswa.
+                </p>
+
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('images/games/merge_harvest.png') }}" 
+                        alt="Merge & Harvest Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                        onerror="this.onerror=null;this.src='https://img.gamedistribution.com/c3268ff701f74898b0ee4880fb9193ac-512x384.jpg';"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            Interval Quiz Pop-up
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md bg-amber-500/30 backdrop-blur-md text-amber-300 font-mono text-[10px] font-bold border border-amber-400/20 shadow-xs">
+                            Arcade Farm
+                        </span>
+                    </div>
+
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
+                        <span>Pertanian & Panen</span>
+                        <span class="text-amber-300 font-bold">Poin Sinkron ke Guru</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-[11px] font-bold text-amber-700">Tantangan Kuis Berkala</span>
+                <div class="flex items-center gap-1.5">
+                    <a href="{{ route('game.preview', 'merge_harvest') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
+                        <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
+                        <span>Coba Demo</span>
+                    </a>
+                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Merge & Harvest" data-format="game" data-key="merge_harvest" data-mode="individu">
+                        <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                        <span>Buat Sesi</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CARD: Cat Them All (Individu) -->
+        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="cat_them_all" data-title="Cat Them All">
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-50 text-pink-700 text-xs font-bold border border-pink-200">
+                        Game Individu &bull; Tangkap Kucing
+                    </span>
+                    <span class="text-xs font-bold text-slate-400">Web Game HTML5</span>
+                </div>
+
+                <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-pink-600 transition-colors">
+                    Cat Them All
+                </h3>
+
+                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                    Tangkap dan kumpulkan berbagai jenis kucing lucu! Game seru dengan tantangan kuis berkala (interval pop-up) untuk menguji pengetahuan siswa.
+                </p>
+
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('images/games/cat_them_all.png') }}" 
+                        alt="Cat Them All Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                        onerror="this.onerror=null;this.src='https://img.gamedistribution.com/7df3d1e6d8384bfb89401f05a7ae1bb8-512x384.jpg';"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-pink-400 animate-pulse"></span>
+                            Interval Quiz Pop-up
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md bg-pink-500/30 backdrop-blur-md text-pink-300 font-mono text-[10px] font-bold border border-pink-400/20 shadow-xs">
+                            Arcade Pets
+                        </span>
+                    </div>
+
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
+                        <span>Koleksi Hewan Lucu</span>
+                        <span class="text-pink-300 font-bold">Poin Sinkron ke Guru</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-[11px] font-bold text-pink-700">Tantangan Kuis Berkala</span>
+                <div class="flex items-center gap-1.5">
+                    <a href="{{ route('game.preview', 'cat_them_all') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
+                        <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
+                        <span>Coba Demo</span>
+                    </a>
+                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Cat Them All" data-format="game" data-key="cat_them_all" data-mode="individu">
+                        <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                        <span>Buat Sesi</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CARD: Night Lake (Individu) -->
+        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="night_lake" data-title="Night Lake">
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-50 text-cyan-800 text-xs font-bold border border-cyan-200">
+                        Game Individu &bull; Danau Malam
+                    </span>
+                    <span class="text-xs font-bold text-slate-400">Web Game HTML5</span>
+                </div>
+
+                <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-cyan-600 transition-colors">
+                    Night Lake
+                </h3>
+
+                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                    Jelajahi danau malam yang tenang dengan perahu! Game seru dengan tantangan kuis berkala (interval pop-up) untuk menguji wawasan materi siswa.
+                </p>
+
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('images/games/night_lake.png') }}" 
+                        alt="Night Lake Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                        onerror="this.onerror=null;this.src='https://img.gamedistribution.com/bd3e7c788eec4c7eba868d4b72453258-512x384.jpg';"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                            Interval Quiz Pop-up
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md bg-cyan-500/30 backdrop-blur-md text-cyan-300 font-mono text-[10px] font-bold border border-cyan-400/20 shadow-xs">
+                            Arcade Lake
+                        </span>
+                    </div>
+
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
+                        <span>Danau Malam Tenang</span>
+                        <span class="text-cyan-300 font-bold">Poin Sinkron ke Guru</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-[11px] font-bold text-cyan-700">Tantangan Kuis Berkala</span>
+                <div class="flex items-center gap-1.5">
+                    <a href="{{ route('game.preview', 'night_lake') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
+                        <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
+                        <span>Coba Demo</span>
+                    </a>
+                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Night Lake" data-format="game" data-key="night_lake" data-mode="individu">
+                        <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                        <span>Buat Sesi</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CARD: Bubble Pop Frenzy (Individu) -->
+        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="bubble_pop_frenzy" data-title="Bubble Pop Frenzy">
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold border border-purple-200">
+                        Game Individu &bull; Tembak Gelembung
+                    </span>
+                    <span class="text-xs font-bold text-slate-400">Web Game HTML5</span>
+                </div>
+
+                <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-purple-600 transition-colors">
+                    Bubble Pop Frenzy
+                </h3>
+
+                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                    Arahkan meriam dan tembak gelembung warna-warni seirama! Game arcade seru dengan tantangan kuis berkala (interval pop-up) bagi siswa.
+                </p>
+
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('images/games/bubble_pop_frenzy.png') }}" 
+                        alt="Bubble Pop Frenzy Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                        onerror="this.onerror=null;this.src='https://img.gamedistribution.com/ba6c9736d8144de78c4b2bccb5ae558c-512x384.jpg';"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse"></span>
+                            Interval Quiz Pop-up
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md bg-purple-500/30 backdrop-blur-md text-purple-300 font-mono text-[10px] font-bold border border-purple-400/20 shadow-xs">
+                            Arcade Pop
+                        </span>
+                    </div>
+
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
+                        <span>Tembak Gelembung</span>
+                        <span class="text-purple-300 font-bold">Poin Sinkron ke Guru</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-[11px] font-bold text-purple-700">Tantangan Kuis Berkala</span>
+                <div class="flex items-center gap-1.5">
+                    <a href="{{ route('game.preview', 'bubble_pop_frenzy') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
+                        <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
+                        <span>Coba Demo</span>
+                    </a>
+                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Bubble Pop Frenzy" data-format="game" data-key="bubble_pop_frenzy" data-mode="individu">
                         <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
                         <span>Buat Sesi</span>
                     </button>
@@ -367,26 +639,29 @@
                     Soal tampil di papan arena. Semua anggota tim harus lari ke zona A, B, C, atau D. Skor dihitung dari % anggota yang benar + bonus +100 bila 100% kompak!
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-kelompok-games/preview_arena.png') }}" 
+                        alt="Arena Zona Kelompok Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
                             Multiplayer &bull; Bot Supported
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono text-[10px] font-bold">Zone Rush</span>
+                        <span class="px-2 py-0.5 rounded-md bg-blue-500/30 backdrop-blur-md text-blue-300 font-mono text-[10px] font-bold border border-blue-400/20 shadow-xs">
+                            Zone Rush
+                        </span>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 my-auto max-w-[180px] mx-auto w-full text-center">
-                        <div class="p-1 rounded bg-slate-800 border border-slate-700 font-mono text-xs text-yellow-400">Zona A</div>
-                        <div class="p-1 rounded bg-slate-800 border border-slate-700 font-mono text-xs text-blue-400">Zona B</div>
-                        <div class="p-1 rounded bg-slate-800 border border-slate-700 font-mono text-xs text-rose-400">Zona C</div>
-                        <div class="p-1 rounded bg-slate-800 border border-slate-700 font-mono text-xs text-emerald-400">Zona D</div>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
-                        <span>Bonus Kompak 100%</span>
-                        <span>Quick Chat & Emote</span>
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
+                        <span>4 Zona Jawaban (A, B, C, D)</span>
+                        <span class="text-blue-300 font-bold">Bonus Kompak 100%</span>
                     </div>
                 </div>
             </div>
@@ -424,25 +699,29 @@
                     Balapan keluar labirin kelompok: Gerbang hanya terbuka jika 2 tombol diinjak bersamaan, dan tiap murid hanya melihat 2 dari 4 opsi jawaban kuis!
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-kelompok-games/preview_labirin.png') }}" 
+                        alt="Labirin Kelompok Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
                             Injak Tombol Barengan
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono text-[10px] font-bold">Co-op Maze</span>
+                        <span class="px-2 py-0.5 rounded-md bg-blue-500/30 backdrop-blur-md text-blue-300 font-mono text-[10px] font-bold border border-blue-400/20 shadow-xs">
+                            Co-op Maze
+                        </span>
                     </div>
 
-                    <div class="flex items-center justify-center gap-5 my-auto text-3xl">
-                        <span class="transition-transform group-hover:scale-110">🔘</span>
-                        <span class="text-xl">🤝</span>
-                        <span class="transition-transform group-hover:scale-110">🚪</span>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
                         <span>Pilihan Terbagi Antara Murid</span>
-                        <span>Finish Bersama Tim</span>
+                        <span class="text-blue-300 font-bold">Finish Bersama Tim</span>
                     </div>
                 </div>
             </div>
@@ -480,25 +759,29 @@
                     Kuasai pos untuk poin tiap detik: Butuh minimal 3 anggota di lingkaran pos untuk merebut, lalu jawab soal kuis bersama tim dan jaga pos dari musuh!
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-kelompok-games/preview_rebut.png') }}" 
+                        alt="Rebut Wilayah Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
                             Bagi Tugas Serang & Jaga
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono text-[10px] font-bold">Territory War</span>
+                        <span class="px-2 py-0.5 rounded-md bg-blue-500/30 backdrop-blur-md text-blue-300 font-mono text-[10px] font-bold border border-blue-400/20 shadow-xs">
+                            Territory War
+                        </span>
                     </div>
 
-                    <div class="flex items-center justify-center gap-5 my-auto text-3xl">
-                        <span class="transition-transform group-hover:scale-110">🚩</span>
-                        <span class="text-xl">⚔️</span>
-                        <span class="transition-transform group-hover:scale-110">🏰</span>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
                         <span>Poin Akumulasi Tiap Detik</span>
-                        <span>Pos Yang Dijaga Aman</span>
+                        <span class="text-blue-300 font-bold">Pos Yang Dijaga Aman</span>
                     </div>
                 </div>
             </div>
@@ -536,27 +819,29 @@
                     Jawab kuis di peti untuk dapat balok huruf, bawa 1 huruf per siswa ke papan markas, lalu susun kata rahasia bersama tim berdasarkan petunjuk!
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-kelompok-games/preview_kata.png') }}" 
+                        alt="Kepingan Kata Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
                             Bawa Huruf & Susun Kata
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono text-[10px] font-bold">Word Scramble</span>
+                        <span class="px-2 py-0.5 rounded-md bg-blue-500/30 backdrop-blur-md text-blue-300 font-mono text-[10px] font-bold border border-blue-400/20 shadow-xs">
+                            Word Scramble
+                        </span>
                     </div>
 
-                    <div class="flex items-center justify-center gap-2 my-auto">
-                        <span class="w-8 h-8 rounded bg-amber-400 text-slate-950 font-mono font-black flex items-center justify-center">E</span>
-                        <span class="w-8 h-8 rounded bg-amber-400 text-slate-950 font-mono font-black flex items-center justify-center">K</span>
-                        <span class="w-8 h-8 rounded bg-amber-400 text-slate-950 font-mono font-black flex items-center justify-center">O</span>
-                        <span class="w-8 h-8 rounded bg-slate-800 border border-slate-700 text-slate-400 font-mono font-black flex items-center justify-center">?</span>
-                        <span class="w-8 h-8 rounded bg-slate-800 border border-slate-700 text-slate-400 font-mono font-black flex items-center justify-center">?</span>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
-                        <span>1 Murid Bawa 1 Huruf</span>
-                        <span>Petunjuk di Papan Markas</span>
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
+                        <span>1 Murid Bawa 1 Balok Huruf</span>
+                        <span class="text-blue-300 font-bold">Papan Markas Tim</span>
                     </div>
                 </div>
             </div>
@@ -594,25 +879,29 @@
                     Lintasan per kelompok dengan 2 gerbang soal per segmen. Setiap anggota pasti lari satu segmen, dan anggota yang menunggu bisa mengirim bantuan 50:50!
                 </p>
 
-                <!-- Visual Box -->
-                <div class="h-36 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 p-4 relative overflow-hidden flex flex-col justify-between border border-slate-800">
-                    <div class="flex items-center justify-between text-[11px] text-slate-300">
-                        <span class="flex items-center gap-1.5 font-bold">
-                            <span class="w-2 h-2 rounded-full bg-blue-400 animate-pulse"></span>
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-kelompok-games/preview_estafet.png') }}" 
+                        alt="Estafet Kuis Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
                             Bantuan 50:50 Antar-Kawan
                         </span>
-                        <span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-mono text-[10px] font-bold">Relay Sprint</span>
+                        <span class="px-2 py-0.5 rounded-md bg-blue-500/30 backdrop-blur-md text-blue-300 font-mono text-[10px] font-bold border border-blue-400/20 shadow-xs">
+                            Relay Sprint
+                        </span>
                     </div>
 
-                    <div class="flex items-center justify-center gap-5 my-auto text-3xl">
-                        <span class="transition-transform group-hover:scale-110">🏃</span>
-                        <span class="text-xl">🥢</span>
-                        <span class="transition-transform group-hover:scale-110">🏁</span>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
                         <span>Oper Tongkat Estafet</span>
-                        <span>Gerbang Pilihan Ganda</span>
+                        <span class="text-blue-300 font-bold">Gerbang Pilihan Ganda</span>
                     </div>
                 </div>
             </div>
@@ -625,6 +914,67 @@
                         <span>Coba Demo</span>
                     </a>
                     <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Estafet Kuis" data-format="game" data-key="estafet" data-mode="pvp_kelompok">
+                        <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                        <span>Buat Sesi</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CARD 10: Battle Tarik Tambang (Kelompok 6/6) -->
+        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_kelompok" data-mode="pvp_kelompok" data-format="game" data-key="tarik_tambang" data-title="Battle Tarik Tambang">
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 text-red-700 text-xs font-bold border border-red-200">
+                         Game Kelompok &bull; Tarik Tambang
+                    </span>
+                    <span class="text-xs font-bold text-slate-400">Tim Merah vs Biru</span>
+                </div>
+
+                <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-red-700 transition-colors">
+                    Battle Tarik Tambang (Tug of War)
+                </h3>
+
+                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                    Adu kekuatan tarik tambang 2 kelompok secara real-time! Jawab soal kuis dengan cepat & tepat, manfaatkan burst stamina dan virtual analog untuk menarik pita melewati garis batas kemenangan!
+                </p>
+
+                <!-- Visual Box: Real Game Screenshot -->
+                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
+                    <img 
+                        src="{{ asset('asset-kelompok-games/preview_tarik_tambang.png') }}" 
+                        alt="Battle Tarik Tambang Gameplay Preview" 
+                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="lazy"
+                        onerror="this.onerror=null;this.src='{{ asset('images/games/tarik_tambang.png') }}';"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+
+                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
+                            <span class="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse"></span>
+                            Reverb WebSocket Live Sync
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md bg-red-500/30 backdrop-blur-md text-red-300 font-mono text-[10px] font-bold border border-red-400/20 shadow-xs">
+                            Tug of War
+                        </span>
+                    </div>
+
+                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
+                        <span>Chibi Physics 2D &bull; 17 Agustus</span>
+                        <span class="text-red-300 font-bold">Stamina & Streak</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
+                <span class="text-[11px] font-bold text-red-700">Pertempuran Sengit 2 Tim</span>
+                <div class="flex items-center gap-1.5">
+                    <a href="{{ route('game.preview', 'tarik_tambang') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
+                        <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
+                        <span>Coba Demo</span>
+                    </a>
+                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Battle Tarik Tambang" data-format="game" data-key="tarik_tambang" data-mode="pvp_kelompok">
                         <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
                         <span>Buat Sesi</span>
                     </button>

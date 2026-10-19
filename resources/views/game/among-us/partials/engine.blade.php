@@ -152,6 +152,8 @@ class AmongUsEngine {
         // Multiplayer & Projector Raid Battle State (gamerulesspesifik.md)
         this.bossHp = 100;
         this.participants = [];
+        this.otherCrewmates = new Map();
+        this.lastMoveBroadcast = 0;
         this.recentAttacks = [];
         this.isHost = typeof IS_HOST !== 'undefined' ? IS_HOST : false;
         this.isProjectorRaidVisible = this.isHost;
@@ -169,6 +171,7 @@ class AmongUsEngine {
         // Input Tracking
         this.keys = {};
         this.virtualInput = { up: false, down: false, left: false, right: false };
+        this.analogInput = { x: 0, y: 0 };
 
         this.lastTime = performance.now();
         this.stepAudioTimer = 0;
@@ -349,7 +352,119 @@ class AmongUsEngine {
             this.keys[e.key.toLowerCase()] = false;
         });
 
-        // Virtual D-Pad Touch Listeners
+        // Virtual Analog Joystick Touch & Mouse Listeners
+        const analogBase = document.getElementById('analogBase');
+        const analogKnob = document.getElementById('analogKnob');
+
+        if (analogBase && analogKnob) {
+            let activeTouchId = null;
+            let isDragging = false;
+            const maxRadius = 42; // maximum displacement radius in pixels
+
+            const updateKnobPosition = (clientX, clientY) => {
+                const rect = analogBase.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                const deltaX = clientX - centerX;
+                const deltaY = clientY - centerY;
+                const distance = Math.hypot(deltaX, deltaY);
+
+                if (distance === 0) {
+                    analogKnob.style.transform = 'translate(0px, 0px)';
+                    this.analogInput = { x: 0, y: 0 };
+                    this.virtualInput = { up: false, down: false, left: false, right: false };
+                    return;
+                }
+
+                const clampedDistance = Math.min(distance, maxRadius);
+                const normX = deltaX / distance;
+                const normY = deltaY / distance;
+                const knobX = normX * clampedDistance;
+                const knobY = normY * clampedDistance;
+
+                analogKnob.style.transform = `translate(${knobX}px, ${knobY}px)`;
+
+                const intensity = clampedDistance / maxRadius;
+                this.analogInput = {
+                    x: normX * intensity,
+                    y: normY * intensity
+                };
+
+                // Directional virtual input compatibility
+                this.virtualInput.left = normX < -0.3;
+                this.virtualInput.right = normX > 0.3;
+                this.virtualInput.up = normY < -0.3;
+                this.virtualInput.down = normY > 0.3;
+
+                window.auAudio.init();
+            };
+
+            const resetKnob = () => {
+                analogKnob.style.transform = 'translate(0px, 0px)';
+                analogBase.classList.remove('active');
+                this.analogInput = { x: 0, y: 0 };
+                this.virtualInput = { up: false, down: false, left: false, right: false };
+                activeTouchId = null;
+                isDragging = false;
+            };
+
+            // Multi-touch tracking using touch.identifier
+            analogBase.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (activeTouchId !== null) return;
+                const touch = e.changedTouches[0];
+                activeTouchId = touch.identifier;
+                analogBase.classList.add('active');
+                updateKnobPosition(touch.clientX, touch.clientY);
+            }, { passive: false });
+
+            window.addEventListener('touchmove', (e) => {
+                if (activeTouchId === null) return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touch.identifier === activeTouchId) {
+                        e.preventDefault();
+                        updateKnobPosition(touch.clientX, touch.clientY);
+                        break;
+                    }
+                }
+            }, { passive: false });
+
+            const onTouchEnd = (e) => {
+                if (activeTouchId === null) return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touch.identifier === activeTouchId) {
+                        resetKnob();
+                        break;
+                    }
+                }
+            };
+
+            window.addEventListener('touchend', onTouchEnd, { passive: false });
+            window.addEventListener('touchcancel', onTouchEnd, { passive: false });
+
+            // Mouse event listeners for testing on desktop
+            analogBase.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                isDragging = true;
+                analogBase.classList.add('active');
+                updateKnobPosition(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                updateKnobPosition(e.clientX, e.clientY);
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (isDragging) resetKnob();
+            });
+
+            analogBase.addEventListener('contextmenu', (e) => e.preventDefault());
+        }
+
+        // Fallback D-Pad Touch Listeners (if any legacy buttons exist)
         const bindDpad = (btnId, dir) => {
             const btn = document.getElementById(btnId);
             if (!btn) return;
@@ -369,6 +484,7 @@ class AmongUsEngine {
             btn.addEventListener('mousedown', start);
             btn.addEventListener('mouseup', end);
             btn.addEventListener('mouseleave', end);
+            btn.addEventListener('contextmenu', (e) => e.preventDefault());
         };
 
         bindDpad('btnDpadUp', 'up');
@@ -516,27 +632,56 @@ class AmongUsEngine {
     // Physics & Movement
     // -------------------------------------------------------------------------
     update(dt) {
+        // Interpolasi pergerakan crewmate lain (Reverb WebSockets)
+        this.otherCrewmates.forEach(oc => {
+            if (oc.targetX !== undefined) {
+                const odx = oc.targetX - oc.x;
+                const ody = oc.targetY - oc.y;
+                if (Math.hypot(odx, ody) > 1.5) {
+                    oc.x += odx * Math.min(1, dt * 14);
+                    oc.y += ody * Math.min(1, dt * 14);
+                }
+            }
+        });
+
         let dx = 0;
         let dy = 0;
 
-        if (this.keys['w'] || this.keys['arrowup'] || this.virtualInput.up) dy -= 1;
-        if (this.keys['s'] || this.keys['arrowdown'] || this.virtualInput.down) dy += 1;
-        if (this.keys['a'] || this.keys['arrowleft'] || this.virtualInput.left) dx -= 1;
-        if (this.keys['d'] || this.keys['arrowright'] || this.virtualInput.right) dx += 1;
+        if (this.keys['w'] || this.keys['arrowup']) dy -= 1;
+        if (this.keys['s'] || this.keys['arrowdown']) dy += 1;
+        if (this.keys['a'] || this.keys['arrowleft']) dx -= 1;
+        if (this.keys['d'] || this.keys['arrowright']) dx += 1;
 
         if (dx !== 0 && dy !== 0) {
             dx *= 0.7071;
             dy *= 0.7071;
         }
 
-        this.player.isMoving = dx !== 0 || dy !== 0;
+        // Virtual analog priority & smooth 360-degree vector
+        if (this.analogInput && (this.analogInput.x !== 0 || this.analogInput.y !== 0)) {
+            dx = this.analogInput.x;
+            dy = this.analogInput.y;
+        } else if (this.virtualInput.up || this.virtualInput.down || this.virtualInput.left || this.virtualInput.right) {
+            if (this.virtualInput.up) dy -= 1;
+            if (this.virtualInput.down) dy += 1;
+            if (this.virtualInput.left) dx -= 1;
+            if (this.virtualInput.right) dx += 1;
+            if (dx !== 0 && dy !== 0) {
+                dx *= 0.7071;
+                dy *= 0.7071;
+            }
+        }
+
+        const moveMagnitude = Math.hypot(dx, dy);
+        this.player.isMoving = moveMagnitude > 0.05;
 
         if (this.player.isMoving) {
             window.auAudio.init();
-            if (dx > 0) this.player.facingRight = true;
-            if (dx < 0) this.player.facingRight = false;
+            if (dx > 0.05) this.player.facingRight = true;
+            if (dx < -0.05) this.player.facingRight = false;
 
             this.player.walkCycle += dt * 14;
+            this.broadcastMyPosition(false);
 
             this.stepAudioTimer += dt;
             if (this.stepAudioTimer > 0.28) {
@@ -777,6 +922,11 @@ class AmongUsEngine {
             this.renderTaskConsole(ctx, t);
         });
 
+        // 4B. Draw Other Online Crewmates (Reverb WebSockets)
+        this.otherCrewmates.forEach(oc => {
+            this.renderCrewmate(ctx, oc.x, oc.y, oc.color || 'blue', oc.facingRight, oc.walkCycle || 0, oc.name);
+        });
+
         // 5. Draw Player Crewmate
         this.renderCrewmate(ctx, this.player.x, this.player.y, this.selectedColorKey, this.player.facingRight, this.player.walkCycle, this.player.name);
 
@@ -899,8 +1049,9 @@ class AmongUsEngine {
      */
     renderCrewmate(ctx, x, y, colorKey, facingRight, walkCycle, name) {
         const c = this.colors[colorKey] || this.colors.red;
-        const legOffset = this.player.isMoving ? Math.sin(walkCycle) * 8 : 0;
-        const bob = this.player.isMoving ? Math.abs(Math.cos(walkCycle)) * 3.5 : 0;
+        const isWalking = walkCycle && walkCycle > 0.05;
+        const legOffset = isWalking ? Math.sin(walkCycle) * 8 : 0;
+        const bob = isWalking ? Math.abs(Math.cos(walkCycle)) * 3.5 : 0;
 
         ctx.save();
         ctx.translate(x, y - bob);
@@ -1346,6 +1497,10 @@ class AmongUsEngine {
             });
         }
 
+        if (this.gameChannel) {
+            this.gameChannel.whisper('meeting-called', { called_by: this.player.name, time_left: 25 });
+        }
+
         // Broadcast to server if room exists
         if (ROOM_DATA.code && ROOM_DATA.code !== 'SKELD99' && ROOM_DATA.code !== 'DEMO99') {
             try {
@@ -1405,6 +1560,9 @@ class AmongUsEngine {
             } catch (e) {
                 console.warn('Host sabotage trigger error:', e);
             }
+        }
+        if (this.gameChannel) {
+            this.gameChannel.whisper('sabotage-triggered', { time_left: 45 });
         }
         this.triggerSabotage();
     }
@@ -1500,6 +1658,10 @@ class AmongUsEngine {
             }
         }
 
+        if (this.gameChannel) {
+            this.gameChannel.whisper('sabotage-resolved', {});
+        }
+
         alert('✅ Sabotase berhasil digagalkan! Sistem reaktor & oksigen The Skeld kembali stabil.');
     }
 
@@ -1512,11 +1674,163 @@ class AmongUsEngine {
             return;
         }
 
+        this.initRealtimeWebSocket();
+
+        // Fallback polling periodik (setiap 6 detik)
         this.syncIntervalId = setInterval(() => {
             this.pollServerProgress();
-        }, 2500);
+        }, 6000);
 
         this.pollServerProgress();
+    }
+
+    initRealtimeWebSocket() {
+        const connectChannel = () => {
+            if (!window.Echo) {
+                setTimeout(connectChannel, 150);
+                return;
+            }
+
+            try {
+                this.gameChannel = window.Echo.join('game.' + ROOM_DATA.code);
+
+                this.gameChannel.here((members) => {
+                    this.participants = members;
+                    this.renderProjectorCrewmates(members);
+                    if (this.emergencyMeetingActive) this.renderMeetingCrewmates(members);
+
+                    members.forEach(m => {
+                        if (String(m.id) !== String(MY_PLAYER_ID)) {
+                            this.otherCrewmates.set(String(m.id), {
+                                id: m.id,
+                                name: m.name || 'Crewmate',
+                                color: m.avatar || 'blue',
+                                x: 1000 + (Math.random() - 0.5) * 80,
+                                y: 550 + (Math.random() - 0.5) * 80,
+                                targetX: 1000,
+                                targetY: 550,
+                                facingRight: true,
+                                walkCycle: 0,
+                                isMoving: false
+                            });
+                        }
+                    });
+                });
+
+                this.gameChannel.joining((m) => {
+                    if (String(m.id) !== String(MY_PLAYER_ID)) {
+                        this.otherCrewmates.set(String(m.id), {
+                            id: m.id,
+                            name: m.name || 'Crewmate',
+                            color: m.avatar || 'blue',
+                            x: 1000,
+                            y: 550,
+                            targetX: 1000,
+                            targetY: 550,
+                            facingRight: true,
+                            walkCycle: 0,
+                            isMoving: false
+                        });
+                        this.participants.push(m);
+                        this.renderProjectorCrewmates(this.participants);
+                        if (this.emergencyMeetingActive) this.renderMeetingCrewmates(this.participants);
+                    }
+                });
+
+                this.gameChannel.leaving((m) => {
+                    this.otherCrewmates.delete(String(m.id));
+                    this.participants = this.participants.filter(p => String(p.id) !== String(m.id));
+                    this.renderProjectorCrewmates(this.participants);
+                    if (this.emergencyMeetingActive) this.renderMeetingCrewmates(this.participants);
+                });
+
+                this.gameChannel.listenForWhisper('player-move', (data) => {
+                    if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID)) return;
+                    const key = String(data.id);
+                    let oc = this.otherCrewmates.get(key);
+                    if (!oc) {
+                        oc = {
+                            id: data.id,
+                            name: data.name || 'Crewmate',
+                            color: data.color || 'blue',
+                            x: data.x,
+                            y: data.y,
+                            targetX: data.x,
+                            targetY: data.y,
+                            facingRight: !!data.facingRight,
+                            walkCycle: data.walkCycle || 0,
+                            isMoving: !!data.isMoving
+                        };
+                        this.otherCrewmates.set(key, oc);
+                    } else {
+                        oc.targetX = data.x;
+                        oc.targetY = data.y;
+                        oc.facingRight = data.facingRight !== undefined ? data.facingRight : oc.facingRight;
+                        oc.walkCycle = data.walkCycle || 0;
+                        oc.isMoving = !!data.isMoving;
+                        if (data.color) oc.color = data.color;
+                    }
+                });
+
+                this.gameChannel.listenForWhisper('amongus-sync', (data) => {
+                    if (data) this.handleServerSyncUpdate(data);
+                });
+
+                this.gameChannel.listenForWhisper('sabotage-triggered', (data) => {
+                    if (!this.sabotageActive) {
+                        this.triggerSabotage();
+                        if (data && data.time_left) this.sabotageTimeLeft = data.time_left;
+                    }
+                });
+
+                this.gameChannel.listenForWhisper('sabotage-resolved', () => {
+                    if (this.sabotageActive) this.stopSabotage();
+                });
+
+                this.gameChannel.listenForWhisper('meeting-called', (data) => {
+                    this.emergencyMeetingActive = true;
+                    this.emergencyTimeLeft = (data && data.time_left) || 25;
+                    window.auAudio.startSabotageAlarm();
+                    setTimeout(() => window.auAudio.stopSabotageAlarm(), 3000);
+
+                    const modal = document.getElementById('modalEmergencyMeeting');
+                    const callerText = document.getElementById('meetingCallerText');
+                    if (callerText) callerText.textContent = `Dipanggil oleh: ${(data && data.called_by) || 'Kru Kapal'}`;
+                    this.renderMeetingCrewmates(this.participants);
+
+                    if (modal) {
+                        modal.classList.remove('hidden');
+                        requestAnimationFrame(() => modal.classList.remove('opacity-0'));
+                    }
+                });
+
+                this.gameChannel.listen('.GameSessionFinished', () => {
+                    this.triggerVictory();
+                });
+            } catch (e) {
+                console.warn('AmongUs realtime websocket error:', e);
+            }
+        };
+
+        connectChannel();
+    }
+
+    broadcastMyPosition(force = false) {
+        if (!this.gameChannel || !this.player) return;
+        const now = performance.now();
+        if (!force && now - this.lastMoveBroadcast < 80) return;
+        this.lastMoveBroadcast = now;
+
+        this.gameChannel.whisper('player-move', {
+            id: MY_PLAYER_ID,
+            name: this.player.name,
+            color: this.selectedColorKey,
+            x: Math.round(this.player.x),
+            y: Math.round(this.player.y),
+            facingRight: this.player.facingRight,
+            walkCycle: Math.round(this.player.walkCycle * 10) / 10,
+            isMoving: this.player.isMoving
+        });
     }
 
     async pollServerProgress() {
@@ -1648,6 +1962,9 @@ class AmongUsEngine {
             if (resp.ok) {
                 const data = await resp.json();
                 this.syncHUDWithServerData(data);
+                if (this.gameChannel) {
+                    this.gameChannel.whisper('amongus-sync', data);
+                }
                 if (data.is_victory) {
                     this.triggerVictory();
                 }

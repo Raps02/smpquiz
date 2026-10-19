@@ -48,7 +48,10 @@ class StudentGameController extends Controller
                 ->withErrors(['pin' => 'Sesi kuis ini sudah selesai.']);
         }
 
-        if ($session->is_locked) {
+        $participantId = session('participant_id');
+        $isExistingParticipant = $participantId && SessionParticipant::where('game_session_id', $session->id)->where('id', $participantId)->exists();
+
+        if ($session->is_locked && ! $isExistingParticipant) {
             return redirect('/')
                 ->withInput(['pin' => $cleanPin])
                 ->withErrors(['pin' => 'Ruang kuis telah dikunci oleh Guru pengampu.']);
@@ -89,8 +92,8 @@ class StudentGameController extends Controller
             $participant = SessionParticipant::find($participantId);
         }
 
-        // Jika guru sudah memulai kuis, murid langsung dialihkan ke arena bermain
-        if ($session->status === 'playing') {
+        // Jika guru sudah memulai kuis DAN murid sudah terdaftar (atau login sebagai guru), murid langsung dialihkan ke arena bermain
+        if ($session->status === 'playing' && ($participant || Auth::check())) {
             return redirect()->route('game.play', ['room_code' => $session->room_code]);
         }
 
@@ -124,16 +127,35 @@ class StudentGameController extends Controller
             ], 422);
         }
 
-        // Cek duplikasi nama di sesi yang sama
-        $nameExists = SessionParticipant::where('game_session_id', $session->id)
+        // Cek apakah siswa masuk kembali dengan nama yang sama di sesi ini
+        $existingParticipant = SessionParticipant::where('game_session_id', $session->id)
             ->where('student_name', trim($validated['student_name']))
-            ->exists();
+            ->first();
 
-        if ($nameExists) {
+        if ($existingParticipant) {
+            // Pulihkan session participant lama siswa tersebut agar nilai dan progres bermain berlanjut
+            if (! empty($validated['avatar'])) {
+                $existingParticipant->update(['avatar' => $validated['avatar']]);
+            }
+
+            session([
+                'participant_id' => $existingParticipant->id,
+                'room_code' => $session->room_code,
+                'student_name' => $existingParticipant->student_name,
+                'avatar' => $existingParticipant->avatar,
+                'player_team' => $existingParticipant->team,
+            ]);
+
             return response()->json([
-                'success' => false,
-                'message' => 'Nama "'.$validated['student_name'].'" sudah dipakai di kelas ini. Tambahkan inisial atau kelas (contoh: '.$validated['student_name'].' 7B).',
-            ], 422);
+                'success' => true,
+                'message' => 'Selamat datang kembali, '.$existingParticipant->student_name.'! Sesi bermainmu dilanjutkan.',
+                'data' => [
+                    'id' => $existingParticipant->id,
+                    'student_name' => $existingParticipant->student_name,
+                    'avatar' => $existingParticipant->avatar,
+                    'team' => $existingParticipant->team,
+                ],
+            ]);
         }
 
         $groupDivision = $session->settings['group_division'] ?? null;
@@ -322,13 +344,18 @@ class StudentGameController extends Controller
      * Langkah 5: Arena Main (Play Dispatcher).
      * Memetakan ke Format Kuis (Kahoot) atau Format Game (Taman, Labirin, Kelompok).
      */
-    public function play(Request $request, string $roomCode): View
+    public function play(Request $request, string $roomCode): View|RedirectResponse
     {
         $session = null;
         try {
             $session = GameSession::where('room_code', $roomCode)->first();
         } catch (\Throwable $e) {
             $session = null;
+        }
+
+        if ($session && $session->exists && $session->status === 'finished') {
+            return redirect('/')
+                ->withErrors(['pin' => 'Sesi permainan ini telah selesai atau ditutup oleh guru.']);
         }
 
         if (! $session) {
@@ -343,8 +370,17 @@ class StudentGameController extends Controller
             ]);
         }
 
-        $playerName = session('student_name') ?? $request->input('name') ?? (Auth::check() ? Auth::user()->name : 'Pemain Murid');
-        $playerTeam = session('player_team') ?? $request->integer('team', 1);
+        $participantId = session('participant_id');
+        $participant = null;
+        if ($participantId && $session->exists) {
+            $participant = SessionParticipant::where('game_session_id', $session->id)->where('id', $participantId)->first();
+        }
+
+        $initialScore = $participant ? (int) $participant->score : 0;
+        $initialSolved = (int) floor($initialScore / 100);
+
+        $playerName = $participant?->student_name ?? session('student_name') ?? $request->input('name') ?? (Auth::check() ? Auth::user()->name : 'Pemain Murid');
+        $playerTeam = $participant?->team ?? session('player_team') ?? $request->integer('team', 1);
         $questions = $this->resolveQuestions($session);
         $isHost = Auth::check() && ((Auth::user()->role ?? '') === 'guru' || (Auth::user()->role ?? '') === 'admin');
 
@@ -395,6 +431,54 @@ class StudentGameController extends Controller
                 ]);
             }
 
+            if ($gameKey === 'merge_harvest' || $gameKey === 'merge-harvest') {
+                return view('game.merge-harvest', [
+                    'room' => $room,
+                    'questions' => $questions,
+                    'playerName' => $playerName,
+                    'participant' => $participant,
+                    'initialScore' => $initialScore,
+                    'initialSolved' => $initialSolved,
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'cat_them_all' || $gameKey === 'cat-them-all') {
+                return view('game.cat-them-all', [
+                    'room' => $room,
+                    'questions' => $questions,
+                    'playerName' => $playerName,
+                    'participant' => $participant,
+                    'initialScore' => $initialScore,
+                    'initialSolved' => $initialSolved,
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'night_lake' || $gameKey === 'night-lake') {
+                return view('game.night-lake', [
+                    'room' => $room,
+                    'questions' => $questions,
+                    'playerName' => $playerName,
+                    'participant' => $participant,
+                    'initialScore' => $initialScore,
+                    'initialSolved' => $initialSolved,
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'bubble_pop_frenzy' || $gameKey === 'bubble-pop-frenzy') {
+                return view('game.bubble-pop-frenzy', [
+                    'room' => $room,
+                    'questions' => $questions,
+                    'playerName' => $playerName,
+                    'participant' => $participant,
+                    'initialScore' => $initialScore,
+                    'initialSolved' => $initialSolved,
+                    'isHost' => $isHost,
+                ]);
+            }
+
             if ($gameKey === 'arena') {
                 return view('game.kelompok.arena', [
                     'room' => $room,
@@ -437,6 +521,16 @@ class StudentGameController extends Controller
 
             if ($gameKey === 'estafet') {
                 return view('game.kelompok.estafet', [
+                    'room' => $room,
+                    'questions' => $questions,
+                    'playerName' => $playerName,
+                    'player' => (object) ['team' => $playerTeam],
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'tarik_tambang' || $gameKey === 'tarik-tambang') {
+                return view('game.kelompok.tarik-tambang', [
                     'room' => $room,
                     'questions' => $questions,
                     'playerName' => $playerName,
@@ -505,6 +599,42 @@ class StudentGameController extends Controller
                     'isHost' => true,
                 ]);
 
+            case 'merge-harvest':
+            case 'merge_harvest':
+                return view('game.merge-harvest', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
+            case 'cat-them-all':
+            case 'cat_them_all':
+                return view('game.cat-them-all', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
+            case 'night-lake':
+            case 'night_lake':
+                return view('game.night-lake', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
+            case 'bubble-pop-frenzy':
+            case 'bubble_pop_frenzy':
+                return view('game.bubble-pop-frenzy', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
             case 'arena':
                 return view('game.kelompok.arena', [
                     'room' => $dummyRoom,
@@ -545,6 +675,16 @@ class StudentGameController extends Controller
 
             case 'estafet':
                 return view('game.kelompok.estafet', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'player' => (object) ['team' => 1],
+                    'isHost' => true,
+                ]);
+
+            case 'tarik-tambang':
+            case 'tarik_tambang':
+                return view('game.kelompok.tarik-tambang', [
                     'room' => $dummyRoom,
                     'questions' => $sampleQuestions,
                     'playerName' => $playerName,
@@ -726,13 +866,14 @@ class StudentGameController extends Controller
             'student_name' => ['nullable', 'string', 'max:100'],
             'color' => ['nullable', 'string', 'max:30'],
             'is_correct' => ['required', 'boolean'],
-            'points' => ['nullable', 'integer', 'min:0'],
+            'points' => ['nullable', 'integer', 'min:0', 'max:100'],
         ]);
 
         $session = GameSession::where('room_code', $roomCode)->first();
         $studentName = $validated['student_name'] ?? session('student_name') ?? 'Murid Crewmate';
         $color = $validated['color'] ?? 'red';
-        $points = (int) ($validated['points'] ?? 100);
+        // Cegah manipulasi skor: Poin maksimal per soal dibatasi 100 poin
+        $points = min(100, max(0, (int) ($validated['points'] ?? 100)));
 
         if (! $session) {
             return response()->json([

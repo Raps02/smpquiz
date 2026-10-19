@@ -106,6 +106,10 @@ class UiViewsTest extends TestCase
         $response->assertSee('Format Kuis');
         $response->assertSee('Taman Bermain Kuis 2D');
         $response->assertSee('Labirin Kuis 2D');
+        $response->assertSee('Merge & Harvest', false);
+        $response->assertSee('Cat Them All');
+        $response->assertSee('Night Lake');
+        $response->assertSee('Bubble Pop Frenzy');
         $response->assertSee('Arena Zona Kelompok');
         $response->assertDontSee('PvP Gladiator Arena 3D');
     }
@@ -127,6 +131,11 @@ class UiViewsTest extends TestCase
     {
         $this->get('/game/preview/taman-bermain')->assertStatus(200);
         $this->get('/game/preview/labirin')->assertStatus(200);
+        $this->get('/game/preview/among-us')->assertStatus(200);
+        $this->get('/game/preview/merge_harvest')->assertStatus(200);
+        $this->get('/game/preview/cat_them_all')->assertStatus(200);
+        $this->get('/game/preview/night_lake')->assertStatus(200);
+        $this->get('/game/preview/bubble_pop_frenzy')->assertStatus(200);
         $this->get('/game/preview/arena')->assertStatus(200);
         $this->get('/game/preview/rebut')->assertStatus(200);
         $this->get('/game/preview/kata')->assertStatus(200);
@@ -598,5 +607,114 @@ class UiViewsTest extends TestCase
 
         $syncResp = $this->getJson("/game/{$session->room_code}/sync-progress");
         $this->assertTrue($syncResp->json('emergency_meeting.active'));
+    }
+
+    /**
+     * Test exit button directs to games catalog for authenticated user and landing page for guests.
+     */
+    public function test_game_exit_button_redirects_correctly_based_on_authentication(): void
+    {
+        // 1. Guest (unauthenticated) sees link to landing page url('/') and "Keluar"
+        $guestResp = $this->get('/game/preview/merge_harvest');
+        $guestResp->assertStatus(200);
+        $guestResp->assertSee(url('/'));
+        $guestResp->assertSee('Keluar');
+
+        // 2. Authenticated teacher/host sees link to route('games.index') and "Katalog Game"
+        $authResp = $this->actingAs($this->teacher)->get('/game/preview/merge_harvest');
+        $authResp->assertStatus(200);
+        $authResp->assertSee(route('games.index'));
+        $authResp->assertSee('Katalog Game');
+    }
+
+    /**
+     * Test landing page displays active session resume banner when room_code is in session.
+     */
+    public function test_landing_page_displays_active_session_rejoin_banner(): void
+    {
+        $session = GameSession::where('room_code', '682910')->first();
+        $this->assertNotNull($session);
+
+        $response = $this->withSession([
+            'room_code' => $session->room_code,
+            'student_name' => 'Budi Siswa',
+        ])->get('/');
+
+        $response->assertStatus(200);
+        $response->assertSee('Sesi Aktif');
+        $response->assertSee('Lanjut Main');
+        $response->assertSee($session->room_code);
+    }
+
+    /**
+     * Test student rejoining active game session preserves participant score.
+     */
+    public function test_student_rejoining_active_game_session_preserves_score(): void
+    {
+        $session = GameSession::create([
+            'user_id' => $this->teacher->id,
+            'quiz_title' => 'Merge & Harvest IPA',
+            'room_code' => '778899',
+            'session_type' => 'game',
+            'game_key' => 'merge_harvest',
+            'status' => 'playing',
+        ]);
+
+        $participant = SessionParticipant::create([
+            'game_session_id' => $session->id,
+            'student_name' => 'Ahmad Rabbani',
+            'score' => 300,
+            'status' => 'active',
+        ]);
+
+        $response = $this->withSession([
+            'room_code' => $session->room_code,
+            'participant_id' => $participant->id,
+            'student_name' => $participant->student_name,
+        ])->get("/game/{$session->room_code}/play");
+
+        $response->assertStatus(200);
+        $response->assertSee('Ahmad Rabbani');
+        $response->assertSee('INITIAL_SCORE = 300', false);
+        $response->assertSee('INITIAL_SOLVED = 3', false);
+    }
+
+    /**
+     * Test Battle Tarik Tambang preview renders successfully.
+     */
+    public function test_tarik_tambang_preview_renders_successfully(): void
+    {
+        $response = $this->actingAs($this->teacher)->get('/game/preview/tarik_tambang');
+        $response->assertStatus(200);
+        $response->assertSee('Battle Kuis Tarik Tambang');
+        $response->assertSee('TIM MERAH');
+        $response->assertSee('TIM BIRU');
+        $response->assertSee('Katalog Game');
+    }
+
+    /**
+     * Test Battle Tarik Tambang play session renders successfully.
+     */
+    public function test_tarik_tambang_play_session_renders_successfully(): void
+    {
+        $session = GameSession::create([
+            'user_id' => $this->teacher->id,
+            'quiz_title' => 'Battle Kuis Tarik Tambang',
+            'room_code' => '556677',
+            'session_type' => 'game',
+            'game_key' => 'tarik_tambang',
+            'status' => 'playing',
+        ]);
+
+        $response = $this->withSession([
+            'room_code' => $session->room_code,
+            'student_name' => 'Siti Murid',
+            'player_team' => 1,
+        ])->get("/game/{$session->room_code}/play");
+
+        $response->assertStatus(200);
+        $response->assertSee('Battle Kuis Tarik Tambang');
+        $response->assertSee('TIM MERAH');
+        $response->assertSee('TIM BIRU');
     }
 }
