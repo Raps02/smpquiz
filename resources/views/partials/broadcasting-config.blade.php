@@ -12,11 +12,10 @@
             scheme: "{{ config('broadcasting.connections.pusher.options.scheme', 'https') }}"
         },
         reverb: {
-            key: "{{ config('broadcasting.connections.reverb.key') }}",
-            host: "{{ config('broadcasting.connections.reverb.options.host') ?: request()->getHost() }}",
-            port: {{ (int) (config('broadcasting.connections.reverb.options.port') ?: (request()->isSecure() ? 443 : 8080)) }},
-            scheme: "{{ config('broadcasting.connections.reverb.options.scheme') ?: (request()->isSecure() ? 'https' : 'http') }}"
+            key: "{{ config('broadcasting.connections.reverb.key') ?: 'smpquiz-reverb-key' }}",
+            host: "{{ env('REVERB_HOST') ?: request()->getHost() }}",
+            port: {{ (int) (env('REVERB_PORT') ?: (request()->isSecure() ? 443 : 80)) }},
+            scheme: "{{ env('REVERB_SCHEME') ?: (request()->isSecure() ? 'https' : 'http') }}"
         }
     };
 </script>
-

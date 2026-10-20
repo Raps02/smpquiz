@@ -17,9 +17,7 @@ return [
 
     'default' => env(
         'BROADCAST_CONNECTION',
-        (env('PUSHER_APP_KEY') || env('VITE_PUSHER_APP_KEY'))
-            ? 'pusher'
-            : ((env('REVERB_APP_KEY') || env('VITE_REVERB_APP_KEY')) ? 'reverb' : 'null')
+        env('PUSHER_APP_KEY') ? 'pusher' : 'reverb'
     ),
 
     /*
@@ -37,14 +35,14 @@ return [
 
         'reverb' => [
             'driver' => 'reverb',
-            'key' => env('REVERB_APP_KEY', env('VITE_REVERB_APP_KEY')),
-            'secret' => env('REVERB_APP_SECRET'),
-            'app_id' => env('REVERB_APP_ID'),
+            'key' => env('REVERB_APP_KEY', env('VITE_REVERB_APP_KEY', 'smpquiz-reverb-key')),
+            'secret' => env('REVERB_APP_SECRET', 'smpquiz-reverb-secret'),
+            'app_id' => env('REVERB_APP_ID', '100100'),
             'options' => [
-                'host' => env('REVERB_HOST', env('VITE_REVERB_HOST')),
-                'port' => env('REVERB_PORT', env('VITE_REVERB_PORT', 443)),
-                'scheme' => env('REVERB_SCHEME', env('VITE_REVERB_SCHEME', 'https')),
-                'useTLS' => env('REVERB_SCHEME', env('VITE_REVERB_SCHEME', 'https')) === 'https',
+                'host' => env('REVERB_SERVER_HOST', '127.0.0.1'),
+                'port' => (int) env('REVERB_SERVER_PORT', 8080),
+                'scheme' => 'http',
+                'useTLS' => false,
             ],
             'client_options' => [
                 // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html

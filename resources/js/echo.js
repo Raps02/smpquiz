@@ -11,18 +11,18 @@ const runtime = window.Laravel?.broadcast || {};
 const pusherRuntime = runtime.pusher || {};
 const reverbRuntime = runtime.reverb || {};
 
-// Deteksi kunci Pusher atau Reverb (prioritas: runtime Blade > build-time Vite)
 const pusherKey = pusherRuntime.key || import.meta.env.VITE_PUSHER_APP_KEY;
-const reverbKey = reverbRuntime.key || import.meta.env.VITE_REVERB_APP_KEY;
+const reverbKey = reverbRuntime.key || import.meta.env.VITE_REVERB_APP_KEY || 'smpquiz-reverb-key';
 
-const driver = runtime.driver || (pusherKey ? 'pusher' : (reverbKey ? 'reverb' : 'pusher'));
+// Prioritaskan Reverb jika Pusher tidak aktif
+const driver = (pusherKey && runtime.driver === 'pusher') ? 'pusher' : 'reverb';
 
-if (driver === 'reverb' && reverbKey) {
+if (driver === 'reverb') {
     const configuredHost = reverbRuntime.host || import.meta.env.VITE_REVERB_HOST;
     const host = (configuredHost && configuredHost !== 'localhost' && configuredHost !== '127.0.0.1')
         ? configuredHost
         : window.location.hostname;
-    const port = reverbRuntime.port || import.meta.env.VITE_REVERB_PORT || (isHttps ? 443 : 8080);
+    const port = reverbRuntime.port || import.meta.env.VITE_REVERB_PORT || (isHttps ? 443 : 80);
     const scheme = reverbRuntime.scheme || import.meta.env.VITE_REVERB_SCHEME || (isHttps ? 'https' : 'http');
 
     window.Echo = new Echo({
@@ -38,7 +38,7 @@ if (driver === 'reverb' && reverbKey) {
             headers: csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {},
         },
     });
-    console.log('⚡ [Echo] Terhubung ke Laravel Reverb (' + host + ')');
+    console.log('⚡ [Echo] Terhubung ke Laravel Reverb di ' + host + ':' + port);
 } else if (pusherKey) {
     const cluster = pusherRuntime.cluster || import.meta.env.VITE_PUSHER_APP_CLUSTER || 'ap1';
 
@@ -54,6 +54,4 @@ if (driver === 'reverb' && reverbKey) {
         },
     });
     console.log('⚡ [Echo] Terhubung ke Pusher (cluster: ' + cluster + ')');
-} else {
-    console.warn('⚠️ [Echo] Kunci Pusher/Reverb belum terdeteksi. Realtime game akan menggunakan fallback polling.');
 }

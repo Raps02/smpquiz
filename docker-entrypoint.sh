@@ -13,7 +13,7 @@ sed -i "s/<VirtualHost \*:[0-9]*>/<VirtualHost *:${TARGET_PORT}>/" /etc/apache2/
 
 # 2. Teruskan environment variables ke worker process Apache
 echo "==> [Apache] Sinkronisasi environment variables..."
-env | grep -E '^(APP_|DB_|DATABASE_|SESSION_|CACHE_|QUEUE_|PORT|LOG_|PUSHER_)' >> /etc/apache2/envvars 2>/dev/null || true
+env | grep -E '^(APP_|DB_|DATABASE_|SESSION_|CACHE_|QUEUE_|PORT|LOG_|REVERB_|PUSHER_)' >> /etc/apache2/envvars 2>/dev/null || true
 
 # 3. Validasi & Auto-generate APP_KEY jika belum diset di Render Dashboard
 if [ -z "$APP_KEY" ]; then
@@ -88,11 +88,16 @@ php artisan config:cache || true
 php artisan route:cache || true
 php artisan view:cache || true
 
-# 10. Jika menggunakan Reverb, aktifkan WebSocket Reverse Proxy Apache dan jalankan Reverb daemon
-if [ "${BROADCAST_CONNECTION}" = "reverb" ] || [ -n "$REVERB_APP_KEY" ]; then
-    echo "==> [Reverb] Mengaktifkan WebSocket Proxy Apache dan memulai daemon Reverb..."
-    sed -i '/<\/VirtualHost>/i \    ProxyPass /app ws://127.0.0.1:8080/app\n    ProxyPassReverse /app ws://127.0.0.1:8080/app\n    ProxyPass /apps ws://127.0.0.1:8080/apps\n    ProxyPassReverse /apps ws://127.0.0.1:8080/apps' /etc/apache2/sites-available/*.conf || true
-    php artisan reverb:start --host=127.0.0.1 --port=8080 > /dev/null 2>&1 &
+# 10. Konfigurasi Apache WebSocket Proxy dan jalankan daemon Laravel Reverb
+if [ "${BROADCAST_CONNECTION:-reverb}" = "reverb" ] || [ -z "$PUSHER_APP_KEY" ]; then
+    echo "==> [Reverb] Mengonfigurasi WebSocket Proxy Apache untuk Laravel Reverb..."
+    if ! grep -q "ProxyPass /app" /etc/apache2/sites-available/*.conf 2>/dev/null; then
+        sed -i '/<\/VirtualHost>/i \    ProxyPass /app ws://127.0.0.1:8080/app\n    ProxyPassReverse /app ws://127.0.0.1:8080/app\n    ProxyPass /apps http://127.0.0.1:8080/apps\n    ProxyPassReverse /apps http://127.0.0.1:8080/apps' /etc/apache2/sites-available/*.conf || true
+    fi
+
+    echo "==> [Reverb] Memulai daemon Laravel Reverb di 0.0.0.0:8080..."
+    php artisan reverb:start --host=0.0.0.0 --port=8080 > /var/log/reverb.log 2>&1 &
+    echo "==> [Reverb] Daemon Laravel Reverb berhasil berjalan di background."
 fi
 
 echo "=========================================================="

@@ -27,4 +27,11 @@ services:
         value: database
       - key: SEED_ON_DEPLOY
         value: "true"
-
+      - key: BROADCAST_CONNECTION
+        value: reverb
+      - key: REVERB_APP_ID
+        value: "100100"
+      - key: REVERB_APP_KEY
+        value: "smpquiz-reverb-key"
+      - key: REVERB_APP_SECRET
+        value: "smpquiz-reverb-secret"
