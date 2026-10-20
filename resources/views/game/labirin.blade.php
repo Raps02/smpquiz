@@ -295,38 +295,32 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
 <div id="menu">
   <div class="menu-card panel">
     <div class="title">LABIRIN KUIS</div>
-    <p class="sub" id="menuSub">Petualangan Labirin Pagar Misterius · {{ $room->title }} ({{ $room->subject }})</p>
+    <p class="sub" id="menuSub">{{ $room->title }} ({{ $room->subject }}) · Silakan pilih karakter Anda</p>
 
-    <div class="field">
-      <label>NAMA SISWA</label>
-      <input type="text" id="nameInput" maxlength="16" placeholder="Nama kamu" value="{{ $playerName }}">
-    </div>
+    @if(!empty($playerName))
+      <input type="hidden" id="nameInput" value="{{ $playerName }}">
+      <div style="margin-bottom:16px;padding:10px 16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:0.95rem;color:var(--ink);display:flex;align-items:center;justify-content:space-between;">
+        <span>Pemain: <b style="color:var(--gold);">{{ $playerName }}</b></span>
+        <span style="font-size:0.8rem;color:var(--muted);background:rgba(255,255,255,.1);padding:3px 10px;border-radius:8px;font-weight:700;">Peserta</span>
+      </div>
+    @else
+      <div class="field">
+        <label>NAMA SISWA</label>
+        <input type="text" id="nameInput" maxlength="16" placeholder="Nama kamu" value="{{ $playerName ?? 'Siswa' }}">
+      </div>
+    @endif
 
     <div class="field">
       <label>PILIH KARAKTER</label>
       <div class="chars" id="charGrid"></div>
     </div>
 
-    <div class="field">
-      <label>PILIH TEMA LABIRIN</label>
-      <div class="theme-grid" id="themeGrid"></div>
+    <!-- Tema & Tingkat Kesulitan disembunyikan agar murid langsung fokus memilih karakter -->
+    <div id="themeGrid" style="display:none"></div>
+    <div id="levelSeg" style="display:none">
+      <button type="button" class="sel" data-l="0"></button>
     </div>
-
-    <div class="field">
-      <label>TINGKAT KESULITAN LABIRIN</label>
-      <div class="seg" id="levelSeg">
-        <button type="button" class="sel" data-l="0">Mudah<small>Labirin ringkas · 3 Gerbang</small></button>
-        <button type="button" data-l="1">Sedang<small>Labirin sedang · 5 Gerbang</small></button>
-        <button type="button" data-l="2">Sulit<small>Labirin luas · 7+ Gerbang</small></button>
-      </div>
-    </div>
-
-    <div class="field">
-      <label class="toggle">
-        <input type="checkbox" id="fogToggle" checked>
-        <span>Aktifkan Kabut Misteri (Cahaya hanya mengandalkan lampu lentera labirin)</span>
-      </label>
-    </div>
+    <input type="checkbox" id="fogToggle" checked style="display:none">
 
     <div class="how">
       <b>Cara Bermain:</b> Temukan jalan menuju <b>Gerbang FINISH 🏁</b>. Jalur utama dihadang oleh <b>Gerbang Kuis 🚪</b> yang hanya bisa terbuka dengan menjawab soal guru dengan benar. Cari jalan buntu untuk menemukan <b>Peti Misteri 🎁</b>, ambil <b>Sepatu 👟</b> untuk lari kencang, dan <b>Lampu Petunjuk 💡</b> jika tersesat!
@@ -607,20 +601,26 @@ function loadAssets(){
         };
         im.onerror = () => {
           // Fallback to base asset if theme file fails
-          const fb = new Image();
-          fb.onload = () => {
-            THEME_IMG[t][p.replace(/\.png$/, '')] = fb;
+          if (t !== 'taman') {
+            const fb = new Image();
+            fb.onload = () => {
+              THEME_IMG[t][p.replace(/\.png$/, '')] = fb;
+              done++;
+              res();
+            };
+            fb.onerror = () => {
+              failed.push(`tema/${t}/${p}`);
+              done++;
+              res();
+            };
+            fb.src = CFG.assetBase + p;
+          } else {
+            failed.push(p);
             done++;
             res();
-          };
-          fb.onerror = () => {
-            failed.push(`tema/${t}/${p}`);
-            done++;
-            res();
-          };
-          fb.src = CFG.assetBase + p;
+          }
         };
-        im.src = CFG.assetBase + 'tema/' + t + '/' + p;
+        im.src = (t === 'taman') ? (CFG.assetBase + p) : (CFG.assetBase + 'tema/' + t + '/' + p);
       }));
     });
   });
@@ -1829,8 +1829,7 @@ function buildMenu(){
       tGrid.appendChild(btn);
     });
   }
-  const initialTh = THEMES[selTheme];
-  if(initialTh && $('menuSub')) $('menuSub').textContent = `${initialTh.desc} · {{ $room->title }} ({{ $room->subject }})`;
+  if($('menuSub')) $('menuSub').textContent = `{{ $room->title }} ({{ $room->subject }}) · Silakan pilih karakter Anda`;
 
   document.querySelectorAll('#levelSeg button').forEach(b=>b.onclick=()=>{
     selLevel = +b.dataset.l;
