@@ -16,6 +16,7 @@
 <title>🏃 Estafet Kuis - {{ $roomTitle }} | QuizMaster</title>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('asset-kelompok-games/shared/style.css') }}">
+@include('partials.broadcasting-config')
 @vite(['resources/js/app.js'])
 <script>
   window.MV_CONFIG = {
@@ -314,5 +315,8 @@ function finish() {
   MV.finish({title: 'Estafet Selesai!', cols: ['Gerbang', 'Waktu finish'], teams});
 }
 </script>
+
+<!-- Host Leaderboard & Controls -->
+@include('game.partials.host-game-controls')
 </body>
 </html>

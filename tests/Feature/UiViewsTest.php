@@ -106,11 +106,15 @@ class UiViewsTest extends TestCase
         $response->assertSee('Format Kuis');
         $response->assertSee('Taman Bermain Kuis 2D');
         $response->assertSee('Labirin Kuis 2D');
-        $response->assertSee('Merge & Harvest', false);
-        $response->assertSee('Cat Them All');
-        $response->assertSee('Night Lake');
-        $response->assertSee('Bubble Pop Frenzy');
+        $response->assertSee('Among Us: Task to Quiz');
+        $response->assertSee('Block Blast');
         $response->assertSee('Arena Zona Kelompok');
+        $response->assertSee(route('game.preview', ['game' => 'kuis', 'mode' => 'individu']));
+        $response->assertSee(route('game.preview', ['game' => 'kuis', 'mode' => 'kelompok']));
+        $response->assertDontSee('Merge & Harvest');
+        $response->assertDontSee('Cat Them All');
+        $response->assertDontSee('Night Lake');
+        $response->assertDontSee('Bubble Pop Frenzy');
         $response->assertDontSee('PvP Gladiator Arena 3D');
     }
 
@@ -132,15 +136,14 @@ class UiViewsTest extends TestCase
         $this->get('/game/preview/taman-bermain')->assertStatus(200);
         $this->get('/game/preview/labirin')->assertStatus(200);
         $this->get('/game/preview/among-us')->assertStatus(200);
-        $this->get('/game/preview/merge_harvest')->assertStatus(200);
-        $this->get('/game/preview/cat_them_all')->assertStatus(200);
-        $this->get('/game/preview/night_lake')->assertStatus(200);
-        $this->get('/game/preview/bubble_pop_frenzy')->assertStatus(200);
+        $this->get('/game/preview/block_blast')->assertStatus(200);
         $this->get('/game/preview/arena')->assertStatus(200);
         $this->get('/game/preview/rebut')->assertStatus(200);
         $this->get('/game/preview/kata')->assertStatus(200);
         $this->get('/game/preview/estafet')->assertStatus(200);
         $this->get('/game/preview/kuis')->assertStatus(200);
+        $this->get('/game/preview/kuis?mode=individu')->assertStatus(200)->assertSee('Pentas Top 5 On Stage');
+        $this->get('/game/preview/kuis?mode=kelompok')->assertStatus(200)->assertSee('Garuda');
     }
 
     /**
@@ -253,6 +256,50 @@ class UiViewsTest extends TestCase
         $response = $this->get('/game/682910/play');
         $response->assertStatus(200);
         $response->assertSee('Arena Kuis');
+        $response->assertSee('Gawai Siswa');
+        $response->assertSee('btnA');
+        $response->assertSee('btnB');
+        $response->assertSee('btnC');
+        $response->assertSee('btnD');
+    }
+
+    /**
+     * Test Teacher Cerdas Cermat animated stage view renders on projector.
+     */
+    public function test_teacher_cerdas_cermat_stage_renders_successfully(): void
+    {
+        $session = GameSession::where('room_code', '682910')->first();
+        if ($session) {
+            $session->update(['mode' => 'individu']);
+        }
+
+        // 1. Mode Individu (Top 5 On Stage & Hall of Fame)
+        $response = $this->actingAs($this->teacher)->get('/game/682910/play');
+        $response->assertStatus(200);
+        $response->assertSee('PANGGUNG CERDAS CERMAT');
+        $response->assertSee('Papan Soal Cerdas Cermat');
+        $response->assertSee('Pentas Top 5 On Stage');
+        $response->assertSee('BARISAN PESERTA KELAS (HALL OF FAME)');
+        $response->assertSee('Buka Kunci Jawaban');
+        $response->assertDontSee('Split Screen');
+
+        // 2. Mode Kelompok (4 Regu: Garuda, Rajawali, Cendrawasih, Komodo)
+        if ($session) {
+            $session->update(['mode' => 'pvp_kelompok']);
+        }
+        $responseKelompok = $this->actingAs($this->teacher)->get('/game/682910/play');
+        $responseKelompok->assertStatus(200);
+        $responseKelompok->assertSee('PANGGUNG CERDAS CERMAT');
+        $responseKelompok->assertSee('Garuda');
+        $responseKelompok->assertSee('Rajawali');
+        $responseKelompok->assertSee('Cendrawasih');
+        $responseKelompok->assertSee('Komodo');
+        $responseKelompok->assertDontSee('Split Screen');
+
+        // Reset mode ke default individu
+        if ($session) {
+            $session->update(['mode' => 'individu']);
+        }
     }
 
     /**
@@ -615,13 +662,13 @@ class UiViewsTest extends TestCase
     public function test_game_exit_button_redirects_correctly_based_on_authentication(): void
     {
         // 1. Guest (unauthenticated) sees link to landing page url('/') and "Keluar"
-        $guestResp = $this->get('/game/preview/merge_harvest');
+        $guestResp = $this->get('/game/preview/tarik_tambang');
         $guestResp->assertStatus(200);
         $guestResp->assertSee(url('/'));
         $guestResp->assertSee('Keluar');
 
         // 2. Authenticated teacher/host sees link to route('games.index') and "Katalog Game"
-        $authResp = $this->actingAs($this->teacher)->get('/game/preview/merge_harvest');
+        $authResp = $this->actingAs($this->teacher)->get('/game/preview/tarik_tambang');
         $authResp->assertStatus(200);
         $authResp->assertSee(route('games.index'));
         $authResp->assertSee('Katalog Game');
@@ -653,10 +700,10 @@ class UiViewsTest extends TestCase
     {
         $session = GameSession::create([
             'user_id' => $this->teacher->id,
-            'quiz_title' => 'Merge & Harvest IPA',
+            'quiz_title' => 'Among Us Quiz IPA',
             'room_code' => '778899',
             'session_type' => 'game',
-            'game_key' => 'merge_harvest',
+            'game_key' => 'among_us',
             'status' => 'playing',
         ]);
 
@@ -675,8 +722,6 @@ class UiViewsTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Ahmad Rabbani');
-        $response->assertSee('INITIAL_SCORE = 300', false);
-        $response->assertSee('INITIAL_SOLVED = 3', false);
     }
 
     /**
@@ -716,5 +761,66 @@ class UiViewsTest extends TestCase
         $response->assertSee('Battle Kuis Tarik Tambang');
         $response->assertSee('TIM MERAH');
         $response->assertSee('TIM BIRU');
+    }
+
+    /**
+     * Test direct play access by guest auto-registers participant and uses matching Reverb ID.
+     */
+    public function test_guest_direct_play_auto_registers_participant_and_matches_reverb_id(): void
+    {
+        $session = GameSession::create([
+            'user_id' => $this->teacher->id,
+            'quiz_title' => 'Taman Petualangan Realtime',
+            'room_code' => '998811',
+            'session_type' => 'game',
+            'game_key' => 'taman_bermain',
+            'status' => 'playing',
+        ]);
+
+        // 1. Guest accesses /play directly (like in Incognito)
+        $guestResponse = $this->get("/game/{$session->room_code}/play");
+        $guestResponse->assertStatus(200);
+
+        $participant = SessionParticipant::where('game_session_id', $session->id)->first();
+        $this->assertNotNull($participant);
+        $this->assertSame('Pemain Murid', $participant->student_name);
+        $guestResponse->assertSessionHas('participant_id', $participant->id);
+        $guestResponse->assertSee("const MY_PLAYER_ID = \"{$participant->id}\";", false);
+
+        // 2. Teacher accesses /play and gets host-ID matching routes/channels.php
+        $teacherResponse = $this->actingAs($this->teacher)->get("/game/{$session->room_code}/play");
+        $teacherResponse->assertStatus(200);
+        $teacherResponse->assertSee("const MY_PLAYER_ID = \"host-{$this->teacher->id}\";", false);
+        $teacherResponse->assertDontSee("const MY_PLAYER_ID = \"host_{$this->teacher->id}\";", false);
+    }
+
+    /**
+     * Test Block Blast play session and 10x blast interval quiz pop-up elements render successfully.
+     */
+    public function test_block_blast_play_session_and_interval_quiz_render_successfully(): void
+    {
+        $session = GameSession::create([
+            'user_id' => $this->teacher->id,
+            'quiz_title' => 'Block Blast Kuis IPA SMP',
+            'room_code' => '889900',
+            'session_type' => 'game',
+            'game_key' => 'block_blast',
+            'status' => 'playing',
+        ]);
+
+        $response = $this->withSession([
+            'room_code' => $session->room_code,
+            'student_name' => 'Fajar Siswa',
+            'player_team' => 1,
+        ])->get("/game/{$session->room_code}/play");
+
+        $response->assertStatus(200);
+        $response->assertSee('BLOCK BLAST');
+        $response->assertSee('Fajar Siswa');
+        $response->assertSee('intervalQuizModal');
+        $response->assertSee('quizStreakCount');
+        $response->assertSee('TARGET_CLEARS_FOR_QUIZ = 10', false);
+        $response->assertSee('Soal Uji Pemahaman');
+        $response->assertSee('boardGrid');
     }
 }

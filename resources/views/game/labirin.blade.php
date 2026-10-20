@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>🧩 Labirin Kuis - {{ $room->title ?? $room->quiz_title ?? 'Labirin SMP' }} | QuizMaster</title>
+@include('partials.broadcasting-config')
 @vite(['resources/js/app.js'])
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -323,7 +324,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
     <div class="field">
       <label class="toggle">
         <input type="checkbox" id="fogToggle" checked>
-        <span>Aktifkan Kabut Misteri (Jarak pandang terbatas & radar tertutup)</span>
+        <span>Aktifkan Kabut Misteri (Cahaya hanya mengandalkan lampu lentera labirin)</span>
       </label>
     </div>
 
@@ -423,9 +424,9 @@ const CFG = {
 const numQuestions = (Array.isArray(QUESTIONS) && QUESTIONS.length > 0) ? QUESTIONS.length : 5;
 
 const LEVELS = [
-  {name:'Mudah',  cw:7,  ch:5, gates: Math.min(numQuestions, 3), chests:2, time: Math.max(160, numQuestions * 35), stars:10},
-  {name:'Sedang', cw:10, ch:7, gates: Math.min(numQuestions, 5), chests:3, time: Math.max(240, numQuestions * 40), stars:16},
-  {name:'Sulit',  cw:13, ch:9, gates: Math.min(numQuestions, 8), chests:4, time: Math.max(320, numQuestions * 45), stars:24}
+  {name:'Mudah',  cw:17, ch:13, maxLanterns: 7,  gates: Math.min(numQuestions, 3), chests:3, time: Math.max(260, numQuestions * 50), stars:15},
+  {name:'Sedang', cw:23, ch:17, maxLanterns: 11, gates: Math.min(numQuestions, 5), chests:5, time: Math.max(380, numQuestions * 60), stars:24},
+  {name:'Sulit',  cw:29, ch:21, maxLanterns: 15, gates: Math.min(numQuestions, 8), chests:7, time: Math.max(500, numQuestions * 70), stars:35}
 ];
 
 const DEFAULT_QUESTIONS = [
@@ -662,23 +663,36 @@ const SFX = {
 /* ================= SOAL ================= */
 function normalize(q){
   const text = q.pertanyaan ?? q.question ?? q.soal ?? '';
-  let opts = q.pilihan ?? q.options ?? q.opsi ?? [];
-  if (typeof opts === 'string') {
-    try { opts = JSON.parse(opts); } catch(e){ opts = []; }
+  let rawOpts = q.pilihan ?? q.options ?? q.opsi ?? [];
+  if (typeof rawOpts === 'string') {
+    try { rawOpts = JSON.parse(rawOpts); } catch(e){ rawOpts = []; }
+  }
+  let opts = [];
+  let correctFromOpts = -1;
+  if (Array.isArray(rawOpts)) {
+    opts = rawOpts.map((o, idx) => {
+      if (typeof o === 'object' && o !== null) {
+        if (o.benar || o.is_correct) correctFromOpts = idx;
+        return o.teks ?? o.text ?? o.pilihan ?? '';
+      }
+      return String(o);
+    });
   }
   let ans = q.jawaban ?? q.answer ?? q.correct_answer ?? q.kunci ?? 0;
-  if(typeof ans === 'string'){
+  if (correctFromOpts >= 0 && (ans === 0 || ans === undefined)) {
+    ans = correctFromOpts;
+  } else if (typeof ans === 'string') {
     const i = opts.indexOf(ans);
-    if(i>=0) ans = i;
-    else if(/^[A-Ea-e]$/.test(ans.trim())) ans = 'ABCDE'.indexOf(ans.trim().toUpperCase());
-    else ans = parseInt(ans,10) || 0;
+    if (i >= 0) ans = i;
+    else if (/^[A-Ea-e]$/.test(ans.trim())) ans = 'ABCDE'.indexOf(ans.trim().toUpperCase());
+    else ans = parseInt(ans, 10) || 0;
   }
   return {
     text,
     opts,
     ans: (typeof ans === 'number' && !isNaN(ans)) ? ans : 0,
     why: q.pembahasan ?? q.explanation ?? '',
-    image: q.image ?? null
+    image: q.image ?? q.gambar ?? null
   };
 }
 
@@ -697,7 +711,7 @@ let otherPlayers = {};
 let gameChannel = null;
 let lastMoveBroadcast = 0;
 
-const MY_PLAYER_ID = "{{ auth()->check() ? 'host_' . auth()->id() : (session('participant_id') ? 'u_' . session('participant_id') : 'p_' . uniqid()) }}";
+const MY_PLAYER_ID = "{{ auth()->check() ? 'host-' . auth()->id() : (session('participant_id') ? (string) session('participant_id') : 'p_' . uniqid()) }}";
 
 function sendProgressUpdate(score, stage) {
     if (!ROOM_DATA.code || IS_HOST) return;
@@ -924,9 +938,42 @@ function buildLevel(li){
   const items = [];
   const take = (type,n)=>{ for(let i=0;i<n && floors.length;i++){ const [x,y]=floors.pop(); items.push({tx:x,ty:y,type,taken:false,bob:rand()*6}); } };
   take('star', L.stars); take('time', 2); take('hint', li===0?1:2); take('boots', 1);
+
+  // Penempatan lampu lentera dinding minimalis & langka (sparse & challenging)
+  const maxLanterns = L.maxLanterns || 7;
   const lanterns = [];
-  for(let y=2;y<H-1;y+=2) for(let x=2;x<W-1;x+=2){
-    if(g[y][x]===1 && g[y+1] && g[y+1][x]===0 && rand()<0.14) lanterns.push({tx:x,ty:y,ph:rand()*6});
+  const lanternSet = new Set();
+  const addLantern = (tx, ty) => {
+    if (lanterns.length >= maxLanterns) return;
+    const key = tx + ',' + ty;
+    if (lanternSet.has(key)) return;
+    if (g[ty] && g[ty][tx] === 1 && g[ty+1] && g[ty+1][tx] === 0) {
+      lanternSet.add(key);
+      lanterns.push({tx, ty, ph: rand() * 6});
+    }
+  };
+
+  // 1. Lampu wajib di area start agar pemain melihat titik berangkat
+  if (g[start.y-1] && g[start.y-1][start.x] === 1) addLantern(start.x, start.y-1);
+
+  // 2. Lampu di gerbang kuis (hanya jika kuota lentera masih ada)
+  for (const gg of gates) {
+    if (lanterns.length >= maxLanterns) break;
+    if (g[gg.ty-1] && g[gg.ty-1][gg.tx] === 1) addLantern(gg.tx, gg.ty-1);
+    else if (gg.tx > 0 && g[gg.ty-1] && g[gg.ty-1][gg.tx-1] === 1) addLantern(gg.tx-1, gg.ty-1);
+  }
+
+  // 3. Lampu sporadis langka di koridor labirin (jarak antar lampu minimal 9.5 tile)
+  for (let y = 2; y < H - 2; y += 2) {
+    for (let x = 2; x < W - 2; x += 2) {
+      if (lanterns.length >= maxLanterns) break;
+      if (g[y][x] === 1 && g[y+1] && g[y+1][x] === 0) {
+        const tooClose = lanterns.some(l => Math.hypot(l.tx - x, l.ty - y) < 9.5);
+        if (!tooClose && rand() < 0.45) {
+          addLantern(x, y);
+        }
+      }
+    }
   }
   return {L, li, g, W, H, start, exit:{tx:ex,ty:ey}, path, gates, chests, items, lanterns, seed,
           timeLeft:L.time, score:0, starsGot:0, hints:0, hintT:0, hintPath:null, boots:0,
@@ -1361,9 +1408,9 @@ function update(dt){
   } else player.anim = 0;
 
   const tx = Math.floor(player.x/TILE), ty = Math.floor((player.y-3)/TILE);
-  for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++){
+  for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
     const nx=tx+dx, ny=ty+dy;
-    if(nx>=0&&ny>=0&&nx<G.W&&ny<G.H && Math.hypot(dx,dy)<=2.8) G.explored[ny][nx] = true;
+    if(nx>=0&&ny>=0&&nx<G.W&&ny<G.H && Math.hypot(dx,dy)<=1.5) G.explored[ny][nx] = true;
   }
 
   for(const it of G.items){
@@ -1482,23 +1529,24 @@ function render(){
     fogCtx.setTransform(1,0,0,1,0,0);
     fogCtx.globalCompositeOperation='source-over';
     fogCtx.clearRect(0,0,VW,VH);
-    fogCtx.fillStyle='rgba(6,10,24,0.95)'; fogCtx.fillRect(0,0,VW,VH);
+    fogCtx.fillStyle='rgba(2,4,10,0.995)'; fogCtx.fillRect(0,0,VW,VH);
     fogCtx.globalCompositeOperation='destination-out';
-    const hole=(wx,wy,r)=>{
+    const hole=(wx,wy,r,innerRatio=0.25)=>{
       const sx=ox+wx*S, sy=oy+wy*S, R=r*S;
-      const gr=fogCtx.createRadialGradient(sx,sy,R*0.25,sx,sy,R);
+      const gr=fogCtx.createRadialGradient(sx,sy,R*innerRatio,sx,sy,R);
       gr.addColorStop(0,'rgba(0,0,0,1)'); gr.addColorStop(1,'rgba(0,0,0,0)');
       fogCtx.fillStyle=gr; fogCtx.beginPath(); fogCtx.arc(sx,sy,R,0,Math.PI*2); fogCtx.fill();
     };
-    // Lingkaran terang di player dibuat proporsional dan fokus (tidak terlalu luas)
-    hole(player.x, player.y-8, 36 + Math.sin(T*2)*1.5);
+    // Cahaya karakter kecil & redup (seperti lilin kecil, hanya menerangi sekitar tubuh karakter)
+    hole(player.x, player.y-8, 20 + Math.sin(T*3)*1, 0.15);
     for(const id in otherPlayers){
       const op = otherPlayers[id];
       if(!op || typeof op.x !== 'number') continue;
-      hole(op.x, op.y-8, 28);
+      hole(op.x, op.y-8, 16, 0.15);
     }
-    for(const l of G.lanterns) hole(l.tx*TILE+8, l.ty*TILE-8, 36+Math.sin(T*5+l.ph));
-    hole(G.exit.tx*TILE+8, G.exit.ty*TILE, 40);
+    // Lentera dinding labirin & pintu finish
+    for(const l of G.lanterns) hole(l.tx*TILE+8, l.ty*TILE+2, 34+Math.sin(T*4+l.ph)*1.8);
+    hole(G.exit.tx*TILE+8, G.exit.ty*TILE, 36);
     ctx.setTransform(1,0,0,1,0,0);
     ctx.drawImage(fogCv,0,0);
   }
@@ -1592,7 +1640,7 @@ function drawMinimap(){
   const vis=(x,y)=>!fogOn||G.explored[y][x];
   for(const g of G.gates) if(vis(g.tx,g.ty)){ mctx.fillStyle=g.state==='locked'?'#f59e0b':'#22c55e'; mctx.fillRect(g.tx*ms,g.ty*ms,ms,ms); }
   for(const c of G.chests) if(vis(c.tx,c.ty)){ mctx.fillStyle=c.state==='closed'?'#a855f7':'#64748b'; mctx.fillRect(c.tx*ms,c.ty*ms,ms,ms); }
-  mctx.fillStyle='#fde047'; mctx.fillRect(G.exit.tx*ms-1,G.exit.ty*ms-1,ms+2,ms+2);
+  if(vis(G.exit.tx, G.exit.ty)){ mctx.fillStyle='#fde047'; mctx.fillRect(G.exit.tx*ms-1,G.exit.ty*ms-1,ms+2,ms+2); }
   const blink = Math.floor(performance.now()/300)%2;
   mctx.fillStyle = blink?'#60a5fa':'#ffffff';
   mctx.fillRect(Math.floor(player.x/TILE)*ms-1, Math.floor((player.y-3)/TILE)*ms-1, ms+2, ms+2);
@@ -1828,5 +1876,8 @@ function loop(now){
   requestAnimationFrame(loop);
 })();
 </script>
+
+<!-- Host Leaderboard & Controls -->
+@include('game.partials.host-game-controls')
 </body>
 </html>

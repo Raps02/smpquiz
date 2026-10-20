@@ -32,7 +32,7 @@ Broadcast::channel('mv.{roomCode}', function ($user, string $roomCode) {
 
     if ($user instanceof SessionParticipant) {
         return [
-            'id' => $user->id,
+            'id' => (string) $user->id,
             'name' => $user->student_name,
             'role' => 'student',
             'team' => (int) ($user->team ?? 0),

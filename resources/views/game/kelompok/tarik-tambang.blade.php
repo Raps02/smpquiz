@@ -18,6 +18,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    @include('partials.broadcasting-config')
     @vite(['resources/js/app.js'])
 
     <style>
@@ -1937,5 +1938,8 @@
             animateLoop();
         };
     </script>
+
+    <!-- Host Leaderboard & Controls -->
+    @include('game.partials.host-game-controls')
 </body>
 </html>

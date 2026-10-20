@@ -1,5 +1,11 @@
 /vendor
 /node_modules
 .env
+.env.*
+!.env.example
 .git
 .github
+.phpunit.result.cache
+smpquiz
+*.sql
+*.log

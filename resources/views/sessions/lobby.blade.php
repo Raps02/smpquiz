@@ -120,6 +120,12 @@
                 <span id="studentCountBadge">{{ $participants->count() }} Siswa Bergabung</span>
             </div>
 
+            <!-- Tombol Masuk ke Game (Host) -->
+            <a href="{{ route('game.play', ['room_code' => $session->room_code]) }}" class="min-h-[46px] px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center gap-2 shadow-lg shadow-yellow-500/20 active:scale-95 transition-transform" title="Masuk ke dalam Game sebagai Host / Guru">
+                <i data-lucide="gamepad-2" class="w-4 h-4 text-slate-950"></i>
+                <span>{{ $session->status === 'playing' ? 'Masuk ke Game (Host)' : 'Uji Coba Game' }}</span>
+            </a>
+
             <!-- Tombol Layar Penuh (F11) -->
             <button type="button" id="btnFullscreen" class="min-h-[46px] min-w-[46px] flex items-center justify-center rounded-2xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors shadow-sm" title="Mode Layar Penuh Proyektor (F11)">
                 <i data-lucide="maximize" class="w-4 h-4" aria-hidden="true"></i>
@@ -254,13 +260,16 @@
                 </div>
 
                 <div class="flex items-center gap-2.5 flex-wrap">
-                    <!-- Toggle View: Grid Semua Siswa vs Kolom Per Kelompok -->
-                    <div id="groupViewToggleWrapper" class="hidden items-center p-1 bg-slate-950 rounded-xl border border-slate-800">
-                        <button type="button" id="btnViewAllGrid" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white transition-all shadow-xs" title="Tampilkan Semua Siswa">
-                            Semua
+                    <!-- Toggle View: Grid Siswa, Per Kelompok, & Papan Peringkat / Nilai -->
+                    <div id="groupViewToggleWrapper" class="inline-flex items-center p-1 bg-slate-950 rounded-xl border border-slate-800">
+                        <button type="button" id="btnViewAllGrid" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ $session->status === 'playing' ? 'text-slate-400 hover:text-white' : 'bg-slate-800 text-white' }} transition-all shadow-xs" title="Tampilkan Semua Siswa">
+                            Grid Siswa
                         </button>
-                        <button type="button" id="btnViewGroupColumns" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all" title="Tampilkan Kolom Per Kelompok">
+                        <button type="button" id="btnViewGroupColumns" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all" title="Tampilkan Kolom Per Kelompok">
                             Per Kelompok
+                        </button>
+                        <button type="button" id="btnViewLeaderboard" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ $session->status === 'playing' ? 'bg-amber-500 text-slate-950 font-black' : 'text-slate-400 hover:text-white' }} transition-all flex items-center gap-1" title="Tampilkan Papan Peringkat & Nilai">
+                            <span>🏆 Papan Peringkat</span>
                         </button>
                     </div>
 
@@ -278,7 +287,7 @@
             </div>
 
             <!-- GRID KARTU SISWA (DILENGKAPI TOMBOL KELUARKAN PEMAIN) -->
-            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-3.5 min-h-[180px] max-h-[460px] overflow-y-auto p-2" id="participantGrid">
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-3.5 min-h-[180px] max-h-[460px] overflow-y-auto p-2 {{ $session->status === 'playing' ? 'hidden' : '' }}" id="participantGrid">
                 
                 @forelse($participants as $stu)
                     <div class="participant-card pop-in p-3 bg-slate-950/90 border border-slate-800 hover:border-emerald-500/50 rounded-2xl flex flex-col items-center justify-between text-center shadow-md group transition-all relative overflow-hidden" data-id="{{ $stu->id }}" data-name="{{ strtolower($stu->student_name) }}">
@@ -323,6 +332,11 @@
                                 @if($stu->team)
                                     <span class="text-[9px] text-blue-400 font-bold bg-blue-500/10 px-1 rounded">T{{ $stu->team }}</span>
                                 @endif
+                                @if(!empty($stu->score))
+                                    <span class="text-[9px] text-amber-300 font-extrabold bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/30">
+                                        ⭐ {{ $stu->score }} Pts
+                                    </span>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -343,6 +357,58 @@
 
             <!-- GRID TAMPILAN PER KELOMPOK (BENTO COLUMNS) -->
             <div id="groupColumnsGrid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-2 min-h-[180px] max-h-[460px] overflow-y-auto"></div>
+
+            <!-- TAMPILAN 3: PAPAN PERINGKAT & NILAI REAL-TIME (LIVE LEADERBOARD) -->
+            <div id="lobbyLeaderboardView" class="{{ $session->status === 'playing' ? '' : 'hidden' }} space-y-4">
+                <!-- Podium Top 3 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto pt-1" id="lobbyLbPodium">
+                    <!-- Podium 2 -->
+                    <div class="p-3.5 rounded-2xl bg-slate-950/80 border-2 border-slate-700/80 text-center flex flex-col items-center justify-center relative overflow-hidden order-2 sm:order-1">
+                        <span class="text-2xl mb-0.5">🥈</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Peringkat 2</span>
+                        <h4 class="text-xs sm:text-sm font-black text-white mt-1 truncate max-w-full" id="lobbyPodium2Name">-</h4>
+                        <span class="text-base font-black text-slate-300 mt-0.5" id="lobbyPodium2Score">0 Pts</span>
+                    </div>
+                    <!-- Podium 1 -->
+                    <div class="p-4 rounded-3xl bg-gradient-to-b from-amber-500/20 via-slate-950/90 to-slate-950 border-2 border-amber-400 text-center flex flex-col items-center justify-center relative overflow-hidden order-1 sm:order-2 shadow-xl shadow-amber-500/10 -translate-y-1">
+                        <span class="text-3xl mb-0.5">👑</span>
+                        <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider">Juara 1</span>
+                        <h4 class="text-sm sm:text-base font-black text-white mt-1 truncate max-w-full" id="lobbyPodium1Name">-</h4>
+                        <span class="text-xl font-black text-brand-yellow mt-0.5" id="lobbyPodium1Score">0 Pts</span>
+                    </div>
+                    <!-- Podium 3 -->
+                    <div class="p-3.5 rounded-2xl bg-slate-950/80 border-2 border-orange-500/40 text-center flex flex-col items-center justify-center relative overflow-hidden order-3">
+                        <span class="text-2xl mb-0.5">🥉</span>
+                        <span class="text-[10px] font-bold text-orange-400 uppercase tracking-wider">Peringkat 3</span>
+                        <h4 class="text-xs sm:text-sm font-black text-white mt-1 truncate max-w-full" id="lobbyPodium3Name">-</h4>
+                        <span class="text-base font-black text-orange-300 mt-0.5" id="lobbyPodium3Score">0 Pts</span>
+                    </div>
+                </div>
+
+                <!-- Leaderboard Table -->
+                <div class="bg-slate-950/80 rounded-2xl border border-slate-800 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs sm:text-sm">
+                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] sm:text-[11px] font-black border-b border-slate-800">
+                                <tr>
+                                    <th class="py-2.5 px-4 w-16 text-center">Rank</th>
+                                    <th class="py-2.5 px-4">Nama Siswa</th>
+                                    <th class="py-2.5 px-4 w-28 text-center">Kelompok</th>
+                                    <th class="py-2.5 px-4 w-32 text-right">Nilai / Skor</th>
+                                    <th class="py-2.5 px-4 w-24 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lobbyLbTableBody" class="divide-y divide-slate-800/60 font-semibold text-slate-200">
+                                <tr>
+                                    <td colspan="5" class="py-6 text-center text-slate-400 font-bold">
+                                        Memuat data nilai & peringkat siswa...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
 
         </div>
 
@@ -385,14 +451,22 @@
                 </button>
             </form>
 
-            <!-- Tombol Mulai Kuis Utama (Form POST ke session.start) -->
-            <form action="{{ route('session.start', ['room_code' => $session->room_code]) }}" method="POST" id="formStartQuiz" class="flex-1 sm:flex-none">
-                @csrf
-                <button type="submit" id="btnStartGame" class="w-full sm:w-auto min-h-[50px] px-8 py-3 bg-brand-yellow hover:bg-brand-yellowHover text-slate-950 font-black rounded-2xl text-sm sm:text-base transition-transform active:scale-95 shadow-xl shadow-yellow-500/20 inline-flex items-center justify-center gap-2.5 group">
-                    <span>Mulai Kuis Sekarang</span>
-                    <i data-lucide="play" class="w-4 h-4 fill-slate-950 transition-transform group-hover:translate-x-1" aria-hidden="true"></i>
-                </button>
-            </form>
+            <!-- Tombol Mulai Kuis Utama / Masuk ke Game jika Sedang Berlangsung -->
+            @if($session->status === 'playing')
+                <a href="{{ route('game.play', ['room_code' => $session->room_code]) }}" id="btnStartGame" class="w-full sm:w-auto min-h-[50px] px-8 py-3 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black rounded-2xl text-sm sm:text-base transition-transform active:scale-95 shadow-xl shadow-yellow-500/25 inline-flex items-center justify-center gap-2.5 group">
+                    <i data-lucide="gamepad-2" class="w-5 h-5 text-slate-950 transition-transform group-hover:scale-110"></i>
+                    <span>Masuk ke Game (Host)</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4 transition-transform group-hover:translate-x-1"></i>
+                </a>
+            @else
+                <form action="{{ route('session.start', ['room_code' => $session->room_code]) }}" method="POST" id="formStartQuiz" class="flex-1 sm:flex-none">
+                    @csrf
+                    <button type="submit" id="btnStartGame" class="w-full sm:w-auto min-h-[50px] px-8 py-3 bg-brand-yellow hover:bg-brand-yellowHover text-slate-950 font-black rounded-2xl text-sm sm:text-base transition-transform active:scale-95 shadow-xl shadow-yellow-500/20 inline-flex items-center justify-center gap-2.5 group">
+                        <span>Mulai Kuis Sekarang</span>
+                        <i data-lucide="play" class="w-4 h-4 fill-slate-950 transition-transform group-hover:translate-x-1" aria-hidden="true"></i>
+                    </button>
+                </form>
+            @endif
         </div>
     </footer>
 
@@ -635,9 +709,11 @@
             // Elemen DOM
             const participantGrid = document.getElementById('participantGrid');
             const groupColumnsGrid = document.getElementById('groupColumnsGrid');
+            const lobbyLeaderboardView = document.getElementById('lobbyLeaderboardView');
             const groupViewToggleWrapper = document.getElementById('groupViewToggleWrapper');
             const btnViewAllGrid = document.getElementById('btnViewAllGrid');
             const btnViewGroupColumns = document.getElementById('btnViewGroupColumns');
+            const btnViewLeaderboard = document.getElementById('btnViewLeaderboard');
             const studentCountBadge = document.getElementById('studentCountBadge');
             const liveCountLabel = document.getElementById('liveCountLabel');
             const searchInput = document.getElementById('searchParticipantInput');
@@ -648,7 +724,7 @@
             // Group State
             let currentGroupDivision = @json($session->settings['group_division'] ?? null);
             let selectedGroupCount = currentGroupDivision ? (currentGroupDivision.group_count || 4) : 4;
-            let currentViewMode = 'all';
+            let currentViewMode = "{{ $session->status }}" === 'playing' ? 'leaderboard' : 'all';
             let moveTargetParticipantId = null;
             let cachedParticipants = [];
 
@@ -950,9 +1026,10 @@
                                         ${p.student_name}
                                     </span>
                                     <div class="flex flex-col items-center justify-center gap-0.5 mt-1">
-                                        <div class="flex items-center gap-1.5">
+                                        <div class="flex items-center gap-1.5 flex-wrap justify-center">
                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                                             <span class="text-[10px] text-emerald-400 font-semibold">Siap</span>
+                                            ${Number(p.score) > 0 ? `<span class="text-[9px] text-amber-300 font-extrabold bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/30">⭐ ${p.score} Pts</span>` : ''}
                                         </div>
                                         <div class="team-badge-slot">${teamBadge}</div>
                                     </div>
@@ -978,8 +1055,9 @@
                     attachKickEvents();
                     attachMoveEvents();
 
-                    // Update UI Kelompok
+                    // Update UI Kelompok & Leaderboard
                     renderGroupUIState();
+                    renderLobbyLeaderboard(cachedParticipants);
 
                     if (typeof lucide !== 'undefined') lucide.createIcons();
 
@@ -1183,22 +1261,28 @@
                         groupBtnBadge.textContent = `${currentGroupDivision.group_count} Tim (${modeLabel})`;
                     }
                 } else {
-                    groupViewToggleWrapper?.classList.add('hidden');
-                    groupViewToggleWrapper?.classList.remove('inline-flex');
+                    btnViewGroupColumns?.classList.add('hidden');
                     if (groupBtnBadge) {
                         groupBtnBadge.classList.add('hidden');
                     }
-                    currentViewMode = 'all';
-                    participantGrid?.classList.remove('hidden');
-                    groupColumnsGrid?.classList.add('hidden');
+                    if (currentViewMode === 'columns') {
+                        currentViewMode = 'all';
+                    }
                 }
 
-                if (isActive && currentViewMode === 'columns') {
+                if (currentViewMode === 'leaderboard') {
                     participantGrid?.classList.add('hidden');
+                    groupColumnsGrid?.classList.add('hidden');
+                    lobbyLeaderboardView?.classList.remove('hidden');
+                    renderLobbyLeaderboard(cachedParticipants);
+                } else if (isActive && currentViewMode === 'columns') {
+                    participantGrid?.classList.add('hidden');
+                    lobbyLeaderboardView?.classList.add('hidden');
                     groupColumnsGrid?.classList.remove('hidden');
                     renderGroupColumns();
                 } else {
                     participantGrid?.classList.remove('hidden');
+                    lobbyLeaderboardView?.classList.add('hidden');
                     groupColumnsGrid?.classList.add('hidden');
                 }
             }
@@ -1206,21 +1290,101 @@
             // View Toggle Click Handlers
             btnViewAllGrid?.addEventListener('click', () => {
                 currentViewMode = 'all';
-                btnViewAllGrid.classList.add('bg-slate-800', 'text-white', 'shadow-xs');
-                btnViewAllGrid.classList.remove('text-slate-400');
-                btnViewGroupColumns.classList.remove('bg-slate-800', 'text-white', 'shadow-xs');
-                btnViewGroupColumns.classList.add('text-slate-400');
+                btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-xs transition-all';
+                if (btnViewGroupColumns) btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
+                if (btnViewLeaderboard) btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
                 renderGroupUIState();
             });
 
             btnViewGroupColumns?.addEventListener('click', () => {
                 currentViewMode = 'columns';
-                btnViewGroupColumns.classList.add('bg-slate-800', 'text-white', 'shadow-xs');
-                btnViewGroupColumns.classList.remove('text-slate-400');
-                btnViewAllGrid.classList.remove('bg-slate-800', 'text-white', 'shadow-xs');
-                btnViewAllGrid.classList.add('text-slate-400');
+                btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-xs transition-all';
+                if (btnViewAllGrid) btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
+                if (btnViewLeaderboard) btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
                 renderGroupUIState();
             });
+
+            btnViewLeaderboard?.addEventListener('click', () => {
+                currentViewMode = 'leaderboard';
+                btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-slate-950 shadow-xs transition-all flex items-center gap-1';
+                if (btnViewAllGrid) btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
+                if (btnViewGroupColumns) btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
+                renderGroupUIState();
+            });
+
+            const escapeHtml = str => String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+            // Render Papan Peringkat / Nilai Siswa (Live Leaderboard)
+            function renderLobbyLeaderboard(participants) {
+                if (!participants) return;
+                const sorted = [...participants].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+
+                const p1 = sorted[0];
+                const p2 = sorted[1];
+                const p3 = sorted[2];
+
+                const p1Name = document.getElementById('lobbyPodium1Name');
+                const p1Score = document.getElementById('lobbyPodium1Score');
+                const p2Name = document.getElementById('lobbyPodium2Name');
+                const p2Score = document.getElementById('lobbyPodium2Score');
+                const p3Name = document.getElementById('lobbyPodium3Name');
+                const p3Score = document.getElementById('lobbyPodium3Score');
+
+                if (p1Name) p1Name.textContent = p1 ? p1.student_name : '-';
+                if (p1Score) p1Score.textContent = p1 ? `${Number(p1.score) || 0} Pts` : '0 Pts';
+                if (p2Name) p2Name.textContent = p2 ? p2.student_name : '-';
+                if (p2Score) p2Score.textContent = p2 ? `${Number(p2.score) || 0} Pts` : '0 Pts';
+                if (p3Name) p3Name.textContent = p3 ? p3.student_name : '-';
+                if (p3Score) p3Score.textContent = p3 ? `${Number(p3.score) || 0} Pts` : '0 Pts';
+
+                const tbody = document.getElementById('lobbyLbTableBody');
+                if (!tbody) return;
+
+                if (sorted.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">Belum ada siswa yang bergabung di ruangan ini.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = sorted.map((s, idx) => {
+                    const rank = idx + 1;
+                    const rankBadge = rank === 1 ? '🥇 #1' : (rank === 2 ? '🥈 #2' : (rank === 3 ? '🥉 #3' : `#${rank}`));
+                    const rankClass = rank === 1 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : (rank === 2 ? 'bg-slate-300/20 text-slate-200 border-slate-400/40' : (rank === 3 ? 'bg-orange-500/20 text-orange-300 border-orange-500/40' : 'bg-slate-800 text-slate-400 border-slate-700'));
+                    const rawAvatar = s.avatar || 'avatar_cowo_1';
+                    const fileName = rawAvatar.endsWith('.png') ? rawAvatar : (rawAvatar + '.png');
+                    const teamBadge = s.team ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">Tim ${s.team}</span>` : '<span class="text-slate-500 text-xs">-</span>';
+
+                    return `
+                        <tr class="hover:bg-slate-900/60 transition-colors">
+                            <td class="py-3 px-4 text-center">
+                                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-xs font-black border ${rankClass}">
+                                    ${rankBadge}
+                                </span>
+                            </td>
+                            <td class="py-3 px-4">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                                        <img src="/avatars/${fileName}" alt="Avatar" class="w-full h-full object-cover" onerror="this.src='/avatars/avatar_cowo_1.png'">
+                                    </div>
+                                    <span class="font-bold text-white text-xs sm:text-sm">${escapeHtml(s.student_name)}</span>
+                                </div>
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                ${teamBadge}
+                            </td>
+                            <td class="py-3 px-4 text-right">
+                                <span class="font-mono font-black text-amber-400 text-base">${Number(s.score) || 0}</span>
+                                <span class="text-[10px] text-slate-400 font-bold ml-1">Pts</span>
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                    Aktif
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
 
             // Render Bento Columns per Kelompok
             function renderGroupColumns() {

@@ -1226,12 +1226,12 @@ class AmongUsEngine {
         const statusText = document.getElementById('modalTerminalStatus');
         const btnNext = document.getElementById('btnNextOrCloseTask');
 
-        if (roomSubtitle) roomSubtitle.textContent = `TASK: ${task.roomName.toUpperCase()}`;
+        if (roomSubtitle) roomSubtitle.textContent = this.isHost ? `👑 TINJAU GURU: TASK ${task.roomName.toUpperCase()}` : `TASK: ${task.roomName.toUpperCase()}`;
         if (title) title.textContent = `${task.title} - Modul Kuis SMP`;
         if (qNum) qNum.textContent = `SOAL #${q.nomor || (task.idx + 1)}`;
-        if (qText) qText.textContent = q.pertanyaan;
+        if (qText) qText.textContent = q.pertanyaan || q.question || q.soal || 'Pertanyaan Kuis';
         if (expBox) expBox.classList.add('hidden');
-        if (statusText) statusText.textContent = task.completed ? 'Sudah Selesai ✅' : 'Menunggu Input';
+        if (statusText) statusText.textContent = this.isHost ? 'Mode Tinjauan Guru 👑' : (task.completed ? 'Sudah Selesai ✅' : 'Menunggu Input');
 
         if (btnNext) {
             btnNext.innerHTML = '<span>Lanjutkan</span> <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>';
@@ -1241,20 +1241,48 @@ class AmongUsEngine {
 
         // Render Answer Options
         if (optsContainer) {
-            optsContainer.innerHTML = (q.pilihan || []).map((opt, optIdx) => `
-                <button type="button" class="au-option-btn w-full p-3.5 sm:p-4 rounded-2xl flex items-center justify-between text-left font-bold text-xs sm:text-sm text-slate-100 transition-all ${task.completed && opt.benar ? 'correct' : ''}" data-idx="${optIdx}" data-correct="${opt.benar ? 'true' : 'false'}">
+            const rawOpts = q.pilihan || q.options || [];
+            const normalizedOpts = rawOpts.map((opt, optIdx) => {
+                if (typeof opt === 'object' && opt !== null) {
+                    return {
+                        kode: opt.kode || String.fromCharCode(65 + optIdx),
+                        teks: opt.teks || opt.text || '',
+                        benar: !!(opt.benar || opt.is_correct || q.jawaban === optIdx || q.answer === optIdx)
+                    };
+                }
+                const isCorrect = (q.jawaban === optIdx || q.answer === optIdx || q.correct_answer === optIdx);
+                return {
+                    kode: String.fromCharCode(65 + optIdx),
+                    teks: String(opt),
+                    benar: isCorrect
+                };
+            });
+
+            optsContainer.innerHTML = normalizedOpts.map((opt, optIdx) => `
+                <button type="button" class="au-option-btn w-full p-3.5 sm:p-4 rounded-2xl flex items-center justify-between text-left font-bold text-xs sm:text-sm text-slate-100 transition-all ${(task.completed || this.isHost) && opt.benar ? 'correct ring-2 ring-emerald-500' : ''}" data-idx="${optIdx}" data-correct="${opt.benar ? 'true' : 'false'}">
                     <div class="flex items-center gap-3">
                         <span class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 font-mono font-black flex items-center justify-center text-sm shrink-0">
-                            ${opt.kode || String.fromCharCode(65 + optIdx)}
+                            ${opt.kode}
                         </span>
-                        <span class="leading-snug">${this.escapeHtml(opt.teks)}</span>
+                        <span class="leading-snug">${this.escapeHtml(opt.teks)} ${this.isHost && opt.benar ? '✅ (Kunci)' : ''}</span>
                     </div>
-                    <span class="opt-check font-black text-sm hidden">✓</span>
+                    <span class="opt-check font-black text-sm ${this.isHost && opt.benar ? '' : 'hidden'}">✓</span>
                 </button>
             `).join('');
 
             optsContainer.querySelectorAll('.au-option-btn').forEach(btn => {
-                btn.addEventListener('click', () => this.handleOptionClick(btn, task, q));
+                btn.addEventListener('click', () => {
+                    if (this.isHost) {
+                        const why = q.pembahasan || q.explanation || 'Kunci jawaban telah diverifikasi oleh Guru.';
+                        if (expBox) {
+                            expBox.classList.remove('hidden');
+                            const expContent = document.getElementById('modalExplanationContent');
+                            if (expContent) expContent.innerHTML = `<strong>Tinjauan Guru:</strong> ${this.escapeHtml(why)}`;
+                        }
+                        return;
+                    }
+                    this.handleOptionClick(btn, task, q);
+                });
             });
         }
 

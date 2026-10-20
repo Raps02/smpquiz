@@ -376,6 +376,25 @@ class StudentGameController extends Controller
             $participant = SessionParticipant::where('game_session_id', $session->id)->where('id', $participantId)->first();
         }
 
+        // Jika murid belum terdaftar (misal langsung buka link di incognito), daftarkan otomatis agar Reverb auth berfungsi
+        if (! $participant && ! Auth::check() && $session->exists) {
+            $guestName = session('student_name') ?? $request->input('name') ?? 'Pemain Murid';
+            $participant = SessionParticipant::create([
+                'game_session_id' => $session->id,
+                'student_name' => trim((string) $guestName),
+                'avatar' => session('avatar', 'siswa_putra_1'),
+                'score' => 0,
+                'team' => session('player_team', 1),
+            ]);
+            session([
+                'participant_id' => $participant->id,
+                'room_code' => $session->room_code,
+                'student_name' => $participant->student_name,
+                'avatar' => $participant->avatar,
+                'player_team' => $participant->team,
+            ]);
+        }
+
         $initialScore = $participant ? (int) $participant->score : 0;
         $initialSolved = (int) floor($initialScore / 100);
 
@@ -410,6 +429,7 @@ class StudentGameController extends Controller
                     'playerName' => $playerName,
                     'themeMode' => $session->game_theme ?? 'taman_sekolah',
                     'roomPlayers' => [],
+                    'isHost' => $isHost,
                 ]);
             }
 
@@ -431,50 +451,13 @@ class StudentGameController extends Controller
                 ]);
             }
 
-            if ($gameKey === 'merge_harvest' || $gameKey === 'merge-harvest') {
-                return view('game.merge-harvest', [
+            if ($gameKey === 'block_blast' || $gameKey === 'block-blast') {
+                return view('game.block-blast', [
                     'room' => $room,
                     'questions' => $questions,
                     'playerName' => $playerName,
                     'participant' => $participant,
                     'initialScore' => $initialScore,
-                    'initialSolved' => $initialSolved,
-                    'isHost' => $isHost,
-                ]);
-            }
-
-            if ($gameKey === 'cat_them_all' || $gameKey === 'cat-them-all') {
-                return view('game.cat-them-all', [
-                    'room' => $room,
-                    'questions' => $questions,
-                    'playerName' => $playerName,
-                    'participant' => $participant,
-                    'initialScore' => $initialScore,
-                    'initialSolved' => $initialSolved,
-                    'isHost' => $isHost,
-                ]);
-            }
-
-            if ($gameKey === 'night_lake' || $gameKey === 'night-lake') {
-                return view('game.night-lake', [
-                    'room' => $room,
-                    'questions' => $questions,
-                    'playerName' => $playerName,
-                    'participant' => $participant,
-                    'initialScore' => $initialScore,
-                    'initialSolved' => $initialSolved,
-                    'isHost' => $isHost,
-                ]);
-            }
-
-            if ($gameKey === 'bubble_pop_frenzy' || $gameKey === 'bubble-pop-frenzy') {
-                return view('game.bubble-pop-frenzy', [
-                    'room' => $room,
-                    'questions' => $questions,
-                    'playerName' => $playerName,
-                    'participant' => $participant,
-                    'initialScore' => $initialScore,
-                    'initialSolved' => $initialSolved,
                     'isHost' => $isHost,
                 ]);
             }
@@ -540,12 +523,20 @@ class StudentGameController extends Controller
             }
         }
 
+        $gameMode = in_array($session->mode ?? 'individu', ['pvp_kelompok', 'kelompok']) ? 'kelompok' : 'individu';
+        $viewName = ($gameMode === 'kelompok') ? 'room.kuis-kelompok' : 'room.kuis-individu';
+
         // Format Kuis (Kahoot Style Layar Bersama Proyektor + Tombol HP Siswa)
-        return view('room.play', [
+        return view($viewName, [
             'room_code' => $session->room_code,
             'session' => $session,
             'questions' => $questions,
             'playerName' => $playerName,
+            'isHost' => $isHost,
+            'participant' => $participant,
+            'playerTeam' => $playerTeam,
+            'gameMode' => $gameMode,
+            'participants' => $session instanceof GameSession ? $session->participants()->get() : collect(),
         ]);
     }
 
@@ -580,6 +571,7 @@ class StudentGameController extends Controller
                     'playerName' => $playerName,
                     'themeMode' => $request->input('theme', 'taman_sekolah'),
                     'roomPlayers' => [],
+                    'isHost' => true,
                 ]);
 
             case 'labirin':
@@ -599,36 +591,9 @@ class StudentGameController extends Controller
                     'isHost' => true,
                 ]);
 
-            case 'merge-harvest':
-            case 'merge_harvest':
-                return view('game.merge-harvest', [
-                    'room' => $dummyRoom,
-                    'questions' => $sampleQuestions,
-                    'playerName' => $playerName,
-                    'isHost' => true,
-                ]);
-
-            case 'cat-them-all':
-            case 'cat_them_all':
-                return view('game.cat-them-all', [
-                    'room' => $dummyRoom,
-                    'questions' => $sampleQuestions,
-                    'playerName' => $playerName,
-                    'isHost' => true,
-                ]);
-
-            case 'night-lake':
-            case 'night_lake':
-                return view('game.night-lake', [
-                    'room' => $dummyRoom,
-                    'questions' => $sampleQuestions,
-                    'playerName' => $playerName,
-                    'isHost' => true,
-                ]);
-
-            case 'bubble-pop-frenzy':
-            case 'bubble_pop_frenzy':
-                return view('game.bubble-pop-frenzy', [
+            case 'block-blast':
+            case 'block_blast':
+                return view('game.block-blast', [
                     'room' => $dummyRoom,
                     'questions' => $sampleQuestions,
                     'playerName' => $playerName,
@@ -694,19 +659,27 @@ class StudentGameController extends Controller
 
             case 'kuis':
             default:
+                $previewMode = in_array($request->input('mode', 'individu'), ['pvp_kelompok', 'kelompok']) ? 'kelompok' : 'individu';
                 $dummySession = new GameSession([
                     'room_code' => 'DEMO99',
-                    'quiz_title' => 'Simulasi Kuis Layar Bersama',
+                    'quiz_title' => $previewMode === 'kelompok' ? 'Simulasi Cerdas Cermat Regu' : 'Simulasi Cerdas Cermat Top 5 Individu',
                     'session_type' => 'kuis',
-                    'mode' => 'individu',
+                    'mode' => $previewMode === 'kelompok' ? 'pvp_kelompok' : 'individu',
                     'status' => 'playing',
                 ]);
 
-                return view('room.play', [
+                $viewName = ($previewMode === 'kelompok') ? 'room.kuis-kelompok' : 'room.kuis-individu';
+
+                return view($viewName, [
                     'room_code' => 'DEMO99',
                     'session' => $dummySession,
                     'questions' => $sampleQuestions,
                     'playerName' => $playerName,
+                    'isHost' => true,
+                    'participant' => null,
+                    'playerTeam' => 1,
+                    'gameMode' => $previewMode,
+                    'participants' => collect(),
                 ]);
         }
     }
@@ -723,12 +696,108 @@ class StudentGameController extends Controller
     }
 
     /**
+     * Helper Standarisasi Struktur Soal Kuis untuk Semua Game Engine.
+     */
+    private function normalizeQuestionArray(array $q, int $idx = 0): array
+    {
+        $pertanyaan = $q['pertanyaan'] ?? $q['question'] ?? $q['soal'] ?? '';
+        $rawPilihan = $q['pilihan'] ?? $q['options'] ?? $q['opsi'] ?? [];
+        if (is_string($rawPilihan)) {
+            $rawPilihan = json_decode($rawPilihan, true) ?? [];
+        }
+
+        $formattedOptions = [];
+        $stringOptions = [];
+        $correctIndex = 0;
+
+        if (is_array($rawPilihan)) {
+            foreach ($rawPilihan as $optIdx => $opt) {
+                if (is_array($opt)) {
+                    $code = strtoupper($opt['kode'] ?? chr(65 + $optIdx));
+                    $teks = $opt['teks'] ?? $opt['text'] ?? '';
+                    $isCorrect = ! empty($opt['benar']) || ! empty($opt['is_correct']);
+                    if ($isCorrect) {
+                        $correctIndex = $optIdx;
+                    }
+                    $penjelasan = $opt['penjelasan'] ?? $opt['explanation'] ?? ($isCorrect ? 'Tepat sekali! Pilihan jawaban ini benar.' : 'Kurang tepat. Periksa konsep materi kembali.');
+                    $formattedOptions[] = [
+                        'kode' => $code,
+                        'teks' => $teks,
+                        'benar' => $isCorrect,
+                        'penjelasan' => $penjelasan,
+                    ];
+                    $stringOptions[] = $teks;
+                } else {
+                    $teks = (string) $opt;
+                    $code = chr(65 + $optIdx);
+                    $formattedOptions[] = [
+                        'kode' => $code,
+                        'teks' => $teks,
+                        'benar' => false,
+                        'penjelasan' => '',
+                    ];
+                    $stringOptions[] = $teks;
+                }
+            }
+        }
+
+        if (isset($q['jawaban']) && is_numeric($q['jawaban'])) {
+            $correctIndex = (int) $q['jawaban'];
+        } elseif (isset($q['answer']) && is_numeric($q['answer'])) {
+            $correctIndex = (int) $q['answer'];
+        } elseif (isset($q['correct_answer'])) {
+            if (is_numeric($q['correct_answer'])) {
+                $correctIndex = (int) $q['correct_answer'];
+            } elseif (is_string($q['correct_answer'])) {
+                $letter = strtoupper(trim($q['correct_answer']));
+                if (strlen($letter) === 1 && $letter >= 'A' && $letter <= 'E') {
+                    $correctIndex = ord($letter) - 65;
+                }
+            }
+        }
+
+        if (isset($formattedOptions[$correctIndex])) {
+            $formattedOptions[$correctIndex]['benar'] = true;
+        }
+
+        $kunci = $q['kunci'] ?? chr(65 + $correctIndex);
+        $durasi = $q['durasi'] ?? $q['duration'] ?? $q['time_limit'] ?? 20;
+        $pembahasan = $q['pembahasan'] ?? $q['explanation'] ?? ('Jawaban yang tepat adalah opsi '.$kunci);
+        $petunjuk = $q['petunjuk'] ?? $q['hint'] ?? 'Pilih jawaban yang paling tepat.';
+        $image = $q['image'] ?? $q['gambar'] ?? null;
+
+        return [
+            'nomor' => $q['nomor'] ?? ($idx + 1),
+            'pertanyaan' => $pertanyaan,
+            'question' => $pertanyaan,
+            'soal' => $pertanyaan,
+            'gambar' => $image,
+            'image' => $image,
+            'durasi' => $durasi,
+            'duration' => $durasi,
+            'time_limit' => $durasi,
+            'pilihan' => $formattedOptions,
+            'options' => $stringOptions,
+            'jawaban' => $correctIndex,
+            'answer' => $correctIndex,
+            'correct_answer' => $correctIndex,
+            'kunci' => $kunci,
+            'petunjuk' => $petunjuk,
+            'hint' => $petunjuk,
+            'pembahasan' => $pembahasan,
+            'explanation' => $pembahasan,
+        ];
+    }
+
+    /**
      * Helper Soal Kuis untuk Game Engine.
      */
     private function resolveQuestions(GameSession $session): array
     {
         if (! empty($session->questions_data) && is_array($session->questions_data)) {
-            return $session->questions_data;
+            return array_map(function ($q, $idx) {
+                return $this->normalizeQuestionArray((array) $q, (int) $idx);
+            }, $session->questions_data, array_keys($session->questions_data));
         }
 
         $quiz = null;
@@ -744,6 +813,7 @@ class StudentGameController extends Controller
             return $quiz->questions->map(function ($q, $idx) {
                 $rawOptions = is_array($q->options) ? $q->options : json_decode($q->options, true);
                 $formattedOptions = [];
+                $stringOptions = [];
                 $correctIndex = 0;
 
                 if (is_array($rawOptions)) {
@@ -753,26 +823,37 @@ class StudentGameController extends Controller
                         if ($isCorrect) {
                             $correctIndex = $optIdx;
                         }
+                        $teks = $opt['teks'] ?? '';
                         $formattedOptions[] = [
                             'kode' => $code,
-                            'teks' => $opt['teks'] ?? '',
+                            'teks' => $teks,
                             'benar' => $isCorrect,
                             'penjelasan' => $opt['penjelasan'] ?? ($isCorrect ? 'Tepat sekali! Pilihan jawaban ini benar.' : 'Kurang tepat. Periksa konsep materi kembali.'),
                         ];
+                        $stringOptions[] = $teks;
                     }
                 }
 
                 return [
                     'nomor' => $idx + 1,
                     'pertanyaan' => $q->question,
+                    'question' => $q->question,
+                    'soal' => $q->question,
                     'gambar' => $q->image,
                     'image' => $q->image,
                     'durasi' => $q->duration ?? 20,
+                    'duration' => $q->duration ?? 20,
+                    'time_limit' => $q->duration ?? 20,
                     'pilihan' => $formattedOptions,
+                    'options' => $stringOptions,
                     'jawaban' => $correctIndex,
-                    'kunci' => $q->correct_answer ?? 'A',
+                    'answer' => $correctIndex,
+                    'correct_answer' => $correctIndex,
+                    'kunci' => $q->correct_answer ?? chr(65 + $correctIndex),
                     'petunjuk' => 'Pilih jawaban yang paling tepat.',
+                    'hint' => 'Pilih jawaban yang paling tepat.',
                     'pembahasan' => $q->explanation ?? 'Jawaban yang tepat adalah opsi '.$q->correct_answer,
+                    'explanation' => $q->explanation ?? 'Jawaban yang tepat adalah opsi '.$q->correct_answer,
                 ];
             })->toArray();
         }
@@ -785,7 +866,7 @@ class StudentGameController extends Controller
      */
     private function defaultSampleQuestions(): array
     {
-        return [
+        $samples = [
             [
                 'nomor' => 1,
                 'pertanyaan' => 'Hasil dari (-12) + 7 × (-3) adalah...',
@@ -852,6 +933,10 @@ class StudentGameController extends Controller
                 'pembahasan' => 'Pohon beringin melambangkan tempat berteduh dan persatuan seluruh rakyat Indonesia.',
             ],
         ];
+
+        return array_map(function ($q, $idx) {
+            return $this->normalizeQuestionArray((array) $q, (int) $idx);
+        }, $samples, array_keys($samples));
     }
 
     /**

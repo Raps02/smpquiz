@@ -75,7 +75,7 @@
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-brand-emerald text-xs font-bold border border-emerald-200">
                         Format Kuis &bull; Layar Bersama
                     </span>
-                    <span class="text-xs font-bold text-slate-400">1 Siswa 1 HP</span>
+                    <span class="text-xs font-bold text-slate-400">Pentas Top 5 On Stage</span>
                 </div>
 
                 <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-brand-emerald transition-colors">
@@ -83,7 +83,7 @@
                 </h3>
 
                 <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    Model Kahoot klasik sesuai rulesgame.md: Soal & leaderboard live di layar proyektor kelas, murid menjawab via tombol 4 warna di gawai + AI privat saat salah.
+                    Model pentas panggung sekolah outdoor: Soal dan podium Top 5 On Stage tampil di proyektor kelas lengkap dengan Hall of Fame penonton, siswa menjawab via gawai HP masing-masing.
                 </p>
 
                 <!-- Visual Box: Real Game Screenshot -->
@@ -102,13 +102,13 @@
                             Proyektor + Tombol HP
                         </span>
                         <span class="px-2 py-0.5 rounded-md bg-emerald-500/30 backdrop-blur-md text-emerald-300 font-mono text-[10px] font-bold border border-emerald-400/20 shadow-xs">
-                            Kahoot Style
+                            Top 5 On Stage
                         </span>
                     </div>
 
                     <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
-                        <span>Klasemen Personal</span>
-                        <span class="text-emerald-300 font-bold">Micro-Learning AI</span>
+                        <span>Panggung Top 5 Lapangan</span>
+                        <span class="text-emerald-300 font-bold">Hall of Fame</span>
                     </div>
                 </div>
             </div>
@@ -116,7 +116,7 @@
             <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
                 <span class="text-[11px] font-bold text-slate-400">Semua Mata Pelajaran</span>
                 <div class="flex items-center gap-1.5">
-                    <a href="{{ route('game.preview', 'kuis') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
+                    <a href="{{ route('game.preview', ['game' => 'kuis', 'mode' => 'individu']) }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
                         <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
                         <span>Coba Demo</span>
                     </a>
@@ -135,7 +135,7 @@
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200">
                         Format Kuis &bull; Turnamen Tim
                     </span>
-                    <span class="text-xs font-bold text-slate-400">Tim (4-6 Siswa)</span>
+                    <span class="text-xs font-bold text-slate-400">4 Meja Regu Teater</span>
                 </div>
 
                 <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-blue-700 transition-colors">
@@ -143,7 +143,7 @@
                 </h3>
 
                 <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    Siswa dibagi ke dalam kelompok tim kelas. Setiap jawaban benar anggota tim diakumulasikan secara kolektif di papan klasemen proyektor kelas.
+                    Panggung auditorium teater cerdas cermat 4 regu meja kontestan (Garuda, Rajawali, Cendrawasih, Komodo) dengan bel buzzer dan reaksi emosi tim di layar proyektor.
                 </p>
 
                 <!-- Visual Box: Real Game Screenshot -->
@@ -159,16 +159,16 @@
                     <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
                         <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
                             <span class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></span>
-                            Akumulasi Skor Tim
+                            4 Meja Bel Buzzer
                         </span>
                         <span class="px-2 py-0.5 rounded-md bg-blue-500/30 backdrop-blur-md text-blue-300 font-mono text-[10px] font-bold border border-blue-400/20 shadow-xs">
-                            Multi-Team
+                            Auditorium Teater
                         </span>
                     </div>
 
                     <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
-                        <span>Kerjasama Tim Kelas</span>
-                        <span class="text-blue-300 font-bold">Klasemen Proyektor</span>
+                        <span>Panggung Cerdas Cermat</span>
+                        <span class="text-blue-300 font-bold">Lampu & Reaksi Tim</span>
                     </div>
                 </div>
             </div>
@@ -176,7 +176,7 @@
             <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
                 <span class="text-[11px] font-bold text-slate-400">Semua Mata Pelajaran</span>
                 <div class="flex items-center gap-1.5">
-                    <a href="{{ route('game.preview', 'kuis') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
+                    <a href="{{ route('game.preview', ['game' => 'kuis', 'mode' => 'kelompok']) }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
                         <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
                         <span>Coba Demo</span>
                     </a>
@@ -377,243 +377,59 @@
             </div>
         </div>
 
-        <!-- CARD: Merge & Harvest (Individu) -->
-        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="merge_harvest" data-title="Merge & Harvest">
+        <!-- CARD: Block Blast: Puzzle Kuis (Individu) -->
+        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="block_blast" data-title="Block Blast">
             <div class="space-y-4">
                 <div class="flex items-center justify-between">
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-bold border border-amber-200">
-                        Game Individu &bull; Pertanian & Panen
+                        Game Individu &bull; Puzzle Balok 3D
                     </span>
-                    <span class="text-xs font-bold text-slate-400">Web Game HTML5</span>
+                    <span class="text-xs font-bold text-slate-400">10x Blast Pop-up Kuis</span>
                 </div>
 
                 <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-amber-600 transition-colors">
-                    Merge & Harvest
+                    Block Blast
                 </h3>
 
                 <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    Gabungkan tanaman hasil tani dan kembangkan kebun! Game seru dengan tantangan kuis berkala (interval pop-up) untuk menguji pemahaman materi siswa.
+                    Game susun balok taktil 3D skeuomorphic yang adiktif! Susun balok di papan 8x8 dan pecahkan baris/kolom. Setiap 10x memecahkan balok, muncul pop-up kuis dari Guru!
                 </p>
 
                 <!-- Visual Box: Real Game Screenshot -->
                 <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
                     <img 
-                        src="{{ asset('images/games/merge_harvest.png') }}" 
-                        alt="Merge & Harvest Gameplay Preview" 
+                        src="{{ asset('images/games/block_blast.png') }}" 
+                        alt="Block Blast Gameplay Preview" 
                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
-                        onerror="this.onerror=null;this.src='https://img.gamedistribution.com/c3268ff701f74898b0ee4880fb9193ac-512x384.jpg';"
                     >
-                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/30 to-black/40 pointer-events-none"></div>
 
                     <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
                         <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
-                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                            Interval Quiz Pop-up
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Pop-up Tiap 10x Blast
                         </span>
                         <span class="px-2 py-0.5 rounded-md bg-amber-500/30 backdrop-blur-md text-amber-300 font-mono text-[10px] font-bold border border-amber-400/20 shadow-xs">
-                            Arcade Farm
+                            Tactile 3D
                         </span>
                     </div>
 
                     <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
-                        <span>Pertanian & Panen</span>
-                        <span class="text-amber-300 font-bold">Poin Sinkron ke Guru</span>
+                        <span>Papan 8x8 & Revival Quiz</span>
+                        <span class="text-amber-300 font-bold">Sinkron Poin ke Guru</span>
                     </div>
                 </div>
             </div>
 
             <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
-                <span class="text-[11px] font-bold text-amber-700">Tantangan Kuis Berkala</span>
+                <span class="text-[11px] font-bold text-amber-700">Tantangan Kuis 10x Blast</span>
                 <div class="flex items-center gap-1.5">
-                    <a href="{{ route('game.preview', 'merge_harvest') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
+                    <a href="{{ route('game.preview', 'block_blast') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
                         <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
                         <span>Coba Demo</span>
                     </a>
-                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Merge & Harvest" data-format="game" data-key="merge_harvest" data-mode="individu">
-                        <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                        <span>Buat Sesi</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- CARD: Cat Them All (Individu) -->
-        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="cat_them_all" data-title="Cat Them All">
-            <div class="space-y-4">
-                <div class="flex items-center justify-between">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-50 text-pink-700 text-xs font-bold border border-pink-200">
-                        Game Individu &bull; Tangkap Kucing
-                    </span>
-                    <span class="text-xs font-bold text-slate-400">Web Game HTML5</span>
-                </div>
-
-                <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-pink-600 transition-colors">
-                    Cat Them All
-                </h3>
-
-                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    Tangkap dan kumpulkan berbagai jenis kucing lucu! Game seru dengan tantangan kuis berkala (interval pop-up) untuk menguji pengetahuan siswa.
-                </p>
-
-                <!-- Visual Box: Real Game Screenshot -->
-                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
-                    <img 
-                        src="{{ asset('images/games/cat_them_all.png') }}" 
-                        alt="Cat Them All Gameplay Preview" 
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
-                        onerror="this.onerror=null;this.src='https://img.gamedistribution.com/7df3d1e6d8384bfb89401f05a7ae1bb8-512x384.jpg';"
-                    >
-                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
-
-                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
-                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
-                            <span class="w-1.5 h-1.5 rounded-full bg-pink-400 animate-pulse"></span>
-                            Interval Quiz Pop-up
-                        </span>
-                        <span class="px-2 py-0.5 rounded-md bg-pink-500/30 backdrop-blur-md text-pink-300 font-mono text-[10px] font-bold border border-pink-400/20 shadow-xs">
-                            Arcade Pets
-                        </span>
-                    </div>
-
-                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
-                        <span>Koleksi Hewan Lucu</span>
-                        <span class="text-pink-300 font-bold">Poin Sinkron ke Guru</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
-                <span class="text-[11px] font-bold text-pink-700">Tantangan Kuis Berkala</span>
-                <div class="flex items-center gap-1.5">
-                    <a href="{{ route('game.preview', 'cat_them_all') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
-                        <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
-                        <span>Coba Demo</span>
-                    </a>
-                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Cat Them All" data-format="game" data-key="cat_them_all" data-mode="individu">
-                        <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                        <span>Buat Sesi</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- CARD: Night Lake (Individu) -->
-        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="night_lake" data-title="Night Lake">
-            <div class="space-y-4">
-                <div class="flex items-center justify-between">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-50 text-cyan-800 text-xs font-bold border border-cyan-200">
-                        Game Individu &bull; Danau Malam
-                    </span>
-                    <span class="text-xs font-bold text-slate-400">Web Game HTML5</span>
-                </div>
-
-                <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-cyan-600 transition-colors">
-                    Night Lake
-                </h3>
-
-                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    Jelajahi danau malam yang tenang dengan perahu! Game seru dengan tantangan kuis berkala (interval pop-up) untuk menguji wawasan materi siswa.
-                </p>
-
-                <!-- Visual Box: Real Game Screenshot -->
-                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
-                    <img 
-                        src="{{ asset('images/games/night_lake.png') }}" 
-                        alt="Night Lake Gameplay Preview" 
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
-                        onerror="this.onerror=null;this.src='https://img.gamedistribution.com/bd3e7c788eec4c7eba868d4b72453258-512x384.jpg';"
-                    >
-                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
-
-                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
-                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
-                            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
-                            Interval Quiz Pop-up
-                        </span>
-                        <span class="px-2 py-0.5 rounded-md bg-cyan-500/30 backdrop-blur-md text-cyan-300 font-mono text-[10px] font-bold border border-cyan-400/20 shadow-xs">
-                            Arcade Lake
-                        </span>
-                    </div>
-
-                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
-                        <span>Danau Malam Tenang</span>
-                        <span class="text-cyan-300 font-bold">Poin Sinkron ke Guru</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
-                <span class="text-[11px] font-bold text-cyan-700">Tantangan Kuis Berkala</span>
-                <div class="flex items-center gap-1.5">
-                    <a href="{{ route('game.preview', 'night_lake') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
-                        <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
-                        <span>Coba Demo</span>
-                    </a>
-                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Night Lake" data-format="game" data-key="night_lake" data-mode="individu">
-                        <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                        <span>Buat Sesi</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- CARD: Bubble Pop Frenzy (Individu) -->
-        <div class="format-card bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 hover:shadow-md hover:border-brand-emerald/40 transition-all flex flex-col justify-between group" data-category="game_individu" data-mode="individu" data-format="game" data-key="bubble_pop_frenzy" data-title="Bubble Pop Frenzy">
-            <div class="space-y-4">
-                <div class="flex items-center justify-between">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold border border-purple-200">
-                        Game Individu &bull; Tembak Gelembung
-                    </span>
-                    <span class="text-xs font-bold text-slate-400">Web Game HTML5</span>
-                </div>
-
-                <h3 class="text-lg font-extrabold text-slate-900 leading-snug group-hover:text-purple-600 transition-colors">
-                    Bubble Pop Frenzy
-                </h3>
-
-                <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    Arahkan meriam dan tembak gelembung warna-warni seirama! Game arcade seru dengan tantangan kuis berkala (interval pop-up) bagi siswa.
-                </p>
-
-                <!-- Visual Box: Real Game Screenshot -->
-                <div class="h-40 rounded-2xl relative overflow-hidden border border-slate-200/80 bg-slate-900 group/img shadow-inner">
-                    <img 
-                        src="{{ asset('images/games/bubble_pop_frenzy.png') }}" 
-                        alt="Bubble Pop Frenzy Gameplay Preview" 
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
-                        onerror="this.onerror=null;this.src='https://img.gamedistribution.com/ba6c9736d8144de78c4b2bccb5ae558c-512x384.jpg';"
-                    >
-                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-black/35 pointer-events-none"></div>
-
-                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
-                        <span class="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-md text-white font-bold text-[10px] border border-white/10 shadow-xs">
-                            <span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse"></span>
-                            Interval Quiz Pop-up
-                        </span>
-                        <span class="px-2 py-0.5 rounded-md bg-purple-500/30 backdrop-blur-md text-purple-300 font-mono text-[10px] font-bold border border-purple-400/20 shadow-xs">
-                            Arcade Pop
-                        </span>
-                    </div>
-
-                    <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] text-slate-200 font-semibold pointer-events-none drop-shadow">
-                        <span>Tembak Gelembung</span>
-                        <span class="text-purple-300 font-bold">Poin Sinkron ke Guru</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
-                <span class="text-[11px] font-bold text-purple-700">Tantangan Kuis Berkala</span>
-                <div class="flex items-center gap-1.5">
-                    <a href="{{ route('game.preview', 'bubble_pop_frenzy') }}" class="min-h-[36px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200/60 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1 active:scale-95">
-                        <i data-lucide="circle-play" class="w-3.5 h-3.5 text-amber-700" aria-hidden="true"></i>
-                        <span>Coba Demo</span>
-                    </a>
-                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Bubble Pop Frenzy" data-format="game" data-key="bubble_pop_frenzy" data-mode="individu">
+                    <button type="button" class="btnLaunchSession min-h-[36px] px-3.5 py-1.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1" data-title="Block Blast" data-format="game" data-key="block_blast" data-mode="individu">
                         <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
                         <span>Buat Sesi</span>
                     </button>

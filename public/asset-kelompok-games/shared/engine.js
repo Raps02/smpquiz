@@ -107,9 +107,25 @@ MV.DEFAULT_QUESTIONS = [
 ];
 function normalize(q) {
   const text = q.pertanyaan ?? q.question ?? q.soal ?? '';
-  const opts = q.pilihan ?? q.options ?? q.opsi ?? [];
+  let rawOpts = q.pilihan ?? q.options ?? q.opsi ?? [];
+  if (typeof rawOpts === 'string') {
+    try { rawOpts = JSON.parse(rawOpts); } catch(e){ rawOpts = []; }
+  }
+  let opts = [];
+  let correctFromOpts = -1;
+  if (Array.isArray(rawOpts)) {
+    opts = rawOpts.map((o, idx) => {
+      if (typeof o === 'object' && o !== null) {
+        if (o.benar || o.is_correct) correctFromOpts = idx;
+        return o.teks ?? o.text ?? o.pilihan ?? '';
+      }
+      return String(o);
+    });
+  }
   let ans = q.jawaban ?? q.answer ?? q.kunci ?? 0;
-  if (typeof ans === 'string') {
+  if (correctFromOpts >= 0 && (ans === 0 || ans === undefined)) {
+    ans = correctFromOpts;
+  } else if (typeof ans === 'string') {
     const i = opts.indexOf(ans);
     if (i >= 0) ans = i;
     else if (/^[A-Ea-e]$/.test(ans.trim())) ans = 'ABCDE'.indexOf(ans.trim().toUpperCase());
@@ -120,6 +136,10 @@ function normalize(q) {
 MV.normalizeQ = normalize;
 let QALL = [], QPOOL = [];
 MV.loadQuestions = async () => {
+  if (MV.cfg.questions && Array.isArray(MV.cfg.questions) && MV.cfg.questions.length > 0) {
+    const qs = MV.cfg.questions.map(normalize).filter(q => q.text && q.opts.length >= 2);
+    if (qs.length) { QALL = qs; return; }
+  }
   if (MV.cfg.questionsUrl) {
     try {
       const r = await fetch(MV.cfg.questionsUrl, {headers: {Accept: 'application/json'}, credentials: 'same-origin'});
@@ -379,7 +399,7 @@ function makeNet() {
     bc.onmessage = ev => { const m = ev.data; if (m && m.from !== MV.meId) dispatch(m.t, m.d, m.from); };
     return {send: (t, d) => bc.postMessage({t, d, from: MV.meId})};
   }
-  if (mode === 'reverb') {
+  if (mode === 'reverb' || mode === 'pusher' || mode === 'echo' || mode !== 'tab') {
     // Laravel Echo dimuat lewat Vite (module, bisa terlambat) → tunggu sampai siap
     let ch = null; const want = new Set(), attached = new Set(); let tries = 0;
     const attach = t => { if (!ch || attached.has(t)) return; attached.add(t); ch.listenForWhisper(t, p => { if (p && p.from !== MV.meId) dispatch(t, p.d, p.from); }); };

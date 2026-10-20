@@ -211,63 +211,18 @@
                             </div>
                         </div>
 
-                        <!-- Card: Merge & Harvest -->
-                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="merge_harvest" data-mode="individu">
-                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
-                                <img src="{{ asset('images/games/merge_harvest.png') }}" alt="Merge & Harvest" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🌾 Farming</span>
+                        <!-- Card: Block Blast -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="block_blast" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
+                                <img src="{{ asset('images/games/block_blast.png') }}" alt="Block Blast" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-amber-300">🧩 Puzzle Balok</span>
                                 <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
                                     <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
                                 </div>
                             </div>
                             <div class="px-0.5 flex-1 flex flex-col justify-between">
-                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Merge & Harvest</div>
-                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Pertanian & Kuis Interval</div>
-                            </div>
-                        </div>
-
-                        <!-- Card: Cat Them All -->
-                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="cat_them_all" data-mode="individu">
-                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
-                                <img src="{{ asset('images/games/cat_them_all.png') }}" alt="Cat Them All" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🐱 Petualangan</span>
-                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
-                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
-                                </div>
-                            </div>
-                            <div class="px-0.5 flex-1 flex flex-col justify-between">
-                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Cat Them All</div>
-                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Petualangan Kucing Lucu</div>
-                            </div>
-                        </div>
-
-                        <!-- Card: Night Lake -->
-                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="night_lake" data-mode="individu">
-                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
-                                <img src="{{ asset('images/games/night_lake.png') }}" alt="Night Lake" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🌙 Danau</span>
-                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
-                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
-                                </div>
-                            </div>
-                            <div class="px-0.5 flex-1 flex flex-col justify-between">
-                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Night Lake</div>
-                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Danau Malam & Kuis Interval</div>
-                            </div>
-                        </div>
-
-                        <!-- Card: Bubble Pop Frenzy -->
-                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="bubble_pop_frenzy" data-mode="individu">
-                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
-                                <img src="{{ asset('images/games/bubble_pop_frenzy.png') }}" alt="Bubble Pop Frenzy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🫧 Tembak Balon</span>
-                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
-                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
-                                </div>
-                            </div>
-                            <div class="px-0.5 flex-1 flex flex-col justify-between">
-                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Bubble Pop Frenzy</div>
-                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Tembak Gelembung Seru</div>
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Block Blast</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Susun Balok & Kuis 10x Blast</div>
                             </div>
                         </div>
                     </div>
@@ -637,7 +592,7 @@
         const themeCardsLabirin = document.getElementById('themeCardsLabirin');
 
         const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang'];
-        const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'among_us', 'merge_harvest', 'cat_them_all', 'night_lake', 'bubble_pop_frenzy'];
+        const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'among_us', 'block_blast'];
 
         // Fail-safe close modal controller
         function closeModalSesiDirectly() {

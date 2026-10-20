@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Cerdas Cermat Top 5 Lapangan Sekolah & Kustomisasi Karakter</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Fredoka & Baloo 2 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
+    }
+    .font-fun {
+      font-family: 'Fredoka', 'Baloo 2', cursive, sans-serif;
+    }
+    .font-chalk {
+      font-family: 'Baloo 2', 'Fredoka', cursive, sans-serif;
+    }
+
+    /* Suasana Langit Siang Hari Sekolah (Sunny Morning School Campus) */
+    .school-daylight-sky {
+      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 35%, #bae6fd 65%, #e0f2fe 100%);
+      position: relative;
+    }
+
+    /* Rumput Halaman Upacara Sekolah */
+    .school-lawn {
+      background: linear-gradient(180deg, #16a34a 0%, #15803d 40%, #166534 100%);
+      border-top: 3px solid #86efac;
+    }
+
+    /* Panggung Papan Kayu Terbuka (Outdoor School Stage Floor) */
+    .outdoor-stage-floor {
+      background: 
+        repeating-linear-gradient(90deg, 
+          rgba(255, 255, 255, 0.04) 0px, 
+          rgba(255, 255, 255, 0.04) 36px, 
+          rgba(0, 0, 0, 0.09) 36px, 
+          rgba(0, 0, 0, 0.09) 72px
+        ),
+        linear-gradient(180deg, #b45309 0%, #92400e 35%, #451a03 100%);
+      border-top: 4px solid #fef08a;
+      box-shadow: inset 0 4px 8px rgba(254, 240, 138, 0.35), 0 -8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Blackboard Question Frame */
+    .blackboard-frame {
+      background: linear-gradient(180deg, #14532d 0%, #052e16 100%);
+      border: 5px solid #854d0e;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35), inset 0 0 30px rgba(0, 0, 0, 0.6);
+    }
+
+    /* 3D Tiered Podiums (Podium 5 Besar di Panggung Luar) */
+    .podium-box {
+      border-radius: 1rem 1rem 0 0;
+      position: relative;
+      transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .podium-1st {
+      background: linear-gradient(180deg, #eab308 0%, #ca8a04 45%, #713f12 100%);
+      border: 2px solid #fef08a;
+      box-shadow: 0 0 24px rgba(234, 179, 8, 0.55), inset 0 3px 4px rgba(255, 255, 255, 0.6);
+    }
+    .podium-2nd {
+      background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 45%, #475569 100%);
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 18px rgba(148, 163, 184, 0.45), inset 0 3px 4px rgba(255, 255, 255, 0.5);
+    }
+    .podium-3rd {
+      background: linear-gradient(180deg, #ea580c 0%, #c2410c 45%, #7c2d12 100%);
+      border: 2px solid #fdba74;
+      box-shadow: 0 0 18px rgba(234, 88, 12, 0.45), inset 0 3px 4px rgba(255, 255, 255, 0.5);
+    }
+    .podium-runner {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 45%, #0f172a 100%);
+      border: 1px solid #94a3b8;
+      box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.2);
+    }
+
+    /* Avatar Movements */
+    @keyframes avatarIdle {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes avatarJoy {
+      0%, 100% { transform: translateY(0) scale(1); }
+      25% { transform: translateY(-20px) scale(1.1) rotate(-3deg); }
+      75% { transform: translateY(-10px) scale(1.05) rotate(3deg); }
+    }
+    @keyframes stageClimbEffect {
+      0% { transform: translateY(35px) scale(0.65); opacity: 0; filter: brightness(2); }
+      60% { transform: translateY(-12px) scale(1.12); filter: brightness(1.4); }
+      100% { transform: translateY(0) scale(1); opacity: 1; filter: brightness(1); }
+    }
+
+    .student-stage-avatar {
+      animation: avatarIdle 2.5s ease-in-out infinite;
+      transition: all 0.45s cubic-bezier(0.34, 1.3, 0.64, 1);
+    }
+    .student-stage-avatar.celebrating {
+      animation: avatarJoy 0.6s ease-in-out infinite alternate;
+    }
+    .stage-promoted {
+      animation: stageClimbEffect 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Hall of Fame Audience Tray */
+    .hall-of-fame-tray {
+      background: linear-gradient(180deg, #090d16 0%, #030712 100%);
+      border-top: 2px solid #1e293b;
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Kahoot Button Tactile 3D Styling */
+    .kahoot-btn {
+      position: relative;
+      border-radius: 1.1rem;
+      transform: translateY(0);
+      transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.08s ease;
+      cursor: pointer;
+    }
+    .kahoot-btn:active:not(:disabled) {
+      transform: translateY(4px);
+    }
+    .btn-red {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 60%, #b91c1c 100%);
+      box-shadow: 0 5px 0 #991b1b, 0 8px 14px rgba(220, 38, 38, 0.4);
+    }
+    .btn-red:active:not(:disabled) {
+      box-shadow: 0 2px 0 #991b1b, 0 3px 6px rgba(220, 38, 38, 0.3);
+    }
+    .btn-blue {
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 60%, #1d4ed8 100%);
+      box-shadow: 0 5px 0 #1e40af, 0 8px 14px rgba(37, 99, 235, 0.4);
+    }
+    .btn-blue:active:not(:disabled) {
+      box-shadow: 0 2px 0 #1e40af, 0 3px 6px rgba(37, 99, 235, 0.3);
+    }
+    .btn-yellow {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 60%, #b45309 100%);
+      box-shadow: 0 5px 0 #92400e, 0 8px 14px rgba(217, 119, 6, 0.4);
+    }
+    .btn-yellow:active:not(:disabled) {
+      box-shadow: 0 2px 0 #92400e, 0 3px 6px rgba(217, 119, 6, 0.3);
+    }
+    .btn-green {
+      background: linear-gradient(180deg, #10b981 0%, #059669 60%, #047857 100%);
+      box-shadow: 0 5px 0 #065f46, 0 8px 14px rgba(5, 150, 105, 0.4);
+    }
+    .btn-green:active:not(:disabled) {
+      box-shadow: 0 2px 0 #065f46, 0 3px 6px rgba(5, 150, 105, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col select-none overflow-x-hidden">
+
+  <header class="w-full bg-slate-900 border-b border-amber-600/40 px-3 py-2 z-30 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 via-orange-500 to-rose-600 flex items-center justify-center font-black font-fun text-sm shadow border border-amber-300">
+        🏫
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-black tracking-tight text-white flex items-center gap-2">
+          PANGGUNG SEKOLAH: TOP 5 ON STAGE
+          <span class="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-900/90 text-emerald-200 border border-emerald-500 font-extrabold">Outdoor Campus</span>
+        </h1>
+        <p class="text-[10px] text-amber-200/80 font-medium">Latar Sekolah Siang Hari • Karakter Sesuai Kustomisasi Awal Siswa</p>
+      </div>
+    </div>
+
+    <!-- Mode Selector: Split, Layar Proyektor, Layar HP Murid -->
+    <div class="flex items-center gap-1.5 bg-slate-800 p-1 rounded-xl border border-slate-700">
+      <button id="viewSplitBtn" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 shadow transition font-fun">
+        Split Screen (Demo)
+      </button>
+      <button id="viewHostBtn" class="px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun">
+        Layar Lapangan (Proyektor)
+      </button>
+      <button id="viewPlayerBtn" class="px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun">
+        Layar HP Murid
+      </button>
+    </div>
+
+    <!-- Action & Audio Controls -->
+    <div class="flex items-center gap-2">
+      <button id="openCustomizeBtn" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow transition active:scale-95 flex items-center gap-1.5" title="Ubah Karakter Saya">
+        <span>🎨</span> Edit Karakter
+      </button>
+      <button id="soundToggleBtn" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-amber-300 flex items-center justify-center text-xs hover:bg-slate-700 transition" title="Mute/Unmute Audio">
+        🔊
+      </button>
+      <button id="nextQuestionBtn" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs shadow transition active:scale-95">
+        Soal Berikutnya ➔
+      </button>
+    </div>
+  </header>
+
+  <main id="mainContainer" class="flex-1 w-full grid grid-cols-1 lg:grid-cols-12 overflow-hidden relative">
+
+    <!-- ==========================================================================
+         A. STAGE / PROYEKTOR GURU VIEW (LAPANGAN SEKOLAH CERAH: TOP 5 ON STAGE)
+         ========================================================================== -->
+    <section id="hostSection" class="lg:col-span-8 relative school-daylight-sky flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800 min-h-[660px]">
+
+      <!-- Fireworks Canvas for Winners & Leading Sprints -->
+      <canvas id="fireworksCanvas" class="absolute inset-0 pointer-events-none z-30"></canvas>
+
+      <!-- Matahari & Awan di Langit Sekolah -->
+      <div class="absolute top-3 right-10 w-20 h-20 rounded-full bg-amber-200/80 blur-md pointer-events-none"></div>
+      <div class="absolute top-4 right-11 w-16 h-16 rounded-full bg-yellow-300 shadow-[0_0_35px_#fde047] pointer-events-none"></div>
+      
+      <!-- Awan Kartun Bergerak Halus -->
+      <div class="absolute top-5 left-10 opacity-80 pointer-events-none">
+        <svg class="w-24 h-10 fill-white drop-shadow" viewBox="0 0 100 40">
+          <ellipse cx="30" cy="25" rx="20" ry="12"/>
+          <ellipse cx="55" cy="20" rx="22" ry="15"/>
+          <ellipse cx="75" cy="25" rx="18" ry="10"/>
+        </svg>
+      </div>
+      <div class="absolute top-9 right-36 opacity-70 pointer-events-none">
+        <svg class="w-20 h-8 fill-white drop-shadow" viewBox="0 0 100 40">
+          <ellipse cx="30" cy="25" rx="18" ry="10"/>
+          <ellipse cx="50" cy="20" rx="20" ry="13"/>
+          <ellipse cx="70" cy="25" rx="16" ry="9"/>
+        </svg>
+      </div>
+
+      <!-- Top Header & Countdown Timer -->
+      <div class="relative z-20 flex items-center justify-between w-full px-4 sm:px-8 pt-3 bg-gradient-to-b from-sky-900/60 via-sky-800/20 to-transparent">
+        <div>
+          <span class="text-[10px] uppercase tracking-widest text-amber-200 font-extrabold flex items-center gap-1.5 drop-shadow">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            Pentas Cerdas Cermat Lapangan Sekolah (Total 40 Murid)
+          </span>
+          <h2 id="hostQuestionCounter" class="text-sm sm:text-lg font-black text-white font-fun drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+            Soal #1 dari 5
+          </h2>
+        </div>
+
+        <!-- Big Classroom Timer -->
+        <div class="w-14 h-14 rounded-full bg-slate-900/90 border-4 border-amber-400 flex flex-col items-center justify-center shadow-[0_0_18px_rgba(245,158,11,0.6)]">
+          <span id="hostTimerText" class="text-xl sm:text-2xl font-black font-fun text-white leading-none">20</span>
+          <span class="text-[7px] uppercase tracking-wider text-amber-300 font-bold">Detik</span>
+        </div>
+
+        <!-- Answered Submissions Counter -->
+        <div class="text-right">
+          <span class="text-[10px] uppercase tracking-widest text-slate-100 font-bold drop-shadow">Jawaban Masuk</span>
+          <div class="flex items-center gap-1 justify-end">
+            <span id="hostAnsweredBadge" class="text-sm sm:text-base font-black text-amber-300 font-fun drop-shadow">0 / 40 Murid</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: School Blackboard Question Screen resting on school lawn -->
+      <div class="relative z-20 my-auto w-full max-w-2xl mx-auto px-4 text-center">
+        <div class="blackboard-frame rounded-2xl p-3 sm:p-5 relative">
+          <div class="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-0.5 rounded-full bg-amber-800 border-2 border-amber-300 text-[10px] font-black uppercase tracking-wider text-amber-100 shadow-md">
+            Papan Soal Panggung Lapangan Sekolah
+          </div>
+          <p id="hostQuestionText" class="text-sm sm:text-lg font-bold text-amber-50 leading-relaxed font-chalk pt-1 drop-shadow">
+            Memuat pertanyaan kuis...
+          </p>
+          <div id="hostRevealBox" class="mt-2 pt-2 border-t border-emerald-400/40 hidden">
+            <span class="text-xs font-bold text-emerald-300">Jawaban Benar:</span>
+            <span id="hostCorrectAnswerText" class="font-black text-white underline text-sm ml-1"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- School Campus Scenery (Gedung Utama, Menara Jam, Tiang Bendera, dan Pepohonan Rindang) -->
+      <div class="relative z-10 w-full flex flex-col justify-end">
+        <div class="w-full relative overflow-hidden pointer-events-none mb-[-2px]">
+          <svg class="w-full h-24 sm:h-28" viewBox="0 0 1000 120" preserveAspectRatio="none" fill="none">
+            <!-- Pegunungan Jauh di Belakang -->
+            <path d="M0 120 L0 80 Q180 30 350 85 T700 70 Q850 40 1000 90 L1000 120 Z" fill="#7dd3fc" opacity="0.6"/>
+            <path d="M0 120 L0 90 Q220 50 450 95 T900 75 L1000 95 L1000 120 Z" fill="#93c5fd" opacity="0.7"/>
+
+            <!-- Gedung Sekolah Utama (SMPN 1) -->
+            <!-- Sayap Kiri -->
+            <rect x="180" y="45" width="160" height="75" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+            <polygon points="175,45 260,18 345,45" fill="#b91c1c"/>
+            <rect x="195" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="225" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="255" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="285" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="315" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="195" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="225" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="255" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="285" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="315" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+
+            <!-- Menara Jam Pusat Gedung Sekolah -->
+            <rect x="340" y="25" width="90" height="95" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+            <polygon points="335,25 385,0 435,25" fill="#991b1b"/>
+            <circle cx="385" cy="40" r="12" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+            <line x1="385" y1="40" x2="385" y2="33" stroke="#0f172a" stroke-width="2"/>
+            <line x1="385" y1="40" x2="391" y2="40" stroke="#0f172a" stroke-width="2"/>
+            <path d="M370 120 L370 95 Q385 85 400 95 L400 120 Z" fill="#475569"/>
+
+            <!-- Sayap Kanan -->
+            <rect x="430" y="45" width="160" height="75" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+            <polygon points="425,45 510,18 595,45" fill="#b91c1c"/>
+            <rect x="445" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="475" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="505" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="535" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="565" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="445" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="475" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="505" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="535" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="565" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+
+            <!-- Tiang Bendera Merah Putih di Lapangan Upacara -->
+            <line x1="620" y1="120" x2="620" y2="20" stroke="#94a3b8" stroke-width="3"/>
+            <circle cx="620" cy="20" r="3" fill="#eab308"/>
+            <rect x="622" y="24" width="30" height="10" fill="#dc2626"/>
+            <rect x="622" y="34" width="30" height="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.5"/>
+
+            <!-- Pepohonan Rindang Organik Berdaun Lebar -->
+            <!-- Pohon Kiri -->
+            <path d="M52 120 L58 82 Q59 72 52 64 L50 62 Q58 66 64 74 L68 62 Q69 70 70 82 L76 120 Z" fill="#5c3818"/>
+            <path d="M22 84 C12 78 8 62 18 50 C12 40 20 28 34 26 C42 16 62 14 74 24 C88 18 104 28 102 42 C114 52 110 70 98 78 C90 88 74 90 62 88 C48 92 32 92 22 84 Z" fill="#14532d"/>
+            <path d="M26 80 C18 72 16 58 25 48 C20 38 30 28 42 26 C50 18 68 18 78 26 C90 22 102 32 98 44 C108 54 104 68 94 74 C86 82 72 84 62 82 C50 86 36 86 26 80 Z" fill="#166534"/>
+            <path d="M34 68 C28 62 30 50 38 44 C36 36 46 30 56 32 C64 26 78 28 84 36 C92 34 98 42 94 50 C100 58 94 68 86 70 C78 74 68 72 60 74 C50 76 40 74 34 68 Z" fill="#15803d"/>
+            <path d="M42 54 C38 48 44 40 52 40 C58 34 70 36 74 42 C82 40 86 48 82 54 C84 60 78 66 70 66 C62 66 56 68 50 64 C44 64 42 58 42 54 Z" fill="#22c55e" opacity="0.85"/>
+
+            <!-- Pohon Kanan -->
+            <path d="M784 120 L792 82 Q794 68 786 58 Q794 64 800 74 L806 60 Q806 70 804 84 L814 120 Z" fill="#45270f"/>
+            <path d="M752 84 C738 74 736 56 750 44 C742 32 756 16 774 14 C788 4 814 4 828 14 C844 8 860 20 858 36 C872 48 868 68 852 78 C840 88 820 90 804 88 C786 92 766 92 752 84 Z" fill="#14532d"/>
+            <path d="M760 78 C748 70 748 54 760 44 C754 34 766 22 780 20 C792 12 814 12 826 20 C838 16 852 26 848 38 C858 48 854 62 842 70 C832 76 816 78 804 76 C788 80 772 80 760 78 Z" fill="#15803d"/>
+            <path d="M774 62 C766 54 772 42 784 40 C792 32 808 34 814 40 C824 38 830 48 824 56 C828 62 818 70 808 68 C798 68 788 70 780 66 Z" fill="#22c55e" opacity="0.85"/>
+          </svg>
+        </div>
+
+        <!-- Halaman Rumput Sekolah -->
+        <div class="w-full school-lawn h-6 flex items-center justify-between px-6 text-[10px] font-black text-emerald-100 shadow">
+          <span>🌿 Lapangan Upacara SMPN 1</span>
+          <span class="bg-emerald-950/70 border border-emerald-400/40 px-2 py-0.5 rounded-full text-[9px]">Pentas Cerdas Cermat Terbuka</span>
+        </div>
+
+        <!-- Panggung Kayu Terbuka & 5 Podium Utama -->
+        <div class="w-full outdoor-stage-floor pt-4 pb-2 px-3 sm:px-8">
+          <div class="max-w-3xl mx-auto flex items-end justify-center gap-2 sm:gap-4 h-48 sm:h-56" id="stagePodiumsContainer">
+            
+            <!-- Podium 4 (Kiri Luar - Runner Up 4) -->
+            <div id="podiumSlot-3" class="flex-1 flex flex-col items-center justify-end relative h-full">
+              <div id="avatarContainer-3" class="student-stage-avatar flex flex-col items-center mb-1">
+                <!-- Injected via JavaScript -->
+              </div>
+              <div class="w-full h-20 sm:h-24 podium-box podium-runner flex flex-col items-center justify-center p-1 text-center">
+                <span class="text-[10px] sm:text-xs font-black text-slate-300 font-fun">#4</span>
+                <span id="podiumName-3" class="text-[10px] sm:text-xs font-black text-white truncate max-w-[80px]">Dimas K.</span>
+                <span id="podiumScore-3" class="text-[9px] sm:text-[11px] font-extrabold text-amber-300 leading-tight">0 Poin</span>
+              </div>
+            </div>
+
+            <!-- Podium 2 (Kiri Dalam - Silver 2nd) -->
+            <div id="podiumSlot-1" class="flex-1 flex flex-col items-center justify-end relative h-full">
+              <div id="avatarContainer-1" class="student-stage-avatar flex flex-col items-center mb-1">
+                <!-- Injected via JavaScript -->
+              </div>
+              <div class="w-full h-28 sm:h-32 podium-box podium-2nd flex flex-col items-center justify-center p-1 text-center">
+                <span class="text-xs sm:text-sm font-black text-slate-100 font-fun">🥈 #2</span>
+                <span id="podiumName-1" class="text-[10px] sm:text-xs font-black text-white truncate max-w-[90px]">Budi S.</span>
+                <span id="podiumScore-1" class="text-[10px] sm:text-xs font-extrabold text-amber-200 leading-tight">0 Poin</span>
+              </div>
+            </div>
+
+            <!-- Podium 1 (TENGAH - JUARA 1 EMAS) -->
+            <div id="podiumSlot-0" class="flex-1 flex flex-col items-center justify-end relative h-full scale-105 z-10">
+              <div id="avatarContainer-0" class="student-stage-avatar flex flex-col items-center mb-1">
+                <!-- Injected via JavaScript -->
+              </div>
+              <div class="w-full h-36 sm:h-40 podium-box podium-1st flex flex-col items-center justify-center p-1.5 text-center">
+                <span class="text-sm sm:text-base font-black text-yellow-100 font-fun">👑 #1</span>
+                <span id="podiumName-0" class="text-xs sm:text-sm font-black text-white truncate max-w-[100px]">Andi P.</span>
+                <span id="podiumScore-0" class="text-xs sm:text-sm font-black text-yellow-200 leading-tight">0 Poin</span>
+              </div>
+            </div>
+
+            <!-- Podium 3 (Kanan Dalam - Bronze 3rd) -->
+            <div id="podiumSlot-2" class="flex-1 flex flex-col items-center justify-end relative h-full">
+              <div id="avatarContainer-2" class="student-stage-avatar flex flex-col items-center mb-1">
+                <!-- Injected via JavaScript -->
+              </div>
+              <div class="w-full h-24 sm:h-28 podium-box podium-3rd flex flex-col items-center justify-center p-1 text-center">
+                <span class="text-[11px] sm:text-xs font-black text-orange-200 font-fun">🥉 #3</span>
+                <span id="podiumName-2" class="text-[10px] sm:text-xs font-black text-white truncate max-w-[90px]">Citra D.</span>
+                <span id="podiumScore-2" class="text-[10px] sm:text-xs font-extrabold text-amber-200 leading-tight">0 Poin</span>
+              </div>
+            </div>
+
+            <!-- Podium 5 (Kanan Luar - Runner Up 5) -->
+            <div id="podiumSlot-4" class="flex-1 flex flex-col items-center justify-end relative h-full">
+              <div id="avatarContainer-4" class="student-stage-avatar flex flex-col items-center mb-1">
+                <!-- Injected via JavaScript -->
+              </div>
+              <div class="w-full h-18 sm:h-22 podium-box podium-runner flex flex-col items-center justify-center p-1 text-center">
+                <span class="text-[10px] sm:text-xs font-black text-slate-300 font-fun">#5</span>
+                <span id="podiumName-4" class="text-[10px] sm:text-xs font-black text-white truncate max-w-[80px]">Eka N.</span>
+                <span id="podiumScore-4" class="text-[9px] sm:text-[11px] font-extrabold text-amber-300 leading-tight">0 Poin</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Hall of Fame Penonton Lapangan (Peringkat 6 - 40) -->
+        <div class="w-full hall-of-fame-tray px-3 sm:px-6 py-2 border-t border-slate-800">
+          <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-400 mb-1.5">
+            <span class="flex items-center gap-1.5 text-amber-300">
+              <span>👥</span> BARISAN PENONTON LAPANGAN (PERINGKAT 6 - 40)
+            </span>
+            <span class="text-[10px] text-slate-400">Jawab benar & cepat untuk langsung meloncat naik ke panggung!</span>
+          </div>
+
+          <!-- Micro-Grid of 35 Students in Audience Seats -->
+          <div id="hallOfFameGrid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-12 gap-1 max-h-24 overflow-y-auto pr-1">
+            <!-- 35 Audience seat chips injected via JavaScript -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Host Action Bar -->
+      <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-950 border-t border-slate-800 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span class="text-slate-300 font-medium text-[11px]">Siswa yang menyalip nilai 5 besar akan langsung melompat naik ke panggung utama!</span>
+        </div>
+        <div class="flex gap-2">
+          <button id="hostRevealBtn" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 font-bold text-slate-950 transition active:scale-95 shadow font-fun">
+            Buka Kunci Jawaban
+          </button>
+          <button id="hostSimulateAnswersBtn" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 shadow">
+            Simulasi 39 Murid Menjawab
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================================
+         B. PLAYER / MURID VIEW (PURE CONTROLLER: SOAL & TOMBOL A, B, C, D SAJA)
+         ========================================================================== -->
+    <section id="playerSection" class="lg:col-span-4 bg-slate-950 p-4 sm:p-6 flex flex-col justify-between overflow-y-auto min-h-[520px]">
+
+      <!-- Top Student Info -->
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black uppercase tracking-wider text-amber-400 font-fun">Gawai Murid (Controller)</span>
+          <!-- Dropdown simulasi ganti identitas dari 40 murid -->
+          <div class="flex items-center gap-1.5">
+            <label for="playerStudentSelect" class="text-[11px] text-slate-400 font-medium">Saya:</label>
+            <select id="playerStudentSelect" class="bg-slate-900 border border-amber-500/40 text-amber-300 text-xs font-bold rounded-lg px-2 py-1 focus:outline-none">
+              <!-- 40 pilihan nama murid diisi lewat JS -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Kartu Profil Karakter Siswa Pribadi -->
+        <div class="bg-slate-900 rounded-2xl p-3 border border-slate-800 flex items-center justify-between shadow">
+          <div class="flex items-center gap-3">
+            <div id="playerAvatarBadge" class="w-12 h-14 bg-slate-800 rounded-xl flex items-center justify-center p-1 border border-amber-500/30">
+              <!-- Rendered via JS -->
+            </div>
+            <div>
+              <div id="playerStudentName" class="text-sm font-black text-white">#1. Andi Pratama</div>
+              <div id="playerRankText" class="text-xs font-bold text-amber-300">Peringkat: <span class="text-emerald-400 font-black">#1 dari 40</span> • 0 Poin</div>
+              <div id="playerStageStatus" class="text-[10px] font-extrabold text-yellow-400 mt-0.5 flex items-center gap-1">
+                <span>👑 Anda sedang berdiri di Panggung 5 Besar!</span>
+              </div>
+            </div>
+          </div>
+          <div class="w-12 h-12 rounded-full bg-slate-950 border-2 border-amber-400 flex flex-col items-center justify-center shadow">
+            <span id="playerTimerText" class="font-black font-fun text-base text-amber-300 leading-none">20</span>
+            <span class="text-[7px] uppercase font-bold text-slate-400">Detik</span>
+          </div>
+        </div>
+
+        <!-- Soal Bersih di HP Murid -->
+        <div class="bg-slate-900/90 rounded-2xl p-4 border border-amber-600/30 shadow">
+          <span class="text-[9px] uppercase tracking-widest text-amber-400 font-extrabold block mb-1">Pertanyaan:</span>
+          <p id="playerQuestionText" class="text-sm sm:text-base font-bold text-white leading-snug">
+            Memuat soal kuis...
+          </p>
+        </div>
+      </div>
+
+      <!-- Banner Terkunci Begitu Murid Memilih Jawaban -->
+      <div id="playerLockedBanner" class="my-3 py-3 px-4 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 text-center flex flex-col items-center justify-center gap-1 shadow hidden">
+        <div class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shadow">✓</div>
+        <span class="text-xs sm:text-sm font-black text-emerald-300 uppercase tracking-wide">Jawaban Terkunci!</span>
+        <span id="playerChosenOption" class="text-xs font-semibold text-slate-200">Pilihan: -</span>
+        <span class="text-[10px] text-slate-400">Lihat layar proyektor untuk melihat apakah kamu naik ke panggung 5 besar!</span>
+      </div>
+
+      <!-- 4 Tombol Kahoot Besar (A, B, C, D) -->
+      <div id="playerButtonsGrid" class="grid grid-cols-2 gap-3 my-3">
+        <!-- Button A (Red Triangle) -->
+        <button class="kahoot-btn btn-red h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="0">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="12,4 4,20 20,20"/>
+          </svg>
+          <span id="btnLabelA" class="text-xs sm:text-sm font-black tracking-tight text-center line-clamp-2 px-1">Opsi A</span>
+        </button>
+
+        <!-- Button B (Blue Diamond) -->
+        <button class="kahoot-btn btn-blue h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="1">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="12,3 21,12 12,21 3,12"/>
+          </svg>
+          <span id="btnLabelB" class="text-xs sm:text-sm font-black tracking-tight text-center line-clamp-2 px-1">Opsi B</span>
+        </button>
+
+        <!-- Button C (Yellow Circle) -->
+        <button class="kahoot-btn btn-yellow h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="2">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="12" r="9"/>
+          </svg>
+          <span id="btnLabelC" class="text-xs sm:text-sm font-black tracking-tight text-center line-clamp-2 px-1">Opsi C</span>
+        </button>
+
+        <!-- Button D (Green Square) -->
+        <button class="kahoot-btn btn-green h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="3">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="4" y="4" width="16" height="16" rx="2"/>
+          </svg>
+          <span id="btnLabelD" class="text-xs sm:text-sm font-black tracking-tight text-center line-clamp-2 px-1">Opsi D</span>
+        </button>
+      </div>
+
+      <div class="text-center text-[11px] text-slate-500 font-medium py-1">
+        Pilih 1 jawaban yang paling benar sebelum waktu habis.
+      </div>
+    </section>
+  </main>
+
+  <!-- ==========================================================================
+       C. MODAL ONBOARDING: KUSTOMISASI KARAKTER SISWA SEBELUM MASUK
+       ========================================================================== -->
+  <div id="characterCustomizerModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 hidden">
+    <div class="w-full max-w-lg bg-slate-900 border-2 border-amber-500/70 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col gap-4 max-h-[92vh] overflow-y-auto">
+      
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🎓</span>
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-amber-300 font-fun leading-tight">Kustomisasi Karakter Siswa</h2>
+            <p class="text-[11px] text-slate-400">Atur penampilanmu! Karakter ini akan tampil di Panggung Utama dan Hall of Fame.</p>
+          </div>
+        </div>
+        <button id="closeModalBtn" class="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center font-bold text-sm">✕</button>
+      </div>
+
+      <!-- Preview Karakter Live -->
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 bg-slate-950 p-4 rounded-2xl border border-slate-800">
+        <div id="modalAvatarPreview" class="w-24 h-28 sm:w-28 sm:h-32 flex items-center justify-center drop-shadow-xl">
+          <!-- Dynamic SVG Preview Injected via JS -->
+        </div>
+        <div class="text-center sm:text-left flex flex-col gap-1">
+          <span class="text-[10px] uppercase tracking-wider text-amber-400 font-extrabold">Preview Tampilan di Panggung</span>
+          <span id="previewNameTag" class="text-base font-black text-white font-fun">Andi Pratama</span>
+          <span id="previewStyleTag" class="text-xs text-slate-300">Model: Siswa Laki-Laki • Kacamata</span>
+          <span class="text-[10px] text-emerald-400 font-semibold">✓ Siap bersaing memperebutkan Juara 1!</span>
+        </div>
+      </div>
+
+      <!-- Form Pengaturan Karakter -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        
+        <!-- Input Nama Siswa -->
+        <div class="sm:col-span-2">
+          <label class="block font-bold text-slate-300 mb-1 text-[11px]">Nama Lengkap / Panggilan:</label>
+          <input type="text" id="inputCustomName" maxlength="15" value="Andi Pratama" class="w-full bg-slate-800 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 text-white font-bold text-xs focus:outline-none shadow-inner" placeholder="Tulis namamu...">
+        </div>
+
+        <!-- Pilihan Gaya / Model Karakter -->
+        <div>
+          <label class="block font-bold text-slate-300 mb-1 text-[11px]">Gaya & Rambut:</label>
+          <select id="selectCustomStyle" class="w-full bg-slate-800 border border-slate-700 text-amber-300 font-bold rounded-xl px-3 py-2 focus:outline-none">
+            <option value="boy_glasses">Siswa • Kacamata Cerdas</option>
+            <option value="boy_short">Siswa • Rambut Rapi</option>
+            <option value="girl_hijab">Siswi • Berhijab Sopan</option>
+            <option value="girl_pigtails">Siswi • Kuncir Dua Ceria</option>
+          </select>
+        </div>
+
+        <!-- Pilihan Warna Seragam / Dasi / Aksen -->
+        <div>
+          <label class="block font-bold text-slate-300 mb-1 text-[11px]">Warna Dasi / Aksesoris:</label>
+          <select id="selectCustomColor" class="w-full bg-slate-800 border border-slate-700 text-amber-300 font-bold rounded-xl px-3 py-2 focus:outline-none">
+            <option value="#ef4444">Merah Cerah (SD / Garuda)</option>
+            <option value="#3b82f6">Biru Samudra (SMP / Rajawali)</option>
+            <option value="#10b981">Hijau Emerald (Komodo / Alam)</option>
+            <option value="#f59e0b">Kuning Emas (Juara / Cendrawasih)</option>
+            <option value="#8b5cf6">Ungu Bintang</option>
+            <option value="#ec4899">Pink Ceria</option>
+          </select>
+        </div>
+
+        <!-- Pilihan Ekspresi Wajah -->
+        <div class="sm:col-span-2">
+          <label class="block font-bold text-slate-300 mb-1 text-[11px]">Ekspresi Wajah:</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="expr-btn py-2 px-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-bold text-center hover:border-amber-400 transition" data-expr="smile">
+              😊 Senyum Ceria
+            </button>
+            <button type="button" class="expr-btn py-2 px-2 rounded-xl border border-amber-400 bg-amber-500/20 text-amber-200 font-bold text-center transition" data-expr="confident">
+              😎 Percaya Diri
+            </button>
+            <button type="button" class="expr-btn py-2 px-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-bold text-center hover:border-amber-400 transition" data-expr="focus">
+              🧐 Fokus Belajar
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="saveCharacterBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs shadow-lg transition active:scale-95 font-fun uppercase tracking-wider">
+          Simpan Karakter & Mulai Kuis ➔
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. WEB AUDIO SYNTHESIZER ENGINE
+       ========================================================================== */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+      playTone(freq, type = 'sine', duration = 0.15, vol = 0.15, pitchBend = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const now = this.ctx.currentTime;
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (pitchBend !== 0) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + pitchBend), now + duration);
+          }
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {
+          console.warn("Audio error:", e);
+        }
+      }
+      playTick() { this.playTone(850, 'triangle', 0.04, 0.07); }
+      playLock() {
+        this.playTone(523.25, 'sine', 0.08, 0.12);
+        setTimeout(() => this.playTone(659.25, 'sine', 0.12, 0.12), 50);
+      }
+      playCheer() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          setTimeout(() => this.playTone(freq, 'triangle', 0.25, 0.14), idx * 65);
+        });
+      }
+      playStagePromotion() {
+        [440, 554.37, 659.25, 880].forEach((freq, idx) => {
+          setTimeout(() => this.playTone(freq, 'sine', 0.2, 0.15), idx * 60);
+        });
+      }
+      playFirecracker() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const bufferSize = this.ctx.sampleRate * 0.15;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
+          noise.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start();
+        } catch (e) {}
+      }
+    }
+
+    const sound = new SoundFX();
+
+    /* ==========================================================================
+       2. BANK SOAL & DATA 40 SISWA
+       ========================================================================== */
+    const QUIZ_LIST = [
+      {
+        question: "Apakah nama ibukota masa depan Negara Kesatuan Republik Indonesia?",
+        options: ["Nusantara", "Jakarta", "Bandung", "Surabaya"],
+        answer: 0
+      },
+      {
+        question: "Planet manakah yang terkenal dengan sebutan 'Planet Merah' di tata surya kita?",
+        options: ["Venus", "Mars", "Jupiter", "Merkurius"],
+        answer: 1
+      },
+      {
+        question: "Siapakah pencipta lagu kebangsaan 'Indonesia Raya'?",
+        options: ["Ismail Marzuki", "Kusbini", "W.R. Soepratman", "C. Simanjuntak"],
+        answer: 2
+      },
+      {
+        question: "Zat hijau pada daun yang berperan penting dalam proses fotosintesis adalah...",
+        options: ["Stomata", "Klorofil", "Kloroplas", "Sitoplasma"],
+        answer: 1
+      },
+      {
+        question: "Berapakah hasil dari perhitungan matematika 25 × 16?",
+        options: ["360", "380", "400", "420"],
+        answer: 2
+      }
+    ];
+
+    // Daftar 40 Nama Siswa Indonesia
+    const STUDENT_NAMES = [
+      "Andi Pratama", "Budi Santoso", "Citra Dewi", "Dimas Kusuma", "Eka Novita", "Fajar Ramadhan", "Gita Mayasari", "Hadi Wibowo",
+      "Indah Pertiwi", "Joko Taruno", "Kartika Sari", "Lestari Putri", "Maulana Malik", "Nadia Aulia", "Oki Pratama", "Putri Rahayu",
+      "Qori Annisa", "Rizky Billah", "Siti Nurhaliza", "Teguh Santoso", "Utami Dewi", "Vino G Bastian", "Wulan Sari", "Xaverius Yoe",
+      "Yanto Basuki", "Zahra Khair", "Agus Widodo", "Bambang Pamungkas", "Cahyo Nugroho", "Dewi Anggraini", "Endang Susanti", "Farhan Ali",
+      "Galih Perkasa", "Hana Safitri", "Irfan Maulana", "Julia Tanjung", "Kevin Ardian", "Lia Marlina", "Mega Wati", "Naufal Hilmi"
+    ];
+
+    const DEFAULT_STYLES = ['boy_glasses', 'boy_short', 'girl_pigtails', 'girl_hijab'];
+    const AVATAR_COLORS = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#f97316"];
+
+    // Inisialisasi 40 Siswa dengan skor awal dan preferensi karakter
+    const students = STUDENT_NAMES.map((name, idx) => ({
+      id: idx + 1,
+      name: name,
+      score: (40 - idx) * 50,
+      answeredOption: null,
+      answerTime: null,
+      color: AVATAR_COLORS[idx % AVATAR_COLORS.length],
+      style: DEFAULT_STYLES[idx % DEFAULT_STYLES.length],
+      expression: 'smile',
+      isCelebrating: false
+    }));
+
+    let currentQIdx = 0;
+    let timerValue = 20;
+    let timerInterval = null;
+    let isQuestionActive = false;
+    let isRevealed = false;
+    let currentPlayerStudentId = 1;
+    let previousTop5Ids = [];
+
+    /* ==========================================================================
+       3. PROCEDURAL CHARACTER SVG GENERATOR (SESUAI INPUT SISWA)
+       ========================================================================== */
+    function generateCustomStudentSVG(student, size = 'large') {
+      const isLg = size === 'large';
+      const dim = isLg ? 'w-14 h-18 sm:w-16 sm:h-20' : 'w-6 h-6';
+
+      if (!isLg) {
+        return `
+          <div class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white font-black shadow" style="background-color: ${student.color}">
+            ${student.name.charAt(0)}
+          </div>
+        `;
+      }
+
+      const style = student.style || 'boy_glasses';
+      const color = student.color || '#ef4444';
+      const expr = student.expression || 'smile';
+
+      // Eyes & Eyebrows based on expression
+      let eyesSVG = `
+        <circle cx="38" cy="48" r="2.8" fill="#0f172a"/>
+        <circle cx="62" cy="48" r="2.8" fill="#0f172a"/>
+      `;
+      let mouthSVG = `<path d="M44 64 Q50 69 56 64" stroke="#854d0e" stroke-width="2.5" stroke-linecap="round" fill="none"/>`;
+
+      if (expr === 'confident') {
+        eyesSVG = `
+          <circle cx="38" cy="48" r="2.8" fill="#0f172a"/>
+          <circle cx="62" cy="48" r="2.8" fill="#0f172a"/>
+          <path d="M33 42 L43 45" stroke="#451a03" stroke-width="2" stroke-linecap="round"/>
+          <path d="M67 42 L57 45" stroke="#451a03" stroke-width="2" stroke-linecap="round"/>
+        `;
+        mouthSVG = `<path d="M45 63 Q52 70 57 63" stroke="#854d0e" stroke-width="2.5" stroke-linecap="round" fill="none"/>`;
+      } else if (expr === 'focus') {
+        eyesSVG = `
+          <ellipse cx="38" cy="48" rx="2.8" ry="3.8" fill="#0f172a"/>
+          <ellipse cx="62" cy="48" rx="2.8" ry="3.8" fill="#0f172a"/>
+        `;
+        mouthSVG = `<path d="M46 65 Q50 66 54 65" stroke="#854d0e" stroke-width="2.5" stroke-linecap="round" fill="none"/>`;
+      }
+
+      // Hair & Accessory styles
+      let headDecor = '';
+      if (style === 'boy_glasses') {
+        headDecor = `
+          <!-- Short Hair -->
+          <path d="M22 45 C15 15, 55 5, 80 18 C88 28, 86 52, 78 55 C70 30, 32 30, 22 45 Z" fill="#331b0e"/>
+          <!-- Glasses -->
+          <rect x="29" y="42" width="18" height="13" rx="3.5" fill="rgba(255,255,255,0.4)" stroke="#1e293b" stroke-width="2.5"/>
+          <rect x="53" y="42" width="18" height="13" rx="3.5" fill="rgba(255,255,255,0.4)" stroke="#1e293b" stroke-width="2.5"/>
+          <line x1="47" y1="48" x2="53" y2="48" stroke="#1e293b" stroke-width="2.5"/>
+        `;
+      } else if (style === 'boy_short') {
+        headDecor = `
+          <!-- Clean Short Cut Hair -->
+          <path d="M20 40 C16 10, 84 10, 80 40 C75 22, 25 22, 20 40 Z" fill="#1c1917"/>
+        `;
+      } else if (style === 'girl_hijab') {
+        headDecor = `
+          <!-- Elegant Hijab Frame -->
+          <path d="M22 50 C20 18, 80 18, 78 50 C78 90, 68 98, 50 98 C32 98, 22 90, 22 50 Z" fill="#047857"/>
+          <path d="M30 42 Q50 34 70 42" stroke="#065f46" stroke-width="2" fill="none"/>
+        `;
+      } else if (style === 'girl_pigtails') {
+        headDecor = `
+          <!-- Twintails & Hair Ribbons -->
+          <circle cx="16" cy="38" r="13" fill="#1e1b18"/>
+          <circle cx="84" cy="38" r="13" fill="#1e1b18"/>
+          <circle cx="21" cy="46" r="4.5" fill="${color}"/>
+          <circle cx="79" cy="46" r="4.5" fill="${color}"/>
+          <path d="M22 45 C18 14, 82 14, 78 45 Z" fill="#1e1b18"/>
+        `;
+      }
+
+      return `
+        <div class="relative flex flex-col items-center">
+          <svg class="${dim} drop-shadow-xl" viewBox="0 0 100 120" fill="none">
+            <!-- Neck & Face -->
+            <rect x="44" y="68" width="12" height="12" fill="#ffdcc2"/>
+            <ellipse cx="50" cy="50" rx="26" ry="28" fill="#ffdcc2"/>
+            <!-- Ears -->
+            <circle cx="23" cy="50" r="5" fill="#fabe96"/>
+            <circle cx="77" cy="50" r="5" fill="#fabe96"/>
+            <!-- Head & Accessories -->
+            ${headDecor}
+            <!-- Facial Features -->
+            ${eyesSVG}
+            ${mouthSVG}
+            <!-- School Uniform (Kemeja Putih & Dasi Berwarna) -->
+            <path d="M20 120 L28 80 L72 80 L80 120 Z" fill="#ffffff"/>
+            <polygon points="50,90 44,115 50,120 56,115" fill="${color}"/>
+            <rect x="46" y="85" width="8" height="6" rx="1.5" fill="${color}"/>
+            <rect x="62" y="94" width="8" height="10" rx="1" fill="#fef2f2" stroke="${color}" stroke-width="0.8"/>
+          </svg>
+          <div id="check-${student.id}" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border border-white text-[9px] font-black items-center justify-center text-white hidden">✓</div>
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
+       4. FIREWORKS CANVAS ENGINE
+       ========================================================================== */
+    const fwCanvas = document.getElementById('fireworksCanvas');
+    const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
+    let fwParticles = [];
+
+    function resizeFireworks() {
+      const hostEl = document.getElementById('hostSection');
+      if (hostEl && fwCanvas) {
+        fwCanvas.width = hostEl.clientWidth;
+        fwCanvas.height = hostEl.clientHeight;
+      }
+    }
+    window.addEventListener('resize', resizeFireworks);
+
+    function launchFirecracker(x, y) {
+      sound.playFirecracker();
+      const colors = ['#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#ec4899', '#fbbf24'];
+      for (let i = 0; i < 28; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5 + 2;
+        fwParticles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          radius: Math.random() * 3 + 1.5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          decay: Math.random() * 0.02 + 0.02,
+          gravity: 0.14
+        });
+      }
+    }
+
+    function animateFireworks() {
+      if (fwCtx && fwCanvas) {
+        fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+        for (let i = fwParticles.length - 1; i >= 0; i--) {
+          const p = fwParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.alpha -= p.decay;
+          if (p.alpha <= 0) {
+            fwParticles.splice(i, 1);
+            continue;
+          }
+          fwCtx.save();
+          fwCtx.globalAlpha = p.alpha;
+          fwCtx.fillStyle = p.color;
+          fwCtx.beginPath();
+          fwCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          fwCtx.fill();
+          fwCtx.restore();
+        }
+      }
+      requestAnimationFrame(animateFireworks);
+    }
+    requestAnimationFrame(animateFireworks);
+
+    /* ==========================================================================
+       5. TOP 5 ON STAGE & HALL OF FAME RENDERING LOGIC
+       ========================================================================== */
+    function getSortedStudents() {
+      return [...students].sort((a, b) => b.score - a.score);
+    }
+
+    function updateStagePodiums() {
+      const sorted = getSortedStudents();
+      const currentTop5 = sorted.slice(0, 5);
+      const currentTop5Ids = currentTop5.map(s => s.id);
+
+      // Cek apakah ada murid baru yang baru saja naik ke panggung (Promoted to Top 5)
+      const newlyPromotedIds = currentTop5Ids.filter(id => !previousTop5Ids.includes(id) && previousTop5Ids.length > 0);
+
+      // Render 5 Podium Utama
+      currentTop5.forEach((student, rankIdx) => {
+        const slotIdx = rankIdx; // 0:#1, 1:#2, 2:#3, 3:#4, 4:#5
+        const avatarBox = document.getElementById(`avatarContainer-${slotIdx}`);
+        const nameEl = document.getElementById(`podiumName-${slotIdx}`);
+        const scoreEl = document.getElementById(`podiumScore-${slotIdx}`);
+
+        if (nameEl) nameEl.textContent = student.name;
+        if (scoreEl) scoreEl.textContent = `${student.score} Poin`;
+
+        if (avatarBox) {
+          avatarBox.innerHTML = generateCustomStudentSVG(student, 'large');
+          avatarBox.className = `student-stage-avatar flex flex-col items-center mb-1 ${student.isCelebrating ? 'celebrating' : ''}`;
+          
+          if (newlyPromotedIds.includes(student.id)) {
+            avatarBox.classList.add('stage-promoted');
+            sound.playStagePromotion();
+          }
+        }
+      });
+
+      // Render 35 Siswa di Hall of Fame (Audience Seats)
+      const audienceList = sorted.slice(5);
+      const hallContainer = document.getElementById('hallOfFameGrid');
+      hallContainer.innerHTML = '';
+
+      audienceList.forEach((student, idx) => {
+        const rank = idx + 6;
+        const chip = document.createElement('div');
+        const isMe = student.id === currentPlayerStudentId;
+
+        chip.className = `flex items-center gap-1.5 px-2 py-1 rounded-lg border text-left transition ${
+          isMe ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-900 border-slate-800'
+        }`;
+
+        chip.innerHTML = `
+          <span class="text-[9px] font-black text-slate-400 font-fun">#${rank}</span>
+          <div class="w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black text-white" style="background-color: ${student.color}">
+            ${student.name.charAt(0)}
+          </div>
+          <span class="text-[10px] font-bold text-slate-200 truncate max-w-[55px]">${student.name}</span>
+          <span id="hallCheck-${student.id}" class="text-[8px] text-emerald-400 font-bold ml-auto hidden">✓</span>
+        `;
+        hallContainer.appendChild(chip);
+      });
+
+      previousTop5Ids = currentTop5Ids;
+      updatePlayerRankDisplay();
+    }
+
+    function initStudentSelectDOM() {
+      const select = document.getElementById('playerStudentSelect');
+      select.innerHTML = '';
+      students.forEach((student) => {
+        const opt = document.createElement('option');
+        opt.value = student.id;
+        opt.textContent = `${student.id}. ${student.name}`;
+        select.appendChild(opt);
+      });
+      select.value = currentPlayerStudentId;
+    }
+
+    function loadQuestion(index) {
+      currentQIdx = index % QUIZ_LIST.length;
+      const q = QUIZ_LIST[currentQIdx];
+
+      isQuestionActive = true;
+      isRevealed = false;
+      timerValue = 20;
+
+      // Reset submission status for all 40 students
+      students.forEach(s => {
+        s.answeredOption = null;
+        s.answerTime = null;
+        s.isCelebrating = false;
+        const check = document.getElementById(`check-${s.id}`);
+        const hallCheck = document.getElementById(`hallCheck-${s.id}`);
+        if (check) check.classList.add('hidden');
+        if (hallCheck) hallCheck.classList.add('hidden');
+      });
+
+      // Update Layar Proyektor
+      document.getElementById('hostQuestionCounter').textContent = `Soal #${currentQIdx + 1} dari ${QUIZ_LIST.length}`;
+      document.getElementById('hostQuestionText').textContent = q.question;
+      document.getElementById('hostTimerText').textContent = timerValue;
+      document.getElementById('hostAnsweredBadge').textContent = `0 / 40 Murid`;
+      document.getElementById('hostRevealBox').classList.add('hidden');
+
+      // Update Layar HP Murid
+      document.getElementById('playerQuestionText').textContent = q.question;
+      document.getElementById('playerTimerText').textContent = timerValue;
+      document.getElementById('btnLabelA').textContent = `A. ${q.options[0]}`;
+      document.getElementById('btnLabelB').textContent = `B. ${q.options[1]}`;
+      document.getElementById('btnLabelC').textContent = `C. ${q.options[2]}`;
+      document.getElementById('btnLabelD').textContent = `D. ${q.options[3]}`;
+
+      // Reset Tombol Murid
+      document.getElementById('playerLockedBanner').classList.add('hidden');
+      document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
+        b.disabled = false;
+        b.classList.remove('opacity-40', 'scale-95');
+      });
+
+      updateStagePodiums();
+
+      // Countdown Timer
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timerValue--;
+        document.getElementById('hostTimerText').textContent = timerValue;
+        document.getElementById('playerTimerText').textContent = timerValue;
+
+        if (timerValue <= 5 && timerValue > 0) {
+          sound.playTick();
+        }
+
+        if (timerValue <= 0) {
+          clearInterval(timerInterval);
+          isQuestionActive = false;
+          revealAnswer();
+        }
+      }, 1000);
+    }
+
+    function handleStudentAnswer(studentId, optionIndex) {
+      if (!isQuestionActive) return;
+      const student = students.find(s => s.id === studentId);
+      if (!student || student.answeredOption !== null) return;
+
+      student.answeredOption = optionIndex;
+      student.answerTime = timerValue;
+
+      // Centang hijau di avatar panggung atau barisan hall
+      const check = document.getElementById(`check-${studentId}`);
+      const hallCheck = document.getElementById(`hallCheck-${studentId}`);
+      if (check) check.classList.remove('hidden');
+      if (hallCheck) hallCheck.classList.remove('hidden');
+
+      // Update Counter
+      const answeredCount = students.filter(s => s.answeredOption !== null).length;
+      document.getElementById('hostAnsweredBadge').textContent = `${answeredCount} / 40 Murid`;
+
+      // Jika ini siswa yang dipegang di HP
+      if (studentId === currentPlayerStudentId) {
+        sound.playLock();
+        document.getElementById('playerLockedBanner').classList.remove('hidden');
+        document.getElementById('playerChosenOption').textContent = `Pilihan Anda: ${String.fromCharCode(65 + optionIndex)}. ${QUIZ_LIST[currentQIdx].options[optionIndex]}`;
+        document.querySelectorAll('#playerButtonsGrid button').forEach((b, idx) => {
+          b.disabled = true;
+          if (idx !== optionIndex) b.classList.add('opacity-40', 'scale-95');
+        });
+      }
+
+      // Jika semua sudah menjawab, buka jawaban langsung
+      if (answeredCount === 40) {
+        clearInterval(timerInterval);
+        setTimeout(revealAnswer, 600);
+      }
+    }
+
+    function revealAnswer() {
+      if (isRevealed) return;
+      isRevealed = true;
+      isQuestionActive = false;
+      if (timerInterval) clearInterval(timerInterval);
+
+      const q = QUIZ_LIST[currentQIdx];
+      const correctIdx = q.answer;
+
+      // Reveal di Proyektor
+      document.getElementById('hostRevealBox').classList.remove('hidden');
+      document.getElementById('hostCorrectAnswerText').textContent = `${String.fromCharCode(65 + correctIdx)}. ${q.options[correctIdx]}`;
+
+      let someoneCorrect = false;
+
+      students.forEach(student => {
+        if (student.answeredOption === correctIdx) {
+          someoneCorrect = true;
+          const speedBonus = student.answerTime ? student.answerTime * 25 : 0;
+          const points = 800 + speedBonus;
+          student.score += points;
+          student.isCelebrating = true;
+        }
+      });
+
+      // Update Posisi Podium & Hall of Fame
+      updateStagePodiums();
+
+      if (someoneCorrect) {
+        sound.playCheer();
+        // Luncurkan kembang api di atas Juara 1
+        setTimeout(() => {
+          const podium1 = document.getElementById('podiumSlot-0');
+          if (podium1 && fwCanvas) {
+            const hostRect = document.getElementById('hostSection').getBoundingClientRect();
+            const rect = podium1.getBoundingClientRect();
+            const x = rect.left - hostRect.left + rect.width / 2;
+            const y = rect.top - hostRect.top + 20;
+            launchFirecracker(x, y);
+          }
+        }, 400);
+      }
+    }
+
+    function updatePlayerRankDisplay() {
+      const sorted = getSortedStudents();
+      const myRank = sorted.findIndex(s => s.id === currentPlayerStudentId) + 1;
+      const me = students.find(s => s.id === currentPlayerStudentId);
+
+      document.getElementById('playerStudentName').textContent = `#${me.id}. ${me.name}`;
+      document.getElementById('playerRankText').innerHTML = `Peringkat: <span class="text-emerald-400 font-black">#${myRank} dari 40</span> • ${me.score} Poin`;
+
+      // Update avatar badge in player controller
+      const playerBadge = document.getElementById('playerAvatarBadge');
+      if (playerBadge) {
+        playerBadge.innerHTML = generateCustomStudentSVG(me, 'large');
+      }
+
+      const statusEl = document.getElementById('playerStageStatus');
+      if (myRank <= 5) {
+        const medal = myRank === 1 ? '👑 Juara 1' : myRank === 2 ? '🥈 Juara 2' : myRank === 3 ? '🥉 Juara 3' : `Peringkat #${myRank}`;
+        statusEl.innerHTML = `<span class="text-amber-300 font-extrabold">🎉 Hebat! Anda sedang berdiri di Panggung (${medal})!</span>`;
+      } else {
+        const rank5Score = sorted[4].score;
+        const diff = Math.max(0, rank5Score - me.score + 50);
+        statusEl.innerHTML = `<span class="text-slate-400 font-medium">📍 Posisi Hall of Fame. Butuh <b>${diff} poin lagi</b> untuk naik ke panggung 5 besar!</span>`;
+      }
+    }
+
+    /* ==========================================================================
+       6. LOGIKA KUSTOMISASI KARAKTER (ONBOARDING & EDIT)
+       ========================================================================== */
+    const customModal = document.getElementById('characterCustomizerModal');
+    const inputCustomName = document.getElementById('inputCustomName');
+    const selectCustomStyle = document.getElementById('selectCustomStyle');
+    const selectCustomColor = document.getElementById('selectCustomColor');
+    const modalAvatarPreview = document.getElementById('modalAvatarPreview');
+    const previewNameTag = document.getElementById('previewNameTag');
+    const previewStyleTag = document.getElementById('previewStyleTag');
+    let chosenExpression = 'confident';
+
+    function openCustomizerModal() {
+      const me = students.find(s => s.id === currentPlayerStudentId);
+      if (!me) return;
+
+      inputCustomName.value = me.name;
+      selectCustomStyle.value = me.style || 'boy_glasses';
+      selectCustomColor.value = me.color || '#ef4444';
+      chosenExpression = me.expression || 'confident';
+
+      updateExpressionButtonStates();
+      refreshModalLivePreview();
+      customModal.classList.remove('hidden');
+    }
+
+    function updateExpressionButtonStates() {
+      document.querySelectorAll('.expr-btn').forEach(btn => {
+        if (btn.dataset.expr === chosenExpression) {
+          btn.className = "expr-btn py-2 px-2 rounded-xl border border-amber-400 bg-amber-500/20 text-amber-200 font-bold text-center transition";
+        } else {
+          btn.className = "expr-btn py-2 px-2 rounded-xl border border-slate-700 bg-slate-800 text-white font-bold text-center hover:border-amber-400 transition";
+        }
+      });
+    }
+
+    function refreshModalLivePreview() {
+      const dummyStudent = {
+        id: currentPlayerStudentId,
+        name: inputCustomName.value.trim() || 'Murid',
+        color: selectCustomColor.value,
+        style: selectCustomStyle.value,
+        expression: chosenExpression
+      };
+
+      modalAvatarPreview.innerHTML = generateCustomStudentSVG(dummyStudent, 'large');
+      previewNameTag.textContent = dummyStudent.name;
+      
+      const styleLabel = selectCustomStyle.options[selectCustomStyle.selectedIndex].text;
+      previewStyleTag.textContent = styleLabel;
+    }
+
+    // Input change listeners
+    inputCustomName.addEventListener('input', refreshModalLivePreview);
+    selectCustomStyle.addEventListener('change', refreshModalLivePreview);
+    selectCustomColor.addEventListener('change', refreshModalLivePreview);
+
+    document.querySelectorAll('.expr-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        chosenExpression = btn.dataset.expr;
+        updateExpressionButtonStates();
+        refreshModalLivePreview();
+      });
+    });
+
+    document.getElementById('saveCharacterBtn').addEventListener('click', () => {
+      sound.init();
+      const me = students.find(s => s.id === currentPlayerStudentId);
+      if (me) {
+        me.name = inputCustomName.value.trim() || me.name;
+        me.style = selectCustomStyle.value;
+        me.color = selectCustomColor.value;
+        me.expression = chosenExpression;
+      }
+      customModal.classList.add('hidden');
+      initStudentSelectDOM();
+      updateStagePodiums();
+      sound.playLock();
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', () => {
+      customModal.classList.add('hidden');
+    });
+
+    document.getElementById('openCustomizeBtn').addEventListener('click', () => {
+      sound.init();
+      openCustomizerModal();
+    });
+
+    /* ==========================================================================
+       7. EVENT LISTENERS & CONTROLS
+       ========================================================================== */
+    // Klik Opsi Jawaban di HP
+    document.querySelectorAll('#playerButtonsGrid button').forEach(button => {
+      button.addEventListener('click', () => {
+        sound.init();
+        const optionIndex = parseInt(button.dataset.option, 10);
+        handleStudentAnswer(currentPlayerStudentId, optionIndex);
+      });
+    });
+
+    // Pilihan Siswa di HP (Dropdown)
+    document.getElementById('playerStudentSelect').addEventListener('change', (e) => {
+      currentPlayerStudentId = parseInt(e.target.value, 10);
+      updateStagePodiums();
+
+      const current = students.find(s => s.id === currentPlayerStudentId);
+      if (current && current.answeredOption !== null) {
+        document.getElementById('playerLockedBanner').classList.remove('hidden');
+        document.getElementById('playerChosenOption').textContent = `Pilihan Anda: ${String.fromCharCode(65 + current.answeredOption)}. ${QUIZ_LIST[currentQIdx].options[current.answeredOption]}`;
+        document.querySelectorAll('#playerButtonsGrid button').forEach((b, idx) => {
+          b.disabled = true;
+          if (idx !== current.answeredOption) b.classList.add('opacity-40', 'scale-95');
+        });
+      } else {
+        document.getElementById('playerLockedBanner').classList.add('hidden');
+        document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
+          b.disabled = !isQuestionActive;
+          b.classList.remove('opacity-40', 'scale-95');
+        });
+      }
+    });
+
+    // Host controls: Buka Kunci Jawaban & Soal Berikutnya
+    document.getElementById('hostRevealBtn').addEventListener('click', () => {
+      sound.init();
+      revealAnswer();
+    });
+
+    document.getElementById('nextQuestionBtn').addEventListener('click', () => {
+      sound.init();
+      loadQuestion(currentQIdx + 1);
+    });
+
+    // Tombol Simulasi 39 Murid Menjawab Otomatis
+    document.getElementById('hostSimulateAnswersBtn').addEventListener('click', () => {
+      sound.init();
+      if (!isQuestionActive) return;
+
+      students.forEach(s => {
+        if (s.id !== currentPlayerStudentId && s.answeredOption === null) {
+          const delay = Math.random() * 2600 + 200;
+          setTimeout(() => {
+            if (!isQuestionActive) return;
+            const isSmart = Math.random() < 0.65;
+            const chosen = isSmart ? QUIZ_LIST[currentQIdx].answer : Math.floor(Math.random() * 4);
+            handleStudentAnswer(s.id, chosen);
+          }, delay);
+        }
+      });
+    });
+
+    // View Switcher (Split Screen / Host Saja / HP Murid Saja)
+    const hostSec = document.getElementById('hostSection');
+    const playerSec = document.getElementById('playerSection');
+    const viewSplitBtn = document.getElementById('viewSplitBtn');
+    const viewHostBtn = document.getElementById('viewHostBtn');
+    const viewPlayerBtn = document.getElementById('viewPlayerBtn');
+
+    function updateViewMode(mode) {
+      viewSplitBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun";
+      viewHostBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun";
+      viewPlayerBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun";
+
+      if (mode === 'split') {
+        viewSplitBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 shadow transition font-fun";
+        hostSec.className = "lg:col-span-8 relative school-daylight-sky flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800 min-h-[660px]";
+        playerSec.className = "lg:col-span-4 bg-slate-950 p-4 sm:p-6 flex flex-col justify-between overflow-y-auto min-h-[520px]";
+        hostSec.style.display = 'flex';
+        playerSec.style.display = 'flex';
+      } else if (mode === 'host') {
+        viewHostBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 shadow transition font-fun";
+        hostSec.className = "col-span-12 relative school-daylight-sky flex flex-col justify-between overflow-hidden min-h-[680px]";
+        hostSec.style.display = 'flex';
+        playerSec.style.display = 'none';
+      } else if (mode === 'player') {
+        viewPlayerBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 shadow transition font-fun";
+        playerSec.className = "col-span-12 max-w-md mx-auto w-full bg-slate-950 p-4 sm:p-6 flex flex-col justify-between overflow-y-auto min-h-[560px]";
+        hostSec.style.display = 'none';
+        playerSec.style.display = 'flex';
+      }
+      resizeFireworks();
+    }
+
+    viewSplitBtn.addEventListener('click', () => updateViewMode('split'));
+    viewHostBtn.addEventListener('click', () => updateViewMode('host'));
+    viewPlayerBtn.addEventListener('click', () => updateViewMode('player'));
+
+    // Sound toggle
+    document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+      const isMuted = sound.toggleMute();
+      e.target.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    // Start on load
+    window.addEventListener('load', () => {
+      initStudentSelectDOM();
+      resizeFireworks();
+      loadQuestion(0);
+
+      // Munculkan modal kustomisasi karakter secara otomatis di awal masuk jika belum diatur
+      setTimeout(() => {
+        openCustomizerModal();
+      }, 500);
+    });
+  </script>
+</body>
+</html>

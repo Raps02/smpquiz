@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Lomba Lari Cerdas Cermat 40 Siswa - Lapangan Sekolah</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Fredoka & Baloo 2 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: manipulation;
+    }
+    .font-fun {
+      font-family: 'Fredoka', 'Baloo 2', cursive, sans-serif;
+    }
+    .font-chalk {
+      font-family: 'Baloo 2', 'Fredoka', cursive, sans-serif;
+    }
+
+    /* Suasana Langit Siang Hari Sekolah (Sunny Morning/Daylight Campus) */
+    .schoolyard-sky {
+      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 45%, #bae6fd 80%, #e0f2fe 100%);
+      position: relative;
+    }
+
+    /* Lapangan Rumput Sekolah */
+    .school-grass {
+      background: linear-gradient(180deg, #15803d 0%, #166534 60%, #14532d 100%);
+      border-top: 3px solid #4ade80;
+      box-shadow: inset 0 3px 6px rgba(0,0,0,0.25);
+    }
+
+    /* Lintasan Lari Atletik Merah Bata / Cinder Athletic Track */
+    .cinder-track {
+      background: linear-gradient(180deg, #b91c1c 0%, #991b1b 50%, #7f1d1d 100%);
+      position: relative;
+      box-shadow: inset 0 6px 14px rgba(0,0,0,0.45), 0 -4px 10px rgba(0,0,0,0.3);
+    }
+    .track-line {
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,0.9) 0px, rgba(255,255,255,0.9) 24px, transparent 24px, transparent 48px);
+    }
+
+    /* Papan Tulis Hijau Kelas / Blackboard Frame */
+    .blackboard-frame {
+      background: linear-gradient(180deg, #14532d 0%, #052e16 100%);
+      border: 5px solid #854d0e;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4), inset 0 0 30px rgba(0,0,0,0.6);
+    }
+
+    /* Animasi Pelari */
+    @keyframes bobbingLegs {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      25% { transform: translateY(-4px) rotate(-3deg); }
+      75% { transform: translateY(1px) rotate(3deg); }
+    }
+    @keyframes sprintBurn {
+      0% { filter: drop-shadow(0 0 4px #f59e0b); transform: scale(1); }
+      50% { filter: drop-shadow(0 0 14px #ef4444) drop-shadow(0 0 20px #f59e0b); transform: scale(1.18); }
+      100% { filter: drop-shadow(0 0 6px #f59e0b); transform: scale(1); }
+    }
+
+    .runner-body {
+      animation: bobbingLegs 0.35s ease-in-out infinite alternate;
+      will-change: transform, left;
+      transition: left 0.8s cubic-bezier(0.34, 1.3, 0.64, 1);
+    }
+    .runner-sprint {
+      animation: sprintBurn 0.6s ease-in-out infinite alternate;
+    }
+
+    /* Kahoot Button Tactile 3D Styling */
+    .kahoot-btn {
+      position: relative;
+      border-radius: 1.1rem;
+      transform: translateY(0);
+      transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.08s ease;
+      cursor: pointer;
+    }
+    .kahoot-btn:active:not(:disabled) {
+      transform: translateY(4px);
+    }
+    .btn-red {
+      background: linear-gradient(180deg, #ef4444 0%, #dc2626 60%, #b91c1c 100%);
+      box-shadow: 0 5px 0 #991b1b, 0 8px 14px rgba(220, 38, 38, 0.4);
+    }
+    .btn-red:active:not(:disabled) {
+      box-shadow: 0 2px 0 #991b1b, 0 3px 6px rgba(220, 38, 38, 0.3);
+    }
+    .btn-blue {
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 60%, #1d4ed8 100%);
+      box-shadow: 0 5px 0 #1e40af, 0 8px 14px rgba(37, 99, 235, 0.4);
+    }
+    .btn-blue:active:not(:disabled) {
+      box-shadow: 0 2px 0 #1e40af, 0 3px 6px rgba(37, 99, 235, 0.3);
+    }
+    .btn-yellow {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 60%, #b45309 100%);
+      box-shadow: 0 5px 0 #92400e, 0 8px 14px rgba(217, 119, 6, 0.4);
+    }
+    .btn-yellow:active:not(:disabled) {
+      box-shadow: 0 2px 0 #92400e, 0 3px 6px rgba(217, 119, 6, 0.3);
+    }
+    .btn-green {
+      background: linear-gradient(180deg, #10b981 0%, #059669 60%, #047857 100%);
+      box-shadow: 0 5px 0 #065f46, 0 8px 14px rgba(5, 150, 105, 0.4);
+    }
+    .btn-green:active:not(:disabled) {
+      box-shadow: 0 2px 0 #065f46, 0 3px 6px rgba(5, 150, 105, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col select-none overflow-x-hidden">
+
+  <header class="w-full bg-slate-900 border-b border-amber-600/40 px-3 py-2 z-30 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 via-orange-500 to-rose-600 flex items-center justify-center font-black font-fun text-sm shadow border border-amber-300">
+        🏃
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-black tracking-tight text-white flex items-center gap-2">
+          MARATON CERDAS CERMAT 40 SISWA
+          <span class="text-[9px] uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-800 text-emerald-200 border border-emerald-500 font-extrabold">Edisi Lapangan Sekolah</span>
+        </h1>
+        <p class="text-[10px] text-amber-200/80 font-medium">Layar Proyektor: Lapangan Sekolah & Trek Lari • Layar HP Murid: Murni Soal & Tombol</p>
+      </div>
+    </div>
+
+    <!-- Mode Selector: Split, Proyektor Saja, HP Murid Saja -->
+    <div class="flex items-center gap-1.5 bg-slate-800 p-1 rounded-xl border border-slate-700">
+      <button id="viewSplitBtn" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 shadow transition font-fun">
+        Split Screen (Demo)
+      </button>
+      <button id="viewHostBtn" class="px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun">
+        Layar Proyektor (Guru)
+      </button>
+      <button id="viewPlayerBtn" class="px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun">
+        Layar HP Murid
+      </button>
+    </div>
+
+    <!-- Controls: Sound & Next Question -->
+    <div class="flex items-center gap-2">
+      <button id="soundToggleBtn" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-amber-300 flex items-center justify-center text-xs hover:bg-slate-700 transition" title="Mute/Unmute Audio">
+        🔊
+      </button>
+      <button id="nextQuestionBtn" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs shadow transition active:scale-95">
+        Soal Berikutnya ➔
+      </button>
+    </div>
+  </header>
+
+  <main id="mainContainer" class="flex-1 w-full grid grid-cols-1 lg:grid-cols-12 overflow-hidden relative">
+
+    <!-- ==========================================================================
+         A. STAGE / PROYEKTOR GURU VIEW (HALAMAN & LAPANGAN SEKOLAH CERAH)
+         ========================================================================== -->
+    <section id="hostSection" class="lg:col-span-8 relative schoolyard-sky flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800 min-h-[620px]">
+
+      <!-- Fireworks Canvas for Winners & Leading Sprints -->
+      <canvas id="fireworksCanvas" class="absolute inset-0 pointer-events-none z-30"></canvas>
+
+      <!-- Matahari & Awan di Langit Sekolah -->
+      <div class="absolute top-3 right-10 w-20 h-20 rounded-full bg-amber-200/80 blur-md pointer-events-none"></div>
+      <div class="absolute top-4 right-11 w-16 h-16 rounded-full bg-yellow-300 shadow-[0_0_30px_#fde047] pointer-events-none"></div>
+      
+      <!-- Awan Kartun Bergerak Halus -->
+      <div class="absolute top-6 left-8 opacity-75 pointer-events-none">
+        <svg class="w-24 h-10 fill-white" viewBox="0 0 100 40">
+          <ellipse cx="30" cy="25" rx="20" ry="12"/>
+          <ellipse cx="55" cy="20" rx="22" ry="15"/>
+          <ellipse cx="75" cy="25" rx="18" ry="10"/>
+        </svg>
+      </div>
+      <div class="absolute top-10 right-36 opacity-60 pointer-events-none">
+        <svg class="w-20 h-8 fill-white" viewBox="0 0 100 40">
+          <ellipse cx="30" cy="25" rx="18" ry="10"/>
+          <ellipse cx="50" cy="20" rx="20" ry="13"/>
+          <ellipse cx="70" cy="25" rx="16" ry="9"/>
+        </svg>
+      </div>
+
+      <!-- Top Header & Countdown Timer -->
+      <div class="relative z-20 flex items-center justify-between w-full px-4 sm:px-8 pt-3 bg-gradient-to-b from-sky-900/60 via-sky-800/20 to-transparent">
+        <div>
+          <span class="text-[10px] uppercase tracking-widest text-amber-200 font-extrabold flex items-center gap-1.5 drop-shadow">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+            Lomba Lari Lapangan Sekolah (40 Peserta)
+          </span>
+          <h2 id="hostQuestionCounter" class="text-sm sm:text-lg font-black text-white font-fun drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+            Soal #1 dari 5
+          </h2>
+        </div>
+
+        <!-- Big Classroom Timer -->
+        <div class="w-14 h-14 rounded-full bg-slate-900/90 border-4 border-amber-400 flex flex-col items-center justify-center shadow-[0_0_16px_rgba(245,158,11,0.6)]">
+          <span id="hostTimerText" class="text-xl sm:text-2xl font-black font-fun text-white leading-none">20</span>
+          <span class="text-[7px] uppercase tracking-wider text-amber-300 font-bold">Detik</span>
+        </div>
+
+        <!-- Submission Readiness Indicator -->
+        <div class="text-right">
+          <span class="text-[10px] uppercase tracking-widest text-slate-100 font-bold drop-shadow">Siswa Menjawab</span>
+          <div class="flex items-center gap-1 justify-end">
+            <span id="hostAnsweredBadge" class="text-sm sm:text-base font-black text-amber-300 font-fun drop-shadow">0 / 40 Murid</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Blackboard Question on Schoolyard Lawn -->
+      <div class="relative z-20 my-auto w-full max-w-2xl mx-auto px-4 text-center">
+        <div class="blackboard-frame rounded-2xl p-3.5 sm:p-5 relative">
+          <div class="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-0.5 rounded-full bg-amber-800 border-2 border-amber-300 text-[10px] font-black uppercase tracking-wider text-amber-100 shadow-lg">
+            Papan Soal Lapangan Sekolah
+          </div>
+          <p id="hostQuestionText" class="text-sm sm:text-xl font-bold text-amber-50 leading-relaxed font-chalk pt-1 drop-shadow">
+            Memuat pertanyaan kuis...
+          </p>
+          <div id="hostRevealBox" class="mt-2 pt-2 border-t border-emerald-400/50 hidden">
+            <span class="text-xs font-bold text-emerald-300">Jawaban Benar:</span>
+            <span id="hostCorrectAnswerText" class="font-black text-white underline text-sm ml-1"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- School Campus Scenery (Gedung Sekolah, Menara Jam, Tiang Bendera, dan Tribun) -->
+      <div class="relative z-10 w-full flex flex-col justify-end">
+        
+        <!-- Ilustrasi Siluet Gedung SMP & Pepohonan -->
+        <div class="w-full relative overflow-hidden pointer-events-none mb-[-2px]">
+          <svg class="w-full h-24 sm:h-28" viewBox="0 0 1000 120" preserveAspectRatio="none" fill="none">
+            <!-- Pegunungan Jauh di Belakang -->
+            <path d="M0 120 L0 80 Q180 30 350 85 T700 70 Q850 40 1000 90 L1000 120 Z" fill="#7dd3fc" opacity="0.6"/>
+            <path d="M0 120 L0 90 Q220 50 450 95 T900 75 L1000 95 L1000 120 Z" fill="#93c5fd" opacity="0.7"/>
+
+            <!-- Gedung Sekolah Utama (SMPN 1) -->
+            <!-- Gedung Sayap Kiri -->
+            <rect x="180" y="45" width="160" height="75" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+            <polygon points="175,45 260,18 345,45" fill="#b91c1c"/>
+            <!-- Jendela-Jendela Kelas Kiri -->
+            <rect x="195" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="225" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="255" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="285" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="315" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="195" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="225" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="255" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="285" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="315" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+
+            <!-- Menara Jam Pusat Gedung Sekolah -->
+            <rect x="340" y="25" width="90" height="95" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+            <polygon points="335,25 385,0 435,25" fill="#991b1b"/>
+            <!-- Lingkaran Jam Sekolah -->
+            <circle cx="385" cy="40" r="12" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+            <line x1="385" y1="40" x2="385" y2="33" stroke="#0f172a" stroke-width="2"/>
+            <line x1="385" y1="40" x2="391" y2="40" stroke="#0f172a" stroke-width="2"/>
+            <!-- Pintu Masuk Aula -->
+            <path d="M370 120 L370 95 Q385 85 400 95 L400 120 Z" fill="#475569"/>
+
+            <!-- Gedung Sayap Kanan -->
+            <rect x="430" y="45" width="160" height="75" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+            <polygon points="425,45 510,18 595,45" fill="#b91c1c"/>
+            <!-- Jendela Kanan -->
+            <rect x="445" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="475" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="505" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="535" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="565" y="55" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="445" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="475" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="505" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="535" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+            <rect x="565" y="85" width="18" height="18" rx="2" fill="#38bdf8"/>
+
+            <!-- Tiang Bendera Merah Putih di Lapangan Upacara -->
+            <line x1="620" y1="120" x2="620" y2="20" stroke="#94a3b8" stroke-width="3"/>
+            <circle cx="620" cy="20" r="3" fill="#eab308"/>
+            <!-- Bendera Merah Putih Berkibar -->
+            <rect x="622" y="24" width="30" height="10" fill="#dc2626"/>
+            <rect x="622" y="34" width="30" height="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.5"/>
+
+            <!-- ========================================================
+                 PEPOHONAN ORGANIK REALISTIS & SEMAK BELUKAR HALAMAN SEKOLAH
+                 ======================================================== -->
+
+            <!-- POHON 1 (KIRI LUAR - Pohon Beringin / Ketapang Rindang Berbatang Kuat) -->
+            <!-- Batang & Cabang Kayu -->
+            <path d="M52 120 L58 82 Q59 72 52 64 L50 62 Q58 66 64 74 L68 62 Q69 70 70 82 L76 120 Z" fill="#5c3818"/>
+            <path d="M58 82 Q42 74 38 68 Q45 72 56 79 Z" fill="#45270f"/>
+            <path d="M68 76 Q80 70 86 64 Q79 72 69 79 Z" fill="#45270f"/>
+            <!-- Rimbunan Daun Organik Berlapis (Kiri Luar) -->
+            <!-- Layer Belakang (Bayangan Gelap) -->
+            <path d="M22 84 C12 78 8 62 18 50 C12 40 20 28 34 26 C42 16 62 14 74 24 C88 18 104 28 102 42 C114 52 110 70 98 78 C90 88 74 90 62 88 C48 92 32 92 22 84 Z" fill="#14532d"/>
+            <!-- Layer Tengah (Warna Daun Utama) -->
+            <path d="M26 80 C18 72 16 58 25 48 C20 38 30 28 42 26 C50 18 68 18 78 26 C90 22 102 32 98 44 C108 54 104 68 94 74 C86 82 72 84 62 82 C50 86 36 86 26 80 Z" fill="#166534"/>
+            <!-- Layer Sorot Cahaya & Ranting Daun Depan -->
+            <path d="M34 68 C28 62 30 50 38 44 C36 36 46 30 56 32 C64 26 78 28 84 36 C92 34 98 42 94 50 C100 58 94 68 86 70 C78 74 68 72 60 74 C50 76 40 74 34 68 Z" fill="#15803d"/>
+            <path d="M42 54 C38 48 44 40 52 40 C58 34 70 36 74 42 C82 40 86 48 82 54 C84 60 78 66 70 66 C62 66 56 68 50 64 C44 64 42 58 42 54 Z" fill="#22c55e" opacity="0.85"/>
+            <!-- Daun Highlight Pucuk Atas (Terkena Matahari) -->
+            <path d="M50 38 C54 30 66 30 72 36 C76 38 72 44 66 44 C60 44 54 44 50 38 Z" fill="#4ade80" opacity="0.75"/>
+
+            <!-- POHON 2 (KIRI DEKAT - Pohon Mahoni Ramping & Teduh) -->
+            <!-- Batang Pohon -->
+            <path d="M128 120 L132 86 Q134 76 138 70 Q139 78 136 88 L140 120 Z" fill="#45270f"/>
+            <!-- Tajuk Daun Mahoni -->
+            <path d="M106 88 C98 80 96 66 104 56 C98 46 106 34 118 32 C126 22 144 20 154 28 C166 24 176 34 172 46 C182 56 178 72 168 80 C160 88 144 90 132 88 C120 92 112 92 106 88 Z" fill="#14532d"/>
+            <path d="M112 82 C106 74 106 62 114 54 C110 46 118 36 128 36 C136 28 150 28 158 34 C166 32 172 40 168 50 C176 58 170 70 162 76 C154 80 142 82 134 80 C124 84 116 84 112 82 Z" fill="#16a34a"/>
+            <path d="M122 66 C118 58 124 48 134 46 C140 40 152 42 156 48 C162 48 164 56 160 62 C162 68 154 74 146 72 C138 72 132 74 126 70 C122 70 122 66 122 66 Z" fill="#22c55e" opacity="0.9"/>
+            <path d="M132 44 C136 38 146 38 150 44 C152 48 146 52 140 50 C136 50 132 48 132 44 Z" fill="#86efac" opacity="0.7"/>
+
+            <!-- SEMAK BELUKAR RENDAH DI SEKITAR TIANG BENDERA (Tengah Lapangan) -->
+            <path d="M602 120 C600 112 606 106 614 106 C618 102 626 104 630 108 C636 104 644 108 646 114 C650 116 650 120 648 120 Z" fill="#15803d"/>
+            <path d="M608 120 C608 114 614 110 620 110 C624 106 632 108 634 112 C640 112 642 116 642 120 Z" fill="#22c55e" opacity="0.8"/>
+
+            <!-- POHON 3 (KANAN DEKAT - Pohon Pule / Angsana Kampus Sekolah) -->
+            <!-- Batang & Ranting -->
+            <path d="M698 120 L704 88 Q706 78 714 72 Q713 80 708 90 L712 120 Z" fill="#5c3818"/>
+            <path d="M706 88 Q694 80 688 74 Q696 78 704 84 Z" fill="#45270f"/>
+            <!-- Tajuk Daun Rimbun Berlapis -->
+            <path d="M674 88 C664 80 662 66 672 56 C666 44 676 32 690 30 C700 20 718 18 730 26 C742 22 754 32 750 44 C760 54 756 70 746 78 C736 86 720 88 708 86 C694 90 682 90 674 88 Z" fill="#14532d"/>
+            <path d="M680 82 C672 74 672 60 682 52 C678 42 688 34 698 34 C708 26 722 26 732 32 C740 30 748 38 744 48 C752 56 746 68 738 74 C730 78 718 80 710 78 C698 82 688 82 680 82 Z" fill="#166534"/>
+            <path d="M690 68 C684 60 690 48 700 46 C706 38 720 40 726 46 C732 46 736 54 732 60 C734 66 726 72 718 70 C710 70 702 72 696 68 Z" fill="#16a34a"/>
+            <path d="M702 50 C706 42 718 42 724 48 C726 52 718 56 712 54 C708 54 704 52 702 50 Z" fill="#4ade80" opacity="0.8"/>
+
+            <!-- POHON 4 (KANAN TENGAH - Pohon Trembesi Lebar) -->
+            <!-- Batang Trembesi -->
+            <path d="M784 120 L792 82 Q794 68 786 58 Q794 64 800 74 L806 60 Q806 70 804 84 L814 120 Z" fill="#45270f"/>
+            <!-- Tajuk Payung Daun Lebar -->
+            <path d="M752 84 C738 74 736 56 750 44 C742 32 756 16 774 14 C788 4 814 4 828 14 C844 8 860 20 858 36 C872 48 868 68 852 78 C840 88 820 90 804 88 C786 92 766 92 752 84 Z" fill="#14532d"/>
+            <path d="M760 78 C748 70 748 54 760 44 C754 34 766 22 780 20 C792 12 814 12 826 20 C838 16 852 26 848 38 C858 48 854 62 842 70 C832 76 816 78 804 76 C788 80 772 80 760 78 Z" fill="#15803d"/>
+            <path d="M774 62 C766 54 772 42 784 40 C792 32 808 34 814 40 C824 38 830 48 824 56 C828 62 818 70 808 68 C798 68 788 70 780 66 Z" fill="#22c55e" opacity="0.85"/>
+            <path d="M788 38 C794 30 806 30 812 36 C816 40 810 44 804 44 C798 44 792 42 788 38 Z" fill="#86efac" opacity="0.75"/>
+
+            <!-- POHON 5 & SEMAK PINGGIR KANAN (Tepi Lapangan Luar) -->
+            <!-- Batang Pohon Kanan Ujung -->
+            <path d="M886 120 L892 84 Q894 74 902 68 Q900 78 896 88 L902 120 Z" fill="#5c3818"/>
+            <!-- Tajuk Daun Asimetris Alami -->
+            <path d="M862 86 C850 76 850 60 862 48 C856 36 868 24 882 22 C894 12 916 12 928 20 C940 16 954 26 950 38 C962 48 958 66 946 76 C934 84 918 86 906 84 C890 88 876 88 862 86 Z" fill="#14532d"/>
+            <path d="M870 80 C860 72 860 58 870 48 C866 38 876 28 888 28 C898 20 916 20 926 26 C934 24 944 32 940 42 C948 50 944 62 934 68 C924 74 912 76 902 74 C890 78 878 78 870 80 Z" fill="#16a34a"/>
+            <path d="M884 64 C878 56 884 46 894 44 C900 36 912 38 918 44 C924 44 928 52 922 58 C924 64 916 70 908 68 C900 68 894 70 888 66 Z" fill="#22c55e" opacity="0.85"/>
+            <!-- Semak Rimbun Tepi Paling Kanan -->
+            <path d="M938 120 C932 110 938 98 950 98 C956 90 970 92 976 100 C984 96 996 102 998 112 C1002 116 1000 120 998 120 Z" fill="#15803d"/>
+            <path d="M946 120 C942 112 948 104 956 104 C962 98 974 100 978 106 C984 106 990 112 988 120 Z" fill="#22c55e" opacity="0.85"/>
+          </svg>
+        </div>
+
+        <!-- Halaman Rumput Sekolah (Schoolyard Grass Border) -->
+        <div class="w-full school-grass h-8 flex items-center justify-between px-6 text-[11px] font-extrabold text-emerald-100 shadow">
+          <div class="flex items-center gap-3">
+            <span>🏫 Halaman SMPN 1</span>
+            <span>🌿 Garis Start</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="bg-emerald-900/80 text-emerald-200 border border-emerald-400/50 px-2.5 py-0.5 rounded-full text-[10px]">
+              Kamera: Mengikuti Barisan Terdepan (40 Siswa)
+            </span>
+          </div>
+        </div>
+
+        <!-- Lintasan Lari Atletik Merah Bata (Cinder Athletic Track) -->
+        <div id="runningTrackContainer" class="cinder-track h-48 relative overflow-hidden flex flex-col justify-around py-1 border-y-4 border-amber-600 shadow-2xl">
+          <!-- Garis Putih Lajur Lari -->
+          <div class="w-full h-0.5 track-line opacity-75 absolute top-16"></div>
+          <div class="w-full h-0.5 track-line opacity-75 absolute top-32"></div>
+
+          <!-- Garis Finish Kotak Hitam Putih -->
+          <div class="absolute right-4 top-0 bottom-0 w-7 flex flex-col items-center justify-center bg-[repeating-linear-gradient(45deg,#fff,#fff_8px,#000_8px,#000_16px)] opacity-90 z-10 border-l-2 border-amber-300 shadow">
+            <span class="bg-amber-400 text-slate-950 font-black text-[9px] px-1 py-0.5 rounded uppercase rotate-90 tracking-tighter shadow">FINISH</span>
+          </div>
+
+          <!-- Lapisan 40 Siswa Berlari (Diinjeksi via JavaScript) -->
+          <div id="runnersLayer" class="absolute inset-0 z-20 pointer-events-none">
+            <!-- 40 runner avatars placed with absolute coordinates -->
+          </div>
+        </div>
+
+        <!-- Mini-Map Garis Progres Keseluruhan 40 Murid -->
+        <div class="w-full bg-slate-950 px-4 py-2 border-t border-slate-800">
+          <div class="flex items-center justify-between text-[10px] font-bold text-slate-400 mb-1">
+            <span class="flex items-center gap-1 text-slate-300">📍 Start</span>
+            <span class="text-amber-300 font-extrabold">Mini-Map Posisi Keseluruhan 40 Murid (Tidak Ada yang Terlewat)</span>
+            <span class="flex items-center gap-1 text-emerald-400">🏁 Finish</span>
+          </div>
+          <div class="w-full h-4 rounded-full bg-slate-800 border border-slate-700 relative overflow-hidden flex items-center px-1" id="miniMapContainer">
+            <!-- 40 mini-dots positioned along progress bar -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Host Action Bar -->
+      <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-950 border-t border-slate-800 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span class="text-slate-300 font-medium text-[11px]">Murid yang menjawab benar langsung melesat maju (*Sprint Boost*) di lapangan.</span>
+        </div>
+        <div class="flex gap-2">
+          <button id="hostRevealBtn" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 font-bold text-slate-950 transition active:scale-95 shadow font-fun">
+            Buka Kunci Jawaban
+          </button>
+          <button id="hostSimulateAnswersBtn" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 shadow">
+            Simulasi 39 Murid Menjawab
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================================
+         B. PLAYER / MURID VIEW (PURE CONTROLLER: SOAL & TOMBOL A, B, C, D SAJA)
+         ========================================================================== -->
+    <section id="playerSection" class="lg:col-span-4 bg-slate-950 p-4 sm:p-6 flex flex-col justify-between overflow-y-auto min-h-[500px]">
+
+      <!-- Top Student Info: Bersih dan Bebas Distraksi -->
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black uppercase tracking-wider text-amber-400 font-fun">Gawai Murid</span>
+          <!-- Dropdown simulasi ganti identitas dari 40 murid -->
+          <div class="flex items-center gap-1.5">
+            <label for="playerStudentSelect" class="text-[11px] text-slate-400 font-medium">Saya:</label>
+            <select id="playerStudentSelect" class="bg-slate-900 border border-amber-500/40 text-amber-300 text-xs font-bold rounded-lg px-2 py-1 focus:outline-none">
+              <!-- 40 pilihan nama murid diisi lewat JS -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Kartu Peringkat Siswa Pribadi -->
+        <div class="bg-slate-900 rounded-2xl p-3.5 border border-slate-800 flex items-center justify-between shadow">
+          <div>
+            <div id="playerStudentName" class="text-sm font-black text-white">#1. Andi Pratama</div>
+            <div id="playerRankText" class="text-xs font-bold text-amber-300">Peringkat: <span class="text-emerald-400 font-black">#1 dari 40</span> • 0 Poin</div>
+          </div>
+          <div class="w-12 h-12 rounded-full bg-slate-950 border-2 border-amber-400 flex flex-col items-center justify-center shadow">
+            <span id="playerTimerText" class="font-black font-fun text-base text-amber-300 leading-none">20</span>
+            <span class="text-[7px] uppercase font-bold text-slate-400">Detik</span>
+          </div>
+        </div>
+
+        <!-- Soal Bersih di HP Murid -->
+        <div class="bg-slate-900/90 rounded-2xl p-4 border border-amber-600/30 shadow">
+          <span class="text-[9px] uppercase tracking-widest text-amber-400 font-extrabold block mb-1">Pertanyaan:</span>
+          <p id="playerQuestionText" class="text-sm sm:text-base font-bold text-white leading-snug">
+            Memuat soal kuis...
+          </p>
+        </div>
+      </div>
+
+      <!-- Banner Terkunci Begitu Murid Memilih Jawaban -->
+      <div id="playerLockedBanner" class="my-3 py-3 px-4 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 text-center flex flex-col items-center justify-center gap-1 shadow hidden">
+        <div class="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs shadow">✓</div>
+        <span class="text-xs sm:text-sm font-black text-emerald-300 uppercase tracking-wide">Jawaban Terkunci!</span>
+        <span id="playerChosenOption" class="text-xs font-semibold text-slate-200">Pilihan: -</span>
+        <span class="text-[10px] text-slate-400">Lihat layar proyektor lapangan sekolah untuk melihat posisimu di lintasan lari!</span>
+      </div>
+
+      <!-- 4 Tombol Kahoot Besar (A, B, C, D) -->
+      <div id="playerButtonsGrid" class="grid grid-cols-2 gap-3 my-3">
+        <!-- Button A (Red Triangle) -->
+        <button class="kahoot-btn btn-red h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="0">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="12,4 4,20 20,20"/>
+          </svg>
+          <span id="btnLabelA" class="text-xs sm:text-sm font-black tracking-tight text-center line-clamp-2 px-1">Opsi A</span>
+        </button>
+
+        <!-- Button B (Blue Diamond) -->
+        <button class="kahoot-btn btn-blue h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="1">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="12,3 21,12 12,21 3,12"/>
+          </svg>
+          <span id="btnLabelB" class="text-xs sm:text-sm font-black tracking-tight text-center line-clamp-2 px-1">Opsi B</span>
+        </button>
+
+        <!-- Button C (Yellow Circle) -->
+        <button class="kahoot-btn btn-yellow h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="2">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="12" r="9"/>
+          </svg>
+          <span id="btnLabelC" class="text-xs sm:text-sm font-black tracking-tight text-center line-clamp-2 px-1">Opsi C</span>
+        </button>
+
+        <!-- Button D (Green Square) -->
+        <button class="kahoot-btn btn-green h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="3">
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="4" y="4" width="16" height="16" rx="2"/>
+          </svg>
+          <span id="btnLabelD" class="text-xs sm:text-sm font-black tracking-tight text-center line-clamp-2 px-1">Opsi D</span>
+        </button>
+      </div>
+
+      <!-- Quick Guidance for Students -->
+      <div class="text-center text-[11px] text-slate-500 font-medium py-1">
+        Pilih 1 jawaban yang paling benar sebelum waktu habis.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* ==========================================================================
+       1. WEB AUDIO SYNTHESIZER ENGINE
+       ========================================================================== */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) this.ctx = new AudioContext();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+      playTone(freq, type = 'sine', duration = 0.15, vol = 0.15, pitchBend = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const now = this.ctx.currentTime;
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (pitchBend !== 0) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + pitchBend), now + duration);
+          }
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {
+          console.warn("Audio error:", e);
+        }
+      }
+      playTick() { this.playTone(850, 'triangle', 0.04, 0.07); }
+      playLock() {
+        this.playTone(523.25, 'sine', 0.08, 0.12);
+        setTimeout(() => this.playTone(659.25, 'sine', 0.12, 0.12), 50);
+      }
+      playCheer() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          setTimeout(() => this.playTone(freq, 'triangle', 0.25, 0.14), idx * 65);
+        });
+      }
+      playFirecracker() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const bufferSize = this.ctx.sampleRate * 0.15;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
+          noise.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start();
+        } catch (e) {}
+      }
+    }
+
+    const sound = new SoundFX();
+
+    /* ==========================================================================
+       2. BANK SOAL & DATA SISWA (40 SISWA KELAS)
+       ========================================================================== */
+    const QUIZ_LIST = [
+      {
+        question: "Apakah nama ibukota masa depan Negara Kesatuan Republik Indonesia?",
+        options: ["Nusantara", "Jakarta", "Bandung", "Surabaya"],
+        answer: 0
+      },
+      {
+        question: "Planet manakah yang terkenal dengan sebutan 'Planet Merah' di tata surya kita?",
+        options: ["Venus", "Mars", "Jupiter", "Merkurius"],
+        answer: 1
+      },
+      {
+        question: "Siapakah pencipta lagu kebangsaan 'Indonesia Raya'?",
+        options: ["Ismail Marzuki", "Kusbini", "W.R. Soepratman", "C. Simanjuntak"],
+        answer: 2
+      },
+      {
+        question: "Zat hijau pada daun yang berperan penting dalam proses fotosintesis adalah...",
+        options: ["Stomata", "Klorofil", "Kloroplas", "Sitoplasma"],
+        answer: 1
+      },
+      {
+        question: "Berapakah hasil dari perhitungan matematika 25 × 16?",
+        options: ["360", "380", "400", "420"],
+        answer: 2
+      }
+    ];
+
+    // Daftar 40 Nama Siswa Indonesia
+    const STUDENT_NAMES = [
+      "Andi P.", "Budi S.", "Citra D.", "Dimas K.", "Eka N.", "Fajar R.", "Gita M.", "Hadi W.",
+      "Indah P.", "Joko T.", "Kartika", "Lestari", "Maulana", "Nadia A.", "Oki P.", "Putri R.",
+      "Qori A.", "Rizky B.", "Siti N.", "Teguh S.", "Utami D.", "Vino G.", "Wulan S.", "Xaverius",
+      "Yanto B.", "Zahra K.", "Agus W.", "Bambang", "Cahyo N.", "Dewi A.", "Endang", "Farhan",
+      "Galih P.", "Hana S.", "Irfan M.", "Julia T.", "Kevin A.", "Lia M.", "Mega W.", "Naufal"
+    ];
+
+    const AVATAR_COLORS = [
+      "#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#f97316"
+    ];
+
+    // Inisialisasi 40 Siswa
+    const students = STUDENT_NAMES.map((name, idx) => ({
+      id: idx + 1,
+      name: name,
+      score: 0,
+      answeredOption: null,
+      answerTime: null,
+      color: AVATAR_COLORS[idx % AVATAR_COLORS.length],
+      lane: idx % 3, // 3 lajur visual untuk mencegah tumpang tindih
+      isSprinting: false
+    }));
+
+    let currentQIdx = 0;
+    let timerValue = 20;
+    let timerInterval = null;
+    let isQuestionActive = false;
+    let isRevealed = false;
+    let currentPlayerStudentId = 1;
+
+    /* ==========================================================================
+       3. FIREWORKS CANVAS ENGINE
+       ========================================================================== */
+    const fwCanvas = document.getElementById('fireworksCanvas');
+    const fwCtx = fwCanvas ? fwCanvas.getContext('2d') : null;
+    let fwParticles = [];
+
+    function resizeFireworks() {
+      const hostEl = document.getElementById('hostSection');
+      if (hostEl && fwCanvas) {
+        fwCanvas.width = hostEl.clientWidth;
+        fwCanvas.height = hostEl.clientHeight;
+      }
+    }
+    window.addEventListener('resize', resizeFireworks);
+
+    function launchFirecracker(x, y) {
+      sound.playFirecracker();
+      const colors = ['#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#ec4899', '#fbbf24'];
+      for (let i = 0; i < 24; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5 + 2;
+        fwParticles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          radius: Math.random() * 3 + 1.5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          decay: Math.random() * 0.02 + 0.02,
+          gravity: 0.14
+        });
+      }
+    }
+
+    function animateFireworks() {
+      if (fwCtx && fwCanvas) {
+        fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+        for (let i = fwParticles.length - 1; i >= 0; i--) {
+          const p = fwParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.gravity;
+          p.alpha -= p.decay;
+          if (p.alpha <= 0) {
+            fwParticles.splice(i, 1);
+            continue;
+          }
+          fwCtx.save();
+          fwCtx.globalAlpha = p.alpha;
+          fwCtx.fillStyle = p.color;
+          fwCtx.beginPath();
+          fwCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          fwCtx.fill();
+          fwCtx.restore();
+        }
+      }
+      requestAnimationFrame(animateFireworks);
+    }
+    requestAnimationFrame(animateFireworks);
+
+    /* ==========================================================================
+       4. LOGIKA PERMAINAN & SIKLUS SOAL
+       ========================================================================== */
+    function initRunnersDOM() {
+      const layer = document.getElementById('runnersLayer');
+      const miniMap = document.getElementById('miniMapContainer');
+      const select = document.getElementById('playerStudentSelect');
+
+      layer.innerHTML = '';
+      miniMap.innerHTML = '';
+      select.innerHTML = '';
+
+      students.forEach((student) => {
+        // Dropdown option di HP
+        const opt = document.createElement('option');
+        opt.value = student.id;
+        opt.textContent = `${student.id}. ${student.name}`;
+        select.appendChild(opt);
+
+        // Avatar Siswa di Trek Lari
+        const runnerEl = document.createElement('div');
+        runnerEl.id = `runner-${student.id}`;
+        runnerEl.className = "runner-body absolute flex flex-col items-center pointer-events-none";
+        
+        // Offset vertikal 3 lajur (0, 1, 2)
+        const laneTops = [15, 65, 115];
+        runnerEl.style.top = `${laneTops[student.lane]}px`;
+        runnerEl.style.left = `2%`;
+
+        runnerEl.innerHTML = `
+          <div class="px-1.5 py-0.5 rounded-full text-[9px] font-black tracking-tight text-white shadow-md truncate max-w-[70px]" style="background-color: ${student.color};">
+            ${student.name}
+          </div>
+          <div class="relative w-7 h-7 rounded-full border-2 border-white flex items-center justify-center font-bold text-xs text-white shadow-lg" style="background-color: ${student.color};">
+            🏃
+            <div id="check-${student.id}" class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border border-white text-[8px] font-black items-center justify-center hidden">✓</div>
+          </div>
+        `;
+        layer.appendChild(runnerEl);
+
+        // Mini-Map Dot
+        const dot = document.createElement('div');
+        dot.id = `minidot-${student.id}`;
+        dot.className = "w-2.5 h-2.5 rounded-full border border-white/60 absolute transition-all duration-700";
+        dot.style.backgroundColor = student.color;
+        dot.style.left = `2%`;
+        miniMap.appendChild(dot);
+      });
+
+      select.value = currentPlayerStudentId;
+    }
+
+    function loadQuestion(index) {
+      currentQIdx = index % QUIZ_LIST.length;
+      const q = QUIZ_LIST[currentQIdx];
+
+      isQuestionActive = true;
+      isRevealed = false;
+      timerValue = 20;
+
+      // Reset submission status for all 40 students
+      students.forEach(s => {
+        s.answeredOption = null;
+        s.answerTime = null;
+        s.isSprinting = false;
+        const check = document.getElementById(`check-${s.id}`);
+        const runner = document.getElementById(`runner-${s.id}`);
+        if (check) check.classList.add('hidden');
+        if (runner) runner.classList.remove('runner-sprint');
+      });
+
+      // Update Layar Proyektor
+      document.getElementById('hostQuestionCounter').textContent = `Soal #${currentQIdx + 1} dari ${QUIZ_LIST.length}`;
+      document.getElementById('hostQuestionText').textContent = q.question;
+      document.getElementById('hostTimerText').textContent = timerValue;
+      document.getElementById('hostAnsweredBadge').textContent = `0 / 40 Murid`;
+      document.getElementById('hostRevealBox').classList.add('hidden');
+
+      // Update Layar HP Murid
+      document.getElementById('playerQuestionText').textContent = q.question;
+      document.getElementById('playerTimerText').textContent = timerValue;
+      document.getElementById('btnLabelA').textContent = `A. ${q.options[0]}`;
+      document.getElementById('btnLabelB').textContent = `B. ${q.options[1]}`;
+      document.getElementById('btnLabelC').textContent = `C. ${q.options[2]}`;
+      document.getElementById('btnLabelD').textContent = `D. ${q.options[3]}`;
+
+      // Reset Tombol Murid
+      document.getElementById('playerLockedBanner').classList.add('hidden');
+      document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
+        b.disabled = false;
+        b.classList.remove('opacity-40', 'scale-95');
+      });
+
+      updatePlayerRankDisplay();
+
+      // Countdown Timer
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timerValue--;
+        document.getElementById('hostTimerText').textContent = timerValue;
+        document.getElementById('playerTimerText').textContent = timerValue;
+
+        if (timerValue <= 5 && timerValue > 0) {
+          sound.playTick();
+        }
+
+        if (timerValue <= 0) {
+          clearInterval(timerInterval);
+          isQuestionActive = false;
+          revealAnswer();
+        }
+      }, 1000);
+    }
+
+    function handleStudentAnswer(studentId, optionIndex) {
+      if (!isQuestionActive) return;
+      const student = students.find(s => s.id === studentId);
+      if (!student || student.answeredOption !== null) return;
+
+      student.answeredOption = optionIndex;
+      student.answerTime = timerValue;
+
+      // Centang hijau di atas avatar lari
+      const check = document.getElementById(`check-${studentId}`);
+      if (check) check.classList.remove('hidden');
+
+      // Update Counter
+      const answeredCount = students.filter(s => s.answeredOption !== null).length;
+      document.getElementById('hostAnsweredBadge').textContent = `${answeredCount} / 40 Murid`;
+
+      // Jika ini siswa yang sedang dipegang di HP
+      if (studentId === currentPlayerStudentId) {
+        sound.playLock();
+        document.getElementById('playerLockedBanner').classList.remove('hidden');
+        document.getElementById('playerChosenOption').textContent = `Pilihan Anda: ${String.fromCharCode(65 + optionIndex)}. ${QUIZ_LIST[currentQIdx].options[optionIndex]}`;
+        document.querySelectorAll('#playerButtonsGrid button').forEach((b, idx) => {
+          b.disabled = true;
+          if (idx !== optionIndex) b.classList.add('opacity-40', 'scale-95');
+        });
+      }
+
+      // Jika seluruh 40 sudah menjawab, langsung buka jawaban
+      if (answeredCount === 40) {
+        clearInterval(timerInterval);
+        setTimeout(revealAnswer, 600);
+      }
+    }
+
+    function revealAnswer() {
+      if (isRevealed) return;
+      isRevealed = true;
+      isQuestionActive = false;
+      if (timerInterval) clearInterval(timerInterval);
+
+      const q = QUIZ_LIST[currentQIdx];
+      const correctIdx = q.answer;
+
+      // Reveal di Proyektor
+      document.getElementById('hostRevealBox').classList.remove('hidden');
+      document.getElementById('hostCorrectAnswerText').textContent = `${String.fromCharCode(65 + correctIdx)}. ${q.options[correctIdx]}`;
+
+      let someoneCorrect = false;
+
+      students.forEach(student => {
+        if (student.answeredOption === correctIdx) {
+          someoneCorrect = true;
+          const speedBonus = student.answerTime ? student.answerTime * 20 : 0;
+          const points = 750 + speedBonus;
+          student.score += points;
+
+          // Animasi Sprint Boost
+          student.isSprinting = true;
+          const runner = document.getElementById(`runner-${student.id}`);
+          if (runner) runner.classList.add('runner-sprint');
+        }
+      });
+
+      // Update Posisi Balap Lari di Trek & Mini-Map
+      updateTrackPositions();
+      updatePlayerRankDisplay();
+
+      if (someoneCorrect) {
+        sound.playCheer();
+        // Luncurkan kembang api di atas pelari terdepan
+        setTimeout(() => {
+          const sorted = [...students].sort((a,b) => b.score - a.score);
+          const topLeader = sorted[0];
+          const runnerEl = document.getElementById(`runner-${topLeader.id}`);
+          if (runnerEl && fwCanvas) {
+            const hostRect = document.getElementById('hostSection').getBoundingClientRect();
+            const rect = runnerEl.getBoundingClientRect();
+            const x = rect.left - hostRect.left + 20;
+            const y = rect.top - hostRect.top;
+            launchFirecracker(x, y);
+          }
+        }, 500);
+      }
+    }
+
+    function updateTrackPositions() {
+      const maxTargetScore = 4500;
+
+      students.forEach(s => {
+        // Progres lari dari 2% (Start) sampai 88% (Garis Finish)
+        const pct = Math.min(88, 2 + (s.score / maxTargetScore) * 86);
+
+        const runner = document.getElementById(`runner-${s.id}`);
+        const dot = document.getElementById(`minidot-${s.id}`);
+
+        if (runner) runner.style.left = `${pct}%`;
+        if (dot) dot.style.left = `${pct}%`;
+      });
+    }
+
+    function updatePlayerRankDisplay() {
+      const sorted = [...students].sort((a, b) => b.score - a.score);
+      const myRank = sorted.findIndex(s => s.id === currentPlayerStudentId) + 1;
+      const me = students.find(s => s.id === currentPlayerStudentId);
+
+      document.getElementById('playerStudentName').textContent = `#${me.id}. ${me.name}`;
+      document.getElementById('playerRankText').innerHTML = `Peringkat: <span class="text-emerald-400 font-black">#${myRank} dari 40</span> • ${me.score} Poin`;
+    }
+
+    /* ==========================================================================
+       5. EVENT LISTENERS & SIMULATOR UNTUK 39 SISWA BOT
+       ========================================================================== */
+    // Klik Opsi Jawaban di HP
+    document.querySelectorAll('#playerButtonsGrid button').forEach(button => {
+      button.addEventListener('click', () => {
+        sound.init();
+        const optionIndex = parseInt(button.dataset.option, 10);
+        handleStudentAnswer(currentPlayerStudentId, optionIndex);
+      });
+    });
+
+    // Pilihan Siswa di HP (Dropdown)
+    document.getElementById('playerStudentSelect').addEventListener('change', (e) => {
+      currentPlayerStudentId = parseInt(e.target.value, 10);
+      updatePlayerRankDisplay();
+
+      const current = students.find(s => s.id === currentPlayerStudentId);
+      if (current && current.answeredOption !== null) {
+        document.getElementById('playerLockedBanner').classList.remove('hidden');
+        document.getElementById('playerChosenOption').textContent = `Pilihan Anda: ${String.fromCharCode(65 + current.answeredOption)}. ${QUIZ_LIST[currentQIdx].options[current.answeredOption]}`;
+        document.querySelectorAll('#playerButtonsGrid button').forEach((b, idx) => {
+          b.disabled = true;
+          if (idx !== current.answeredOption) b.classList.add('opacity-40', 'scale-95');
+        });
+      } else {
+        document.getElementById('playerLockedBanner').classList.add('hidden');
+        document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
+          b.disabled = !isQuestionActive;
+          b.classList.remove('opacity-40', 'scale-95');
+        });
+      }
+    });
+
+    // Host controls: Buka Kunci Jawaban & Soal Berikutnya
+    document.getElementById('hostRevealBtn').addEventListener('click', () => {
+      sound.init();
+      revealAnswer();
+    });
+
+    document.getElementById('nextQuestionBtn').addEventListener('click', () => {
+      sound.init();
+      loadQuestion(currentQIdx + 1);
+    });
+
+    // Tombol Simulasi 39 Murid Menjawab Otomatis
+    document.getElementById('hostSimulateAnswersBtn').addEventListener('click', () => {
+      sound.init();
+      if (!isQuestionActive) return;
+
+      students.forEach(s => {
+        if (s.id !== currentPlayerStudentId && s.answeredOption === null) {
+          const delay = Math.random() * 2500 + 300;
+          setTimeout(() => {
+            if (!isQuestionActive) return;
+            const isSmart = Math.random() < 0.65;
+            const chosen = isSmart ? QUIZ_LIST[currentQIdx].answer : Math.floor(Math.random() * 4);
+            handleStudentAnswer(s.id, chosen);
+          }, delay);
+        }
+      });
+    });
+
+    // View Switcher (Split Screen / Host Saja / HP Murid Saja)
+    const hostSec = document.getElementById('hostSection');
+    const playerSec = document.getElementById('playerSection');
+    const viewSplitBtn = document.getElementById('viewSplitBtn');
+    const viewHostBtn = document.getElementById('viewHostBtn');
+    const viewPlayerBtn = document.getElementById('viewPlayerBtn');
+
+    function updateViewMode(mode) {
+      viewSplitBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun";
+      viewHostBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun";
+      viewPlayerBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg text-slate-300 hover:text-white transition font-fun";
+
+      if (mode === 'split') {
+        viewSplitBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 shadow transition font-fun";
+        hostSec.className = "lg:col-span-8 relative schoolyard-sky flex flex-col justify-between overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800 min-h-[620px]";
+        playerSec.className = "lg:col-span-4 bg-slate-950 p-4 sm:p-6 flex flex-col justify-between overflow-y-auto min-h-[500px]";
+        hostSec.style.display = 'flex';
+        playerSec.style.display = 'flex';
+      } else if (mode === 'host') {
+        viewHostBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 shadow transition font-fun";
+        hostSec.className = "col-span-12 relative schoolyard-sky flex flex-col justify-between overflow-hidden min-h-[640px]";
+        hostSec.style.display = 'flex';
+        playerSec.style.display = 'none';
+      } else if (mode === 'player') {
+        viewPlayerBtn.className = "px-2.5 py-1 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 shadow transition font-fun";
+        playerSec.className = "col-span-12 max-w-md mx-auto w-full bg-slate-950 p-4 sm:p-6 flex flex-col justify-between overflow-y-auto min-h-[560px]";
+        hostSec.style.display = 'none';
+        playerSec.style.display = 'flex';
+      }
+      resizeFireworks();
+    }
+
+    viewSplitBtn.addEventListener('click', () => updateViewMode('split'));
+    viewHostBtn.addEventListener('click', () => updateViewMode('host'));
+    viewPlayerBtn.addEventListener('click', () => updateViewMode('player'));
+
+    // Sound toggle
+    document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+      const isMuted = sound.toggleMute();
+      e.target.textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    // Start on load
+    window.addEventListener('load', () => {
+      initRunnersDOM();
+      resizeFireworks();
+      loadQuestion(0);
+    });
+  </script>
+</body>
+</html>

@@ -136,15 +136,30 @@ class SessionController extends Controller
                     }
                 }
 
+                $stringOptions = array_map(function ($opt) {
+                    return $opt['teks'] ?? '';
+                }, $formattedOptions);
+
                 return [
                     'nomor' => $idx + 1,
                     'pertanyaan' => $q->question,
+                    'question' => $q->question,
+                    'soal' => $q->question,
+                    'gambar' => $q->image,
+                    'image' => $q->image,
                     'durasi' => $q->duration ?? 20,
+                    'duration' => $q->duration ?? 20,
+                    'time_limit' => $q->duration ?? 20,
                     'pilihan' => $formattedOptions,
+                    'options' => $stringOptions,
                     'jawaban' => $correctIndex,
-                    'kunci' => $q->correct_answer ?? 'A',
+                    'answer' => $correctIndex,
+                    'correct_answer' => $correctIndex,
+                    'kunci' => $q->correct_answer ?? chr(65 + $correctIndex),
                     'petunjuk' => 'Pilih jawaban yang paling tepat.',
+                    'hint' => 'Pilih jawaban yang paling tepat.',
                     'pembahasan' => $q->explanation ?? 'Jawaban yang tepat adalah opsi '.$q->correct_answer,
+                    'explanation' => $q->explanation ?? 'Jawaban yang tepat adalah opsi '.$q->correct_answer,
                 ];
             })->toArray();
         }
@@ -210,8 +225,9 @@ class SessionController extends Controller
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
         $participants = $session->participants()
+            ->orderByDesc('score')
             ->latest()
-            ->get(['id', 'student_name', 'avatar', 'team', 'created_at']);
+            ->get(['id', 'student_name', 'avatar', 'score', 'team', 'created_at']);
 
         $settings = $session->settings ?? [];
         $groupDivision = $settings['group_division'] ?? null;

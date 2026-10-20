@@ -894,8 +894,88 @@
         }
 
         /* ---------------- QUIZ & EVALUATION MECHANICS ---------------- */
+        openStationAsHost(station) {
+            audioGame.playPortalEnter();
+            const modal = document.getElementById('quizModalBackdrop');
+            const titleEl = document.getElementById('quizPosTitle');
+            const questionEl = document.getElementById('quizQuestionText');
+            const optionsContainer = document.getElementById('quizOptionsContainer');
+            const feedbackBox = document.getElementById('quizFeedbackBox');
+            const feedbackText = document.getElementById('quizFeedbackText');
+            const feedbackIcon = document.getElementById('quizFeedbackIcon');
+            const timerBar = document.getElementById('quizTimerBar');
+            const timerText = document.getElementById('quizTimerText');
+
+            if (!modal) return;
+            if (this.quizTimerInterval) clearInterval(this.quizTimerInterval);
+
+            const qData = station.questionData || {};
+            const qText = qData.pertanyaan || qData.question || qData.soal || 'Soal tidak tersedia';
+            titleEl.innerHTML = `👑 Pos Kuis #${station.number}: ${station.name} <span style="font-size:11px;background:#f59e0b;color:#111;padding:2px 8px;border-radius:99px;font-weight:800;margin-left:6px;">MODE GURU</span>`;
+            questionEl.textContent = qText;
+
+            timerBar.style.width = '100%';
+            timerText.textContent = '👑 Host';
+
+            const imgWrap = document.getElementById('quizQuestionImageWrap');
+            const imgEl = document.getElementById('quizQuestionImage');
+            const imgSrc = qData.image || qData.gambar;
+            if (imgWrap && imgEl) {
+                if (imgSrc) {
+                    imgEl.src = imgSrc.startsWith('http') || imgSrc.startsWith('/') ? imgSrc : `/storage/${imgSrc}`;
+                    imgWrap.style.display = 'block';
+                } else {
+                    imgEl.src = '';
+                    imgWrap.style.display = 'none';
+                }
+            }
+
+            optionsContainer.innerHTML = '';
+            let opts = [];
+            if (Array.isArray(qData.options) && qData.options.length > 0) {
+                opts = qData.options.map(o => typeof o === 'object' && o !== null ? (o.teks || o.text || '') : String(o));
+            } else if (Array.isArray(qData.pilihan)) {
+                opts = qData.pilihan.map(p => typeof p === 'object' && p !== null ? (p.teks || p.text || '') : String(p));
+            }
+            const tags = ['A', 'B', 'C', 'D', 'E'];
+
+            let correctIdx = 0;
+            if (typeof qData.jawaban === 'number') correctIdx = qData.jawaban;
+            else if (typeof qData.answer === 'number') correctIdx = qData.answer;
+            else if (typeof qData.correct_answer === 'number') correctIdx = qData.correct_answer;
+            else if (Array.isArray(qData.pilihan)) {
+                const f = qData.pilihan.findIndex(p => p.benar || p.is_correct);
+                if (f >= 0) correctIdx = f;
+            }
+
+            opts.forEach((optText, optIdx) => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-option-btn' + (optIdx === correctIdx ? ' correct-host' : '');
+                btn.style.borderColor = (optIdx === correctIdx) ? '#10b981' : '';
+                btn.style.background = (optIdx === correctIdx) ? 'rgba(16, 185, 129, 0.2)' : '';
+                btn.innerHTML = `
+                    <span class="option-tag">${tags[optIdx]}</span>
+                    <span>${optText} ${optIdx === correctIdx ? '✅ (Kunci Jawaban)' : ''}</span>
+                `;
+                optionsContainer.appendChild(btn);
+            });
+
+            feedbackBox.className = 'quiz-feedback-box correct';
+            feedbackBox.style.display = 'flex';
+            feedbackIcon.className = 'bi bi-award-fill text-warning fs-5';
+            const expText = qData.pembahasan || qData.explanation || 'Kunci jawaban telah diverifikasi.';
+            feedbackText.innerHTML = `<strong>Tinjauan Soal Guru:</strong> Kunci Jawaban adalah <strong>Opsi ${tags[correctIdx]}: ${opts[correctIdx] || ''}</strong>.<br><span style="font-size:12px;opacity:0.9;">💡 ${expText}</span>`;
+
+            modal.classList.add('active');
+        }
+
         openStationQuiz(station) {
             if (!station || !station.questionData) return;
+
+            if (typeof IS_HOST !== 'undefined' && IS_HOST) {
+                this.openStationAsHost(station);
+                return;
+            }
 
             this.activeQuizStation = station;
             audioGame.playPortalEnter();
@@ -910,17 +990,20 @@
 
             if (!modal) return;
 
+            const qData = station.questionData || {};
+            const qText = qData.pertanyaan || qData.question || qData.soal || 'Pertanyaan Kuis';
             titleEl.textContent = `Pos Kuis #${station.number}: ${station.name}`;
-            questionEl.textContent = station.questionData.question;
+            questionEl.textContent = qText;
             feedbackBox.className = 'quiz-feedback-box';
             feedbackBox.style.display = 'none';
 
             // Tampilkan gambar soal jika tersedia
             const imgWrap = document.getElementById('quizQuestionImageWrap');
             const imgEl = document.getElementById('quizQuestionImage');
+            const imgSrc = qData.image || qData.gambar;
             if (imgWrap && imgEl) {
-                if (station.questionData.image) {
-                    imgEl.src = `/storage/${station.questionData.image}`;
+                if (imgSrc) {
+                    imgEl.src = imgSrc.startsWith('http') || imgSrc.startsWith('/') ? imgSrc : `/storage/${imgSrc}`;
                     imgWrap.style.display = 'block';
                 } else {
                     imgEl.src = '';
@@ -929,8 +1012,13 @@
             }
 
             optionsContainer.innerHTML = '';
-            const opts = station.questionData.options || [];
-            const tags = ['A', 'B', 'C', 'D'];
+            let opts = [];
+            if (Array.isArray(qData.options) && qData.options.length > 0) {
+                opts = qData.options.map(o => typeof o === 'object' && o !== null ? (o.teks || o.text || '') : String(o));
+            } else if (Array.isArray(qData.pilihan)) {
+                opts = qData.pilihan.map(p => typeof p === 'object' && p !== null ? (p.teks || p.text || '') : String(p));
+            }
+            const tags = ['A', 'B', 'C', 'D', 'E'];
 
             opts.forEach((optText, optIdx) => {
                 const btn = document.createElement('button');
@@ -946,8 +1034,7 @@
             });
 
             // Start countdown timer sesuai setelan waktu kuis di create quiz
-            const qData = station.questionData || {};
-            const qTime = parseInt(qData.time_limit, 10);
+            const qTime = parseInt(qData.time_limit || qData.durasi || qData.duration, 10);
             let timeLeft = (qTime && qTime > 0) ? qTime : (parseInt(ROOM_DATA.timeLimit, 10) > 0 && parseInt(ROOM_DATA.timeLimit, 10) <= 300 ? parseInt(ROOM_DATA.timeLimit, 10) : 30);
             const maxTime = timeLeft;
             if (this.quizTimerInterval) clearInterval(this.quizTimerInterval);
@@ -974,7 +1061,17 @@
             if (this.quizTimerInterval) clearInterval(this.quizTimerInterval);
 
             this.player.attemptsCount++;
-            const isCorrect = (selectedIdx === parseInt(station.questionData.correct_answer, 10));
+            const qData = station.questionData || {};
+            let correctIdx = 0;
+            if (typeof qData.jawaban === 'number') correctIdx = qData.jawaban;
+            else if (typeof qData.answer === 'number') correctIdx = qData.answer;
+            else if (typeof qData.correct_answer === 'number') correctIdx = qData.correct_answer;
+            else if (Array.isArray(qData.pilihan)) {
+                const f = qData.pilihan.findIndex(p => p.benar || p.is_correct);
+                if (f >= 0) correctIdx = f;
+            }
+
+            const isCorrect = (selectedIdx === correctIdx);
             const feedbackBox = document.getElementById('quizFeedbackBox');
             const feedbackText = document.getElementById('quizFeedbackText');
             const feedbackIcon = document.getElementById('quizFeedbackIcon');
