@@ -16,11 +16,212 @@
 <title>🧩 Kepingan Kata - {{ $roomTitle }} | QuizMaster</title>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('asset-kelompok-games/shared/style.css') }}">
+<style>
+/* Pop-up Soal Tebak Kata & Status Interaksi */
+#roundClueModal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(8px);
+  padding: 16px;
+  animation: rcmFadeIn 0.25s ease-out;
+}
+#roundClueModal.hidden {
+  display: none !important;
+}
+@keyframes rcmFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rcmPop {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.rcm-content {
+  background: #0f172a;
+  border: 2px solid #38bdf8;
+  border-radius: 24px;
+  padding: 24px 28px;
+  max-width: 580px;
+  width: 100%;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(56, 189, 248, 0.25);
+  color: #ffffff;
+  animation: rcmPop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+}
+.rcm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  font-size: 0.82rem;
+  font-weight: 800;
+  padding: 4px 12px;
+  border-radius: 99px;
+  letter-spacing: 0.03em;
+}
+.rcm-close-x {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #94a3b8;
+  font-size: 1.1rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.rcm-close-x:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border-color: #ef4444;
+}
+.rcm-clue-box {
+  background: #1e293b;
+  border: 1.5px solid #334155;
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin: 14px 0 16px;
+  text-align: center;
+}
+.rcm-clue-label {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #38bdf8;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.rcm-clue-text {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.4;
+  color: #ffffff;
+}
+.rcm-slots-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin: 10px 0 16px;
+}
+.rcm-slot-item {
+  width: 36px;
+  height: 42px;
+  border-radius: 8px;
+  background: #1e293b;
+  border: 2px dashed #475569;
+  display: grid;
+  place-items: center;
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #64748b;
+}
+.rcm-steps {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  line-height: 1.5;
+  margin-bottom: 20px;
+  text-align: left;
+}
+.rcm-steps b {
+  color: #fde047;
+}
+.rcm-btn-start {
+  width: 100%;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 1rem;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.4);
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.rcm-btn-start:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+.rcm-btn-start:active {
+  transform: translateY(1px);
+}
+#floatSoalBtn {
+  position: fixed;
+  bottom: 80px;
+  right: 14px;
+  z-index: 15;
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.85rem;
+  padding: 10px 16px;
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+#floatSoalBtn:hover {
+  transform: scale(1.05);
+  filter: brightness(1.1);
+}
+#floatSoalBtn:active {
+  transform: scale(0.97);
+}
+#teammateQuizNotice {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid #38bdf8;
+  border-radius: 99px;
+  padding: 8px 18px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5), 0 0 15px rgba(56, 189, 248, 0.25);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  animation: rcmFadeIn 0.2s ease-out;
+}
+#teammateQuizNotice.hidden {
+  display: none !important;
+}
+</style>
 @include('partials.broadcasting-config')
 @vite(['resources/js/app.js'])
 <script>
   window.MV_CONFIG = {
-    mode: "{{ request('mode', 'reverb') }}",
+    mode: "{{ request('mode', ($roomCode ?? '') === 'DEMO99' ? 'demo' : 'reverb') }}",
     room: "{{ $roomCode }}",
     host: {{ $isHost ? 'true' : 'false' }},
     userId: {{ $currentUser->id ?? (session('participant_id') ?? 0) }},
@@ -29,7 +230,7 @@
     team: {{ (int) request('team', ($player->team ?? 0)) }},
     teams: {{ $teamCount }},
     teamSize: {{ $teamSize }},
-    bots: {{ request()->has('bots') ? (request('bots') == '0' ? 'false' : 'true') : 'true' }},
+    bots: {{ ($roomCode ?? '') === 'DEMO99' ? 'true' : (request('bots') === '1' || request('bots') === 'true' ? 'true' : 'false') }},
     assetBase: "{{ asset('asset-kelompok-games/assets') }}/",
     lobbyUrl: "{{ route('dashboard') }}",
     questions: @json($questions ?? []),
@@ -50,7 +251,7 @@
   };
 </script>
 </head>
-<body>
+<body class="{{ !empty($isHost) ? 'has-host-hud' : '' }}" style="background-color: #0b1220; color: #f8fafc;">
 <script src="{{ asset('asset-kelompok-games/shared/engine.js') }}"></script>
 <script>
 /* =========================================================
@@ -76,6 +277,54 @@ const CRATES = [[14, 6], [19, 5], [25, 6], [12, 9], [20, 9], [27, 9], [15, 12], 
 function atBase(av) { const [bx, by] = BASES[av.team]; const [tx, ty] = MV.tileOf(av.x, av.y); return Math.abs(tx - bx) <= 2 && Math.abs(ty - by) <= 2; }
 function nearCrate(av) { let best = -1, bd = 22; CRATES.forEach(([x, y], i) => { const d = Math.hypot(av.x - (x * 16 + 8), av.y - (y * 16 + 12)); if (d < bd) { bd = d; best = i; } }); return best; }
 function lettersHave(ts) { return ts.rack.concat(ts.board.filter(Boolean)); }
+
+/* ---------- KONTROL POP-UP SOAL TEBAK KATA ---------- */
+let _lastRoundShown = 0;
+let _rcmTimer = null;
+
+window.openRoundClueModal = function(force = false) {
+  const G = MV.G;
+  if (!G || !G.clue) return;
+  const modal = document.getElementById('roundClueModal');
+  if (!modal) return;
+
+  // Jika manual klik saat papan susun kata terbuka, tutup kuis sementara
+  if (force && MV._board && MV.quiz.isOpen) {
+    MV.quiz.close();
+    MV._board = false;
+  }
+
+  // Jangan ganggu jika murid sedang aktif mengerjakan soal peti (kecuali forced manual)
+  if (!force && (MV.quiz.isOpen || (G.pq && G.pq[MV.meId]))) return;
+
+  const badgeEl = document.getElementById('rcmBadge');
+  if (badgeEl) badgeEl.textContent = `🧩 SOAL TEBAK KATA · RONDE ${G.round} DARI ${ROUNDS}`;
+
+  const clueEl = document.getElementById('rcmClueText');
+  if (clueEl) clueEl.textContent = `"${G.clue}"`;
+
+  const lenEl = document.getElementById('rcmLen');
+  if (lenEl) lenEl.textContent = G.len;
+
+  const slotsEl = document.getElementById('rcmSlots');
+  if (slotsEl) {
+    slotsEl.innerHTML = Array.from({length: G.len}, (_, i) => `<div class="rcm-slot-item">${i + 1}</div>`).join('');
+  }
+
+  modal.classList.remove('hidden');
+
+  // Auto-tutup setelah 9 detik agar permainan tetap lancar bagi murid yang tidak mengklik
+  clearTimeout(_rcmTimer);
+  _rcmTimer = setTimeout(() => {
+    window.closeRoundClueModal();
+  }, 9000);
+};
+
+window.closeRoundClueModal = function() {
+  clearTimeout(_rcmTimer);
+  const modal = document.getElementById('roundClueModal');
+  if (modal) modal.classList.add('hidden');
+};
 
 MV.start({
   id: 'kata', title: 'Kepingan Kata',
@@ -184,10 +433,25 @@ MV.start({
   },
   clientTick() {
     const G = MV.G, me = MV.me(); if (!G || !G.teams || !me) return;
+
+    // Pop-up otomatis muncul saat ronde dimulai agar murid langsung tahu soal tebak kata
+    if (G.phase === 'play' && G.round > 0 && G.clue && _lastRoundShown !== G.round) {
+      _lastRoundShown = G.round;
+      window.openRoundClueModal();
+    }
+
     const pq = G.pq[me.id];
     if (pq && MV._shownQ !== pq.id) {
       MV._shownQ = pq.id; MV._board = false;
-      MV.quiz.open({tag: '📦 PETI HURUF', text: pq.q.text, opts: pq.q.opts, time: pq.t, note: 'Jawab benar untuk mendapat 1 balok huruf.', onPick: i => { MV.quiz.lock(); MV.act({type: 'ans', i}); }});
+      window.closeRoundClueModal();
+      MV.quiz.open({
+        tag: '📝 SEDANG MENGERJAKAN SOAL KUIS',
+        text: pq.q.text,
+        opts: pq.q.opts,
+        time: pq.t,
+        note: '📦 Jawab soal peti huruf ini dengan benar untuk mengambil 1 balok huruf kelompokmu!',
+        onPick: i => { MV.quiz.lock(); MV.act({type: 'ans', i}); }
+      });
     }
     if (MV._board && MV.quiz.isOpen) renderBoard();
     if (MV._board && !MV.quiz.isOpen) MV._board = false;
@@ -197,17 +461,70 @@ MV.start({
       else if (ci >= 0) MV.prompt(G.carry[me.id] ? '🔤 Setor huruf ke markas dulu' : G.crates[ci].cd > 0 ? '⏳ Peti kosong' : 'E · Buka peti soal', CRATES[ci][0] * 16 + 8, CRATES[ci][1] * 16 - 6);
       else MV.prompt(null);
     } else MV.prompt(null);
+
+    // Indikator jika ada teman sekelompok yang sedang mengerjakan soal di peti
+    let teammateAnswering = null;
+    if (G.pq && me) {
+      for (const id in G.pq) {
+        if (id !== me.id) {
+          const av = MV.avatars.get(id);
+          if (av && av.team === me.team) {
+            teammateAnswering = av.name || 'Teman kelompok';
+            break;
+          }
+        }
+      }
+    }
+    const teamNotice = document.getElementById('teammateQuizNotice');
+    if (teamNotice) {
+      if (teammateAnswering && !MV.quiz.isOpen) {
+        teamNotice.classList.remove('hidden');
+        teamNotice.innerHTML = `<span>📝</span> <span><b>${MV.esc(teammateAnswering)}</b> sedang mengerjakan soal di peti huruf...</span>`;
+      } else {
+        teamNotice.classList.add('hidden');
+      }
+    }
   },
   onEvent(e) {
     if (e.type === 'pres' && e.id === MV.meId) {
-      MV.quiz.reveal(e.ans, e.ok, e.ok ? (e.letter ? `✅ Benar! Kamu dapat huruf <b style="font-size:1.3rem">${e.letter}</b>. Bawa ke markas!` : '✅ Benar! Tapi huruf kelompokmu sudah lengkap — ayo susun katanya!') : `❌ Kurang tepat. Jawaban: <b>${'ABCD'[e.ans]}</b>.${e.why ? '<br>' + MV.esc(e.why) : ''}`, 2200);
+      MV.quiz.reveal(e.ans, e.ok, e.ok ? (e.letter ? `✅ Jawaban Tersimpan! Kamu dapat huruf <b style="font-size:1.3rem">${e.letter}</b>. Bawa ke markas!` : '✅ Jawaban Tersimpan! Huruf kelompokmu sudah lengkap — ayo susun katanya!') : '✓ Jawaban Tersimpan (+0 poin). Kunci & pembahasan lengkap dapat dilihat di akhir permainan.', 2200);
     }
     if (e.type === 'roundEnd') MV.toast(`🧩 Kata ronde ${e.round}: ${e.word}`);
   },
 
   drawCarry() {},
   drawLabel(ctx, av, sx, sy) {
-    const G = MV.G; const l = G && G.carry && G.carry[av.id]; if (!l) return;
+    const G = MV.G;
+    // 1. Indikator di atas kepala jika avatar sedang mengerjakan soal di peti
+    if (G && G.pq && G.pq[av.id]) {
+      const S = MV.scale();
+      ctx.save();
+      ctx.font = `bold ${Math.round(8 * S)}px 'Nunito',sans-serif`;
+      const txt = '📝 Mengerjakan Soal...';
+      const tw = ctx.measureText(txt).width;
+      const bw = tw + 12 * S;
+      const bh = 16 * S;
+      const bx = sx - bw / 2;
+      const by = sy - 30 * S;
+
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 5 * S) : ctx.rect(bx, by, bw, bh);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, sx, by + bh / 2);
+      ctx.restore();
+      return;
+    }
+
+    // 2. Balok huruf yang dibawa
+    const l = G && G.carry && G.carry[av.id]; if (!l) return;
     const S = MV.scale(), w = 12 * S * .8;
     ctx.drawImage(MV.img('kelompok/balok_huruf'), sx - w / 2, sy - w - 4, w, w);
     ctx.fillStyle = '#3b2a1a'; ctx.font = `bold ${Math.round(w * .62)}px "Pixelify Sans",monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -249,7 +566,14 @@ MV.start({
     MV.setTimer(G.inter > 0 ? 0 : G.time);
     const mt = MV.myTeam(), ts = G.teams[mt];
     const have = ts ? lettersHave(ts).length : 0;
-    MV.setInfo(`<span>Ronde ${G.round}/${ROUNDS}</span><span style="color:#93c5fd">💡 ${MV.esc(G.clue)}</span>` + (ts ? `<span>🔤 ${have}/${G.len}${ts.done ? ' ✅' : ''}</span>` : ''));
+    const clueShort = G.clue ? (G.clue.length > 26 ? G.clue.slice(0, 26) + '…' : G.clue) : '';
+    MV.setInfo(`
+      <span>Ronde ${G.round}/${ROUNDS}</span>
+      <button type="button" onclick="window.openRoundClueModal && window.openRoundClueModal(true)" style="display:inline-flex;align-items:center;gap:5px;background:rgba(56,189,248,0.2);border:1px solid #38bdf8;color:#93c5fd;font-weight:800;padding:2px 8px;border-radius:8px;cursor:pointer;font-size:0.8rem;" title="Klik untuk membuka pop-up soal lengkap">
+        💡 Soal: "${MV.esc(clueShort)}" <span style="color:#fde047;text-decoration:underline;">[Pop-up Soal]</span>
+      </button>
+      ${ts ? `<span>🔤 ${have}/${G.len}${ts.done ? ' ✅' : ''}</span>` : ''}
+    `);
     MV.setBoard(G.teams.map((o, t) => ({team: t, score: o.score, sub: o.done ? '✅ selesai' : `${lettersHave(o).length}/${G.len} huruf`})).sort((a, b) => b.score - a.score));
   }
 });
@@ -257,7 +581,9 @@ MV.start({
 /* ---------- papan kata (UI) ---------- */
 function openBoard() {
   MV._board = true; MV._boardSig = '';
-  MV.quiz.open({tag: '🧩 PAPAN KATA KELOMPOK', text: 'Susun huruf menjadi kata rahasia', opts: [], canClose: true, note: ''});
+  window.closeRoundClueModal();
+  const G = MV.G;
+  MV.quiz.open({tag: '🧩 PAPAN KATA · SUSUN KATA RAHASIA', text: `Soal: "${G && G.clue ? G.clue : ''}"`, opts: [], canClose: true, note: 'Susun balok huruf yang telah dikumpulkan menjadi kata yang tepat!'});
   renderBoard();
 }
 function renderBoard() {
@@ -293,7 +619,7 @@ function answerCrate(id, i) {
   const G = MV.G, p = G.pq[id], q = MV.H.pq[id]; if (!p || !q) return;
   const av = MV.avatars.get(id); const c = G.crates[p.crate];
   const ok = i === q.ans; let letter = null;
-  MV.stat(id, ok, ok ? null : {q: q.text, a: q.opts[q.ans], why: q.why});
+  MV.stat(id, ok, {q: q.text, a: q.opts[q.ans], chosen: q.opts[i] || 'Waktu Habis', why: q.why});
   if (ok && av) {
     const ts = G.teams[av.team];
     const need = MV.H.word.split('');
@@ -338,6 +664,67 @@ function finish() {
   const teams = G.teams.map((o, t) => ({team: t, score: o.score, vals: []})).sort((a, b) => b.score - a.score);
   MV.finish({title: 'Kepingan Kata Selesai!', teams});
 }
+</script>
+
+<!-- Pop-up Soal Tebak Kata Ronde -->
+<div id="roundClueModal" class="hidden">
+  <div class="rcm-content">
+    <button type="button" class="rcm-close-x" onclick="window.closeRoundClueModal()" title="Tutup Pop-up">✕</button>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-right:36px;">
+      <span class="rcm-badge" id="rcmBadge">
+        🧩 SOAL TEBAK KATA · RONDE 1 DARI 3
+      </span>
+    </div>
+
+    <div class="rcm-clue-box">
+      <div class="rcm-clue-label">💡 Petunjuk Soal yang Harus Ditebak:</div>
+      <div class="rcm-clue-text" id="rcmClueText">...</div>
+    </div>
+
+    <div style="text-align:center;margin-bottom:14px;">
+      <div style="font-size:0.75rem;font-weight:800;color:#cbd5e1;margin-bottom:6px;">
+        🎯 PANJANG KATA RAHASIA (<span id="rcmLen" style="color:#38bdf8;font-weight:900;">0</span> HURUF):
+      </div>
+      <div class="rcm-slots-wrap" id="rcmSlots"></div>
+    </div>
+
+    <div class="rcm-steps">
+      <div style="font-weight:800;color:#fde047;margin-bottom:3px;">📍 Cara Mengerjakan Soal:</div>
+      <div>1. Buka <b>Peti Soal</b> (📦) di tengah taman untuk mengambil huruf.</div>
+      <div>2. Bawa balok huruf ke <b>Markas Kelompokmu</b>.</div>
+      <div>3. Susun di papan markas menjadi kata rahasia yang tepat!</div>
+    </div>
+
+    <button type="button" class="rcm-btn-start" onclick="window.closeRoundClueModal()">
+      <span>🚀 Siap, Mulai Mengerjakan Soal!</span>
+    </button>
+  </div>
+</div>
+
+<!-- Floating Button untuk membuka pop-up soal kapan saja -->
+<button type="button" id="floatSoalBtn" onclick="window.openRoundClueModal && window.openRoundClueModal(true)" title="Buka Pop-up Soal Tebak Kata">
+  <span>💡</span> <span>Buka Soal</span>
+</button>
+
+<!-- Pemberitahuan Teman Kelompok Sedang Menjawab Soal di Peti -->
+<div id="teammateQuizNotice" class="hidden"></div>
+
+<script>
+  // Event listeners untuk pop-up modal soal tebak kata
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      window.closeRoundClueModal();
+    }
+  });
+
+  const rcmOverlay = document.getElementById('roundClueModal');
+  if (rcmOverlay) {
+    rcmOverlay.addEventListener('click', (e) => {
+      if (e.target === rcmOverlay) {
+        window.closeRoundClueModal();
+      }
+    });
+  }
 </script>
 
 <!-- Host Leaderboard & Controls -->

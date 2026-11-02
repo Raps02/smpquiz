@@ -106,11 +106,12 @@ class UiViewsTest extends TestCase
         $response->assertSee('Format Kuis');
         $response->assertSee('Taman Bermain Kuis 2D');
         $response->assertSee('Labirin Kuis 2D');
-        $response->assertSee('Among Us: Task to Quiz');
         $response->assertSee('Block Blast');
+        $response->assertSee('Petualangan Sekolah 2D');
         $response->assertSee('Arena Zona Kelompok');
         $response->assertSee(route('game.preview', ['game' => 'kuis', 'mode' => 'individu']));
         $response->assertSee(route('game.preview', ['game' => 'kuis', 'mode' => 'kelompok']));
+        $response->assertDontSee('Among Us: Task to Quiz');
         $response->assertDontSee('Merge & Harvest');
         $response->assertDontSee('Cat Them All');
         $response->assertDontSee('Night Lake');
@@ -135,12 +136,17 @@ class UiViewsTest extends TestCase
     {
         $this->get('/game/preview/taman-bermain')->assertStatus(200);
         $this->get('/game/preview/labirin')->assertStatus(200);
-        $this->get('/game/preview/among-us')->assertStatus(200);
         $this->get('/game/preview/block_blast')->assertStatus(200);
+        $this->get('/game/preview/rpg_sekolah')->assertStatus(200);
         $this->get('/game/preview/arena')->assertStatus(200);
         $this->get('/game/preview/rebut')->assertStatus(200);
         $this->get('/game/preview/kata')->assertStatus(200);
         $this->get('/game/preview/estafet')->assertStatus(200);
+        $this->get('/game/preview/balap_lari')->assertStatus(200);
+        $this->get('/game/preview/lantai_runtuh')->assertStatus(200);
+        $this->get('/game/preview/tower_jump')->assertStatus(200);
+        $this->get('/game/preview/benteng_kuis')->assertStatus(200);
+        $this->get('/game/preview/ular_tangga')->assertStatus(200);
         $this->get('/game/preview/kuis')->assertStatus(200);
         $this->get('/game/preview/kuis?mode=individu')->assertStatus(200)->assertSee('Pentas Top 5 On Stage');
         $this->get('/game/preview/kuis?mode=kelompok')->assertStatus(200)->assertSee('Garuda');
@@ -303,18 +309,17 @@ class UiViewsTest extends TestCase
     }
 
     /**
-     * Test Unity Game Arena page renders successfully.
+     * Test games arena redirect to games index successfully.
      */
     public function test_unity_game_arena_page_renders_successfully(): void
     {
         $response = $this->actingAs($this->teacher)->get('/games/arena');
-        $response->assertStatus(200);
-        $response->assertSee('Arena Game Unity 3D');
-        $response->assertSee('webgl-build.loader.js');
+        $response->assertStatus(302);
+        $response->assertRedirect(route('games.index'));
 
         $playResponse = $this->actingAs($this->teacher)->get('/games/play');
-        $playResponse->assertStatus(200);
-        $playResponse->assertSee('Arena Game Unity 3D');
+        $playResponse->assertStatus(302);
+        $playResponse->assertRedirect(route('games.index'));
     }
 
     /**
@@ -538,125 +543,6 @@ class UiViewsTest extends TestCase
     }
 
     /**
-     * Test Among Us game preview renders successfully.
-     */
-    public function test_among_us_preview_renders_successfully(): void
-    {
-        $response = $this->get('/game/preview/among-us');
-
-        $response->assertStatus(200);
-        $response->assertSee('Among Us: Task to Quiz');
-        $response->assertSee('gameCanvas');
-        $response->assertSee('taskProgressBar');
-        $response->assertSee('TOTAL TASKS COMPLETED');
-        $response->assertSee('dpadContainer');
-        $response->assertSee('btnUseTask');
-    }
-
-    /**
-     * Test Games Index lists Among Us as individual game.
-     */
-    public function test_games_index_lists_among_us_card(): void
-    {
-        $response = $this->actingAs($this->teacher)->get('/games');
-
-        $response->assertStatus(200);
-        $response->assertSee('Among Us: Task to Quiz');
-        $response->assertSee('data-key="among_us"', false);
-    }
-
-    /**
-     * Test Among Us submit task endpoint updates progress and damages boss.
-     */
-    public function test_among_us_submit_task_updates_progress_and_boss_hp(): void
-    {
-        $session = GameSession::where('room_code', '682910')->first();
-        $this->assertNotNull($session);
-
-        $response = $this->postJson("/game/{$session->room_code}/submit-task", [
-            'task_id' => 'task_1',
-            'student_name' => 'Ahmad Test',
-            'color' => 'cyan',
-            'is_correct' => true,
-            'points' => 100,
-        ]);
-
-        $response->assertStatus(200);
-        $response->assertJson([
-            'success' => true,
-            'completed_tasks' => 1,
-        ]);
-        $this->assertLessThanOrEqual(100, $response->json('boss_hp'));
-    }
-
-    /**
-     * Test Among Us sync progress returns real-time game state.
-     */
-    public function test_among_us_sync_progress_returns_realtime_state(): void
-    {
-        $session = GameSession::where('room_code', '682910')->first();
-        $this->assertNotNull($session);
-
-        $response = $this->getJson("/game/{$session->room_code}/sync-progress");
-
-        $response->assertStatus(200);
-        $response->assertJsonStructure([
-            'success',
-            'completed_tasks',
-            'total_target_tasks',
-            'progress_pct',
-            'boss_hp',
-            'sabotage',
-            'emergency_meeting',
-            'participants',
-        ]);
-    }
-
-    /**
-     * Test Among Us sabotage trigger and resolve flow.
-     */
-    public function test_among_us_sabotage_trigger_and_resolve(): void
-    {
-        $session = GameSession::where('room_code', '682910')->first();
-        $this->assertNotNull($session);
-
-        $triggerResp = $this->postJson("/game/{$session->room_code}/trigger-sabotage", [
-            'type' => 'O2_DEPLETION',
-            'duration' => 45,
-        ]);
-        $triggerResp->assertStatus(200);
-        $triggerResp->assertJson(['success' => true]);
-
-        $syncResp = $this->getJson("/game/{$session->room_code}/sync-progress");
-        $this->assertTrue($syncResp->json('sabotage.active'));
-
-        $resolveResp = $this->postJson("/game/{$session->room_code}/resolve-sabotage");
-        $resolveResp->assertStatus(200);
-        $resolveResp->assertJson(['success' => true]);
-
-        $syncAfterResp = $this->getJson("/game/{$session->room_code}/sync-progress");
-        $this->assertFalse($syncAfterResp->json('sabotage.active'));
-    }
-
-    /**
-     * Test Among Us emergency meeting trigger.
-     */
-    public function test_among_us_emergency_meeting_trigger(): void
-    {
-        $session = GameSession::where('room_code', '682910')->first();
-        $this->assertNotNull($session);
-
-        $meetingResp = $this->postJson("/game/{$session->room_code}/emergency-meeting", [
-            'caller' => 'Guru Penguji',
-        ]);
-        $meetingResp->assertStatus(200);
-        $meetingResp->assertJson(['success' => true, 'called_by' => 'Guru Penguji']);
-
-        $syncResp = $this->getJson("/game/{$session->room_code}/sync-progress");
-        $this->assertTrue($syncResp->json('emergency_meeting.active'));
-    }
-
-    /**
      * Test exit button directs to games catalog for authenticated user and landing page for guests.
      */
     public function test_game_exit_button_redirects_correctly_based_on_authentication(): void
@@ -700,10 +586,10 @@ class UiViewsTest extends TestCase
     {
         $session = GameSession::create([
             'user_id' => $this->teacher->id,
-            'quiz_title' => 'Among Us Quiz IPA',
+            'quiz_title' => 'Taman Bermain Quiz IPA',
             'room_code' => '778899',
             'session_type' => 'game',
-            'game_key' => 'among_us',
+            'game_key' => 'taman_bermain',
             'status' => 'playing',
         ]);
 
@@ -822,5 +708,86 @@ class UiViewsTest extends TestCase
         $response->assertSee('TARGET_CLEARS_FOR_QUIZ = 10', false);
         $response->assertSee('Soal Uji Pemahaman');
         $response->assertSee('boardGrid');
+    }
+
+    /**
+     * Test 2D Game preview pages render successfully with quiz integration.
+     */
+    public function test_2d_games_preview_pages_render_successfully(): void
+    {
+        $previewKeys = [
+            'rpg_sekolah' => 'Petualangan Sekolah 2D',
+            'taman_bermain' => 'Taman Petualangan',
+            'labirin' => 'Labirin Kuis',
+            'block_blast' => 'Block Blast',
+        ];
+
+        foreach ($previewKeys as $key => $title) {
+            $resp = $this->get("/game/preview/{$key}");
+            $resp->assertStatus(200);
+            $resp->assertSee($title);
+        }
+    }
+
+    /**
+     * Test student playing 2D game session renders successfully with questions.
+     */
+    public function test_2d_game_session_play_renders_successfully(): void
+    {
+        $session = GameSession::create([
+            'user_id' => $this->teacher->id,
+            'room_code' => '334455',
+            'quiz_title' => 'Kuis Sains 2D',
+            'session_type' => 'game',
+            'game_key' => 'rpg_sekolah',
+            'status' => 'playing',
+        ]);
+
+        $response = $this->withSession([
+            'room_code' => $session->room_code,
+            'student_name' => 'Budi Gamer',
+        ])->get("/game/{$session->room_code}/play");
+
+        $response->assertStatus(200);
+        $response->assertSee('Petualangan Sekolah 2D');
+        $response->assertSee('Budi Gamer');
+    }
+
+    /**
+     * Test games catalog displays native games.
+     */
+    public function test_games_catalog_displays_native_games(): void
+    {
+        $response = $this->actingAs($this->teacher)->get('/games');
+        $response->assertStatus(200);
+        $response->assertSee('Petualangan Sekolah 2D');
+        $response->assertSee('Taman Bermain Kuis 2D');
+        $response->assertSee('Labirin Kuis 2D');
+        $response->assertSee('Block Blast');
+        $response->assertSee('Ular Tangga Kuis');
+    }
+
+    /**
+     * Test Ular Tangga game session play renders successfully.
+     */
+    public function test_ular_tangga_game_session_play_renders_successfully(): void
+    {
+        $session = GameSession::create([
+            'user_id' => $this->teacher->id,
+            'room_code' => '998877',
+            'quiz_title' => 'Kuis Ular Tangga Edukasi',
+            'session_type' => 'game',
+            'game_key' => 'ular_tangga',
+            'status' => 'playing',
+        ]);
+
+        $response = $this->withSession([
+            'room_code' => $session->room_code,
+            'student_name' => 'Siswa Juara',
+        ])->get("/game/{$session->room_code}/play");
+
+        $response->assertStatus(200);
+        $response->assertSee('Ular Tangga Kuis');
+        $response->assertSee('Siswa Juara');
     }
 }

@@ -123,14 +123,17 @@ function normalize(q) {
     });
   }
   let ans = q.jawaban ?? q.answer ?? q.kunci ?? 0;
-  if (correctFromOpts >= 0 && (ans === 0 || ans === undefined)) {
+  if (correctFromOpts >= 0) {
     ans = correctFromOpts;
   } else if (typeof ans === 'string') {
     const i = opts.indexOf(ans);
     if (i >= 0) ans = i;
     else if (/^[A-Ea-e]$/.test(ans.trim())) ans = 'ABCDE'.indexOf(ans.trim().toUpperCase());
     else ans = parseInt(ans, 10) || 0;
+  } else {
+    ans = parseInt(ans, 10) || 0;
   }
+  if (ans < 0) ans = 0;
   return {text, opts, ans, hint: q.petunjuk ?? q.hint ?? '', why: q.pembahasan ?? q.explanation ?? ''};
 }
 MV.normalizeQ = normalize;
@@ -152,10 +155,19 @@ MV.loadQuestions = async () => {
     } catch (e) {}
     MV.toast('⚠️ Soal dari server gagal dimuat, memakai soal contoh.');
   }
-  QALL = MV.DEFAULT_QUESTIONS.map(normalize);
+  QALL = (MV.DEFAULT_QUESTIONS || []).map(normalize);
 };
-MV.nextQ = () => { if (!QPOOL.length) QPOOL = MV.shuffle([...QALL]); return QPOOL.pop(); };
-MV.publicQ = q => ({text: q.text, opts: q.opts, hint: q.hint});   // tanpa kunci jawaban
+MV.nextQ = () => {
+  if (!QPOOL.length) {
+    if (!QALL || !QALL.length) {
+      QALL = (MV.DEFAULT_QUESTIONS || []).map(normalize);
+    }
+    QPOOL = MV.shuffle([...QALL]);
+  }
+  const item = QPOOL.pop();
+  return item || (QALL && QALL[0]) || normalize(MV.DEFAULT_QUESTIONS[0]);
+};
+MV.publicQ = q => ({text: q ? q.text : '', opts: q ? q.opts : [], hint: q ? q.hint : ''});   // tanpa kunci jawaban
 
 /* ---------------- ASSET ---------------- */
 const IMG = {}; MV.IMG = IMG;
@@ -448,8 +460,13 @@ MV.pushState = () => { stateDirty = true; };
 /* ---------------- STATISTIK SISWA (host) ---------------- */
 MV.stat = (id, ok, info) => {
   const av = MV.avatars.get(id); if (!av) return;
-  const s = MV.G.stats[id] = MV.G.stats[id] || {name: av.name, team: av.team, ok: 0, total: 0, bot: !!av.bot, wrong: []};
-  s.total++; if (ok) s.ok++; else if (info) s.wrong.push(info);
+  const s = MV.G.stats[id] = MV.G.stats[id] || {name: av.name, team: av.team, ok: 0, total: 0, bot: !!av.bot, wrong: [], answers: []};
+  s.total++; if (ok) s.ok++;
+  if (info) {
+    if (!ok) s.wrong.push(info);
+    s.answers = s.answers || [];
+    s.answers.push(Object.assign({ ok }, info));
+  }
 };
 
 /* ---------------- HUD ---------------- */
@@ -569,8 +586,14 @@ MV.quiz = {
     if (!this.isOpen) return;
     this.lock();
     const btns = $('quizRoot').querySelectorAll('.opt');
-    btns.forEach((b, j) => { if (j === ans) b.classList.add('ok'); else if (j === this.picked) b.classList.add('bad'); else b.classList.add('off'); });
-    $('qFb').innerHTML = `<div class="fb ${ok === null ? 'info' : ok ? 'ok' : 'bad'}">${msg}</div>`;
+    btns.forEach((b, j) => {
+      if (j === this.picked) {
+        b.classList.add(ok ? 'ok' : 'bad');
+      } else {
+        b.classList.add('off');
+      }
+    });
+    $('qFb').innerHTML = `<div class="fb ${ok === null ? 'info' : ok ? 'ok' : 'info'}">${msg}</div>`;
     ok ? MV.sfx.good() : ok === false && MV.sfx.bad();
     $('qCancelRow')?.remove();
     $('qRow').classList.remove('hidden'); $('qClose').onclick = () => this.close();
@@ -731,7 +754,28 @@ function showResult(res) {
     <details ${MV.spectator ? 'open' : ''}><summary style="cursor:pointer;font-weight:800;margin:6px 0">📋 Kontribusi per siswa</summary>
       <table class="res"><tr><th>Siswa</th><th>Kelompok</th><th class="n">Benar</th><th class="n">Dijawab</th><th class="n">Akurasi</th></tr>
       ${studs.map(s => `<tr${s.id === MV.meId ? ' style="background:rgba(251,191,36,.1)"' : ''}><td>${MV.esc(s.name)}${s.bot ? ' <span style="color:#64748b">(bot)</span>' : ''}</td><td style="color:${MV.TEAMS[s.team].color}">${MV.TEAMS[s.team].name}</td><td class="n">${s.ok}</td><td class="n">${s.total}</td><td class="n">${s.total ? Math.round(s.ok / s.total * 100) : 0}%</td></tr>`).join('')}</table></details>
-    ${(() => { const mineS = studs.find(s => s.id === MV.meId); return mineS && mineS.wrong && mineS.wrong.length ? `<div style="font-weight:800;margin-top:8px">📚 Yuk pelajari lagi:</div>${mineS.wrong.map(w => `<div class="fb bad" style="margin-top:6px">${MV.esc(w.q)}<br>Jawaban benar: <b>${MV.esc(w.a)}</b>${w.why ? `<br><span style="font-weight:600">${MV.esc(w.why)}</span>` : ''}</div>`).join('')}` : ''; })()}
+    ${(() => {
+      const mineS = studs.find(s => s.id === MV.meId);
+      const items = (mineS && (mineS.answers?.length ? mineS.answers : mineS.wrong)) || [];
+      return items.length ? `
+        <div style="font-weight:800;margin-top:10px;margin-bottom:4px;color:#fbbf24;display:flex;align-items:center;gap:6px">
+          <span>📖</span><span>Pembahasan & Kunci Jawaban Lengkap:</span>
+        </div>
+        <div style="max-height:170px;overflow-y:auto;text-align:left;display:flex;flex-direction:column;gap:6px;padding-right:4px">
+          ${items.map((w, idx) => `
+            <div class="fb ${w.ok ? 'ok' : 'bad'}" style="margin:0;font-size:0.82rem;padding:8px 10px;border-radius:10px">
+              <div style="display:flex;justify-content:space-between;align-items:start;gap:6px">
+                <b>#${idx + 1}. ${MV.esc(w.q)}</b>
+                <span style="font-size:0.72rem;padding:2px 6px;border-radius:6px;font-weight:800;background:${w.ok ? 'rgba(74,222,128,0.2)' : 'rgba(248,113,113,0.2)'}">${w.ok ? '✓ BENAR' : '✗ SALAH'}</span>
+              </div>
+              ${w.chosen ? `<div style="font-size:0.78rem;color:#cbd5e1;margin-top:2px">Jawabanmu: <b>${MV.esc(w.chosen)}</b></div>` : ''}
+              <div style="font-size:0.78rem;color:#4ade80">Kunci Benar: <b>${MV.esc(w.a)}</b></div>
+              ${w.why ? `<div style="font-size:0.75rem;color:#94a3b8;margin-top:2px;font-style:italic">Pembahasan: ${MV.esc(w.why)}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
+    })()}
     <div class="brow"><button class="btn ghost" id="rLobby">🏠 Lobby</button>${MV.isHost ? '<button class="btn ghost" id="rCsv">⬇️ Unduh CSV</button>' : ''}<button class="btn" id="rAgain">🔁 Main Lagi</button></div>
   </div></div>`;
   $('rLobby').onclick = () => location.href = MV.cfg.lobbyUrl;

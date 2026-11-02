@@ -1079,12 +1079,27 @@
 
             allOptionBtns.forEach(b => b.disabled = true);
 
+            let opts = [];
+            if (Array.isArray(qData.options) && qData.options.length > 0) {
+                opts = qData.options.map(o => typeof o === 'object' && o !== null ? (o.teks || o.text || '') : String(o));
+            } else if (Array.isArray(qData.pilihan)) {
+                opts = qData.pilihan.map(p => typeof p === 'object' && p !== null ? (p.teks || p.text || '') : String(p));
+            }
+            this.answersHistory = this.answersHistory || [];
+            this.answersHistory.push({
+                question: qData.pertanyaan || qData.question || qData.soal || `Pos #${station.number}`,
+                isCorrect: isCorrect,
+                selectedOption: opts[selectedIdx] ?? `Pilihan ${selectedIdx + 1}`,
+                correctKey: opts[correctIdx] ?? 'Kunci Terverifikasi',
+                explanation: qData.pembahasan || qData.explanation || 'Tantangan pos petualangan telah tercatat.'
+            });
+
             if (isCorrect) {
                 this.player.correctCount++;
                 clickedBtn.classList.add('correct');
                 feedbackBox.className = 'quiz-feedback-box correct';
                 feedbackBox.style.display = 'flex';
-                feedbackText.textContent = 'Jawabanmu TEPAT! Pos berhasil dituntaskan! 🎉';
+                feedbackText.textContent = 'Jawaban tersimpan! Pos berhasil dituntaskan! 🎉 (Kunci & pembahasan ada di akhir permainan)';
                 feedbackIcon.className = 'bi bi-check-circle-fill text-success fs-5';
 
                 audioGame.playCorrect();
@@ -1111,21 +1126,57 @@
                 clickedBtn.classList.add('wrong');
                 feedbackBox.className = 'quiz-feedback-box wrong';
                 feedbackBox.style.display = 'flex';
-                feedbackText.textContent = 'Jawaban kurang tepat. Coba telaah lagi pos ini nanti!';
+                feedbackText.textContent = 'Jawaban tersimpan (+0 poin). Kunci & pembahasan lengkap dapat dilihat di akhir permainan.';
                 feedbackIcon.className = 'bi bi-x-circle-fill text-danger fs-5';
 
                 audioGame.playWrong();
                 this.player.streak = 0;
                 this.triggerEmote('ide');
 
+                // Loloskan tanpa nilai (Tandai pos selesai, jangan ditambah poin)
+                this.player.solvedStations.add(station.index);
+                station.isSolved = true;
+
+                this.updateScoreHud();
+                this.updatePillsHud();
+                this.syncProgressToBackend();
+
                 setTimeout(() => {
                     this.closeQuizModal();
-                }, 2200);
+                    if (this.player.solvedStations.size >= this.stations.length) {
+                        this.triggerVictory();
+                    }
+                }, 2000);
             }
         }
 
         handleQuizTimeout(station) {
             this.player.attemptsCount++;
+            const qData = station.questionData || {};
+            let opts = [];
+            if (Array.isArray(qData.options) && qData.options.length > 0) {
+                opts = qData.options.map(o => typeof o === 'object' && o !== null ? (o.teks || o.text || '') : String(o));
+            } else if (Array.isArray(qData.pilihan)) {
+                opts = qData.pilihan.map(p => typeof p === 'object' && p !== null ? (p.teks || p.text || '') : String(p));
+            }
+            let correctIdx = 0;
+            if (typeof qData.jawaban === 'number') correctIdx = qData.jawaban;
+            else if (typeof qData.answer === 'number') correctIdx = qData.answer;
+            else if (typeof qData.correct_answer === 'number') correctIdx = qData.correct_answer;
+            else if (Array.isArray(qData.pilihan)) {
+                const f = qData.pilihan.findIndex(p => p.benar || p.is_correct);
+                if (f >= 0) correctIdx = f;
+            }
+
+            this.answersHistory = this.answersHistory || [];
+            this.answersHistory.push({
+                question: qData.pertanyaan || qData.question || qData.soal || `Pos #${station.number}`,
+                isCorrect: false,
+                selectedOption: 'Waktu Habis',
+                correctKey: opts[correctIdx] ?? 'Kunci Terverifikasi',
+                explanation: qData.pembahasan || qData.explanation || 'Tantangan pos petualangan telah tercatat.'
+            });
+
             const feedbackBox = document.getElementById('quizFeedbackBox');
             const feedbackText = document.getElementById('quizFeedbackText');
             const feedbackIcon = document.getElementById('quizFeedbackIcon');
@@ -1133,12 +1184,23 @@
             document.querySelectorAll('.quiz-option-btn').forEach(b => b.disabled = true);
             feedbackBox.className = 'quiz-feedback-box wrong';
             feedbackBox.style.display = 'flex';
-            feedbackText.textContent = 'Waktu habis untuk pos ini!';
+            feedbackText.textContent = 'Waktu habis (+0 poin). Kunci & pembahasan lengkap dapat dilihat di akhir permainan.';
             feedbackIcon.className = 'bi bi-hourglass-bottom text-warning fs-5';
 
             audioGame.playWrong();
+
+            // Loloskan pos tanpa nilai
+            this.player.solvedStations.add(station.index);
+            station.isSolved = true;
+            this.updateScoreHud();
+            this.updatePillsHud();
+            this.syncProgressToBackend();
+
             setTimeout(() => {
                 this.closeQuizModal();
+                if (this.player.solvedStations.size >= this.stations.length) {
+                    this.triggerVictory();
+                }
             }, 1800);
         }
 
@@ -1154,7 +1216,7 @@
             this.roomStatusTimer = setInterval(async () => {
                 if (this.gameFinished) return;
                 try {
-                    const response = await fetch(`/api/room/${ROOM_DATA.code}/status`);
+                    const response = await fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/status`);
                     if (!response.ok) return;
                     const data = await response.json();
                     if (data.status === 'finished') {
@@ -1175,6 +1237,15 @@
             // Tutup modal kuis jika sedang aktif
             this.closeQuizModal();
 
+            if (!IS_HOST) {
+                if (typeof window.showSessionClosedModal === 'function') {
+                    window.showSessionClosedModal(3);
+                } else {
+                    window.location.href = "{{ url('/') }}";
+                }
+                return;
+            }
+
             // Ubah teks judul dan deskripsi modal statistik akhir
             const victoryTitle = document.getElementById('victoryModalTitle');
             const victoryDesc = document.getElementById('victoryModalDesc');
@@ -1186,7 +1257,7 @@
 
         syncProgressToBackend() {
             const solvedCount = this.player.solvedStations.size;
-            fetch(`/api/room/${ROOM_DATA.code}/progress`, {
+            fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/sync-progress`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1227,6 +1298,31 @@
             if (this.roomStatusTimer) clearInterval(this.roomStatusTimer);
             audioGame.playVictory();
 
+            const totalStations = this.stations.length;
+            const solvedCount = this.player.solvedStations.size;
+            const acc = this.player.attemptsCount > 0 
+                ? Math.round((this.player.correctCount / this.player.attemptsCount) * 100) 
+                : (solvedCount > 0 ? 100 : 0);
+
+            if (!IS_HOST && typeof window.showStudentEvaluationModal === 'function') {
+                window.showStudentEvaluationModal({
+                    score: this.player.score,
+                    totalQuestions: totalStations,
+                    correctCount: solvedCount,
+                    rank: 1,
+                    totalStudents: (this.classmates?.length || 0) + 1,
+                    studentName: CURRENT_PLAYER_NAME,
+                    answers: (this.answersHistory && this.answersHistory.length > 0) ? this.answersHistory : this.stations.map((st, idx) => ({
+                        question: st.questionData?.pertanyaan || st.questionData?.question || `Pos #${idx + 1}`,
+                        isCorrect: st.isSolved,
+                        selectedOption: st.isSolved ? 'Berhasil Dipecahkan' : 'Belum Selesai',
+                        correctKey: st.questionData?.kunci || 'Kunci Terverifikasi',
+                        explanation: st.questionData?.pembahasan || st.questionData?.explanation || 'Tantangan pos petualangan telah tercatat.'
+                    }))
+                });
+                return;
+            }
+
             const duration = 3.5 * 1000;
             const end = Date.now() + duration;
 
@@ -1240,12 +1336,6 @@
             const scoreVal = document.getElementById('victoryFinalScore');
             const answeredVal = document.getElementById('victoryTotalAnswered');
             const accVal = document.getElementById('victoryAccuracy');
-
-            const totalStations = this.stations.length;
-            const solvedCount = this.player.solvedStations.size;
-            const acc = this.player.attemptsCount > 0 
-                ? Math.round((this.player.correctCount / this.player.attemptsCount) * 100) 
-                : (solvedCount > 0 ? 100 : 0);
 
             if (scoreVal) scoreVal.textContent = this.player.score;
             if (answeredVal) answeredVal.textContent = `${solvedCount}/${totalStations}`;

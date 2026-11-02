@@ -9,9 +9,12 @@
             </div>
             <div class="player-info-text">
                 <div class="player-name">{{ $playerName }}</div>
-                <div class="room-badge">
+                <div class="room-badge flex items-center gap-1">
                     <span class="live-dot"></span>
                     <span>{{ $room->code }} &bull; {{ $room->title }}</span>
+                    @if(!empty($room->sub_rooms_enabled) && !empty($room->arena_id))
+                        <span style="background:rgba(6,182,212,0.25);color:#67e8f9;border:1px solid rgba(6,182,212,0.5);font-size:10px;padding:1px 5px;border-radius:4px;font-weight:800;margin-left:4px;">Arena {{ $room->arena_id }}</span>
+                    @endif
                 </div>
             </div>
         </div>
@@ -35,19 +38,20 @@
 
         <!-- Right Stats & Actions -->
         <div class="hud-glass-panel hud-interactive stats-hud">
+            @if(empty($isHost))
             <div class="score-badge-box">
                 <img src="{{ asset('asset-taman-kuis/3x/ui/ikon_bintang.png') }}" width="22" height="22" style="image-rendering:pixelated;">
                 <span id="scoreDisplay">0</span>
             </div>
+            @else
+            <span id="scoreDisplay" style="display:none;">0</span>
+            @endif
             <button class="hud-icon-btn" id="btnToggleAudio" title="Suara Nyala/Mati">
                 <i class="bi bi-volume-up-fill" id="audioIcon"></i>
             </button>
             <button class="hud-icon-btn" id="btnToggleFullscreen" title="Layar Penuh">
                 <i class="bi bi-arrows-fullscreen"></i>
             </button>
-            <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="hud-icon-btn text-danger" title="{{ Auth::check() ? 'Kembali ke Katalog Game' : 'Keluar ke Beranda' }}" onclick="return confirm('Apakah kamu yakin ingin keluar dari permainan?');">
-                <i class="bi bi-box-arrow-right"></i>
-            </a>
         </div>
     </div>
 

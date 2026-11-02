@@ -2,13 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\QuizControlEvent;
 use App\Models\GameSession;
 use App\Models\Quiz;
+use App\Models\QuizPicture;
 use App\Models\SessionParticipant;
+use App\Services\Games\GuessPic\GuessPicEngine;
+use App\Services\Games\GuessPic\TileService;
+use App\Services\Games\GuessQuiz\GuessQuizEngine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -127,35 +135,47 @@ class StudentGameController extends Controller
             ], 422);
         }
 
-        // Cek apakah siswa masuk kembali dengan nama yang sama di sesi ini
+        // Cek apakah ada peserta lain dengan nama yang sama di sesi ini
         $existingParticipant = SessionParticipant::where('game_session_id', $session->id)
             ->where('student_name', trim($validated['student_name']))
             ->first();
 
         if ($existingParticipant) {
-            // Pulihkan session participant lama siswa tersebut agar nilai dan progres bermain berlanjut
-            if (! empty($validated['avatar'])) {
-                $existingParticipant->update(['avatar' => $validated['avatar']]);
-            }
+            $currentSessionParticipantId = session('participant_id');
 
-            session([
-                'participant_id' => $existingParticipant->id,
-                'room_code' => $session->room_code,
-                'student_name' => $existingParticipant->student_name,
-                'avatar' => $existingParticipant->avatar,
-                'player_team' => $existingParticipant->team,
-            ]);
+            // Hanya izinkan reconnect jika sesi browser saat ini memang milik partisipan tersebut
+            if ($currentSessionParticipantId && (int) $currentSessionParticipantId === (int) $existingParticipant->id) {
+                if (! empty($validated['avatar'])) {
+                    $existingParticipant->update(['avatar' => $validated['avatar']]);
+                }
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Selamat datang kembali, '.$existingParticipant->student_name.'! Sesi bermainmu dilanjutkan.',
-                'data' => [
-                    'id' => $existingParticipant->id,
+                session([
+                    'participant_id' => $existingParticipant->id,
+                    'room_code' => $session->room_code,
                     'student_name' => $existingParticipant->student_name,
                     'avatar' => $existingParticipant->avatar,
-                    'team' => $existingParticipant->team,
-                ],
-            ]);
+                    'player_team' => $existingParticipant->team,
+                    'arena_id' => $existingParticipant->arena_id ?? 1,
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Selamat datang kembali, '.$existingParticipant->student_name.'! Sesi bermainmu dilanjutkan.',
+                    'data' => [
+                        'id' => $existingParticipant->id,
+                        'student_name' => $existingParticipant->student_name,
+                        'avatar' => $existingParticipant->avatar,
+                        'team' => $existingParticipant->team,
+                        'arena_id' => $existingParticipant->arena_id ?? 1,
+                    ],
+                ]);
+            }
+
+            // Cegah pengambilalihan akun / peniruan nama oleh browser atau siswa lain
+            return response()->json([
+                'success' => false,
+                'message' => 'Nama "'.$validated['student_name'].'" sudah digunakan oleh siswa lain di ruangan ini. Silakan gunakan nama lain atau tambahkan inisial.',
+            ], 422);
         }
 
         $groupDivision = $session->settings['group_division'] ?? null;
@@ -173,13 +193,45 @@ class StudentGameController extends Controller
             }
         }
 
+        // Sub-Room / Multi-Arena Auto-Balancing (Dihitung dari jumlah murid di lobi)
+        $settings = $session->settings ?? [];
+        $isAutoArena = (bool) ($settings['auto_arena'] ?? true);
+        $subRoomsEnabled = (bool) ($settings['sub_rooms_enabled'] ?? false);
+        $subRoomsCount = max(1, min(4, (int) ($settings['sub_rooms_count'] ?? 1)));
+
+        if ($isAutoArena) {
+            $currentCount = SessionParticipant::where('game_session_id', $session->id)->count();
+            $autoArenas = SessionController::calculateAutoArenasCount($currentCount + 1);
+            if ($autoArenas > 1) {
+                $subRoomsEnabled = true;
+                $subRoomsCount = $autoArenas;
+                if (($settings['sub_rooms_count'] ?? 1) !== $subRoomsCount || ! ($settings['sub_rooms_enabled'] ?? false)) {
+                    $settings['sub_rooms_enabled'] = true;
+                    $settings['sub_rooms_count'] = $subRoomsCount;
+                    $session->update(['settings' => $settings]);
+                }
+            }
+        }
+
+        $arenaId = 1;
+        if ($subRoomsEnabled && $subRoomsCount > 1) {
+            $arenaCounts = [];
+            for ($a = 1; $a <= $subRoomsCount; $a++) {
+                $arenaCounts[$a] = SessionParticipant::where('game_session_id', $session->id)->where('arena_id', $a)->count();
+            }
+            asort($arenaCounts);
+            $arenaId = (int) array_key_first($arenaCounts);
+        }
+
         // Simpan ke database
         $participant = SessionParticipant::create([
             'game_session_id' => $session->id,
             'student_name' => trim($validated['student_name']),
             'avatar' => $validated['avatar'],
             'score' => 0,
+            'total_time' => 0.0,
             'team' => $teamNumber ?? 0,
+            'arena_id' => $arenaId,
         ]);
 
         // Simpan ke session browser siswa
@@ -189,6 +241,7 @@ class StudentGameController extends Controller
             'student_name' => $participant->student_name,
             'avatar' => $participant->avatar,
             'player_team' => $participant->team,
+            'arena_id' => $participant->arena_id,
         ]);
 
         return response()->json([
@@ -262,7 +315,11 @@ class StudentGameController extends Controller
             'is_locked' => $session->is_locked,
             'mode' => $session->mode,
             'group_division' => $groupDivision,
+            'sub_rooms_enabled' => (bool) ($settings['sub_rooms_enabled'] ?? false),
+            'sub_rooms_count' => (int) ($settings['sub_rooms_count'] ?? 1),
             'my_team' => $myParticipant?->team,
+            'my_arena' => $myParticipant?->arena_id ?? session('arena_id', 1),
+            'sudden_death' => $settings['sudden_death'] ?? ['is_active' => false, 'status' => 'idle'],
         ]);
     }
 
@@ -376,8 +433,16 @@ class StudentGameController extends Controller
             $participant = SessionParticipant::where('game_session_id', $session->id)->where('id', $participantId)->first();
         }
 
-        // Jika murid belum terdaftar (misal langsung buka link di incognito), daftarkan otomatis agar Reverb auth berfungsi
-        if (! $participant && ! Auth::check() && $session->exists) {
+        $isHost = Auth::check() && ((Auth::user()->role ?? '') === 'guru' || (Auth::user()->role ?? '') === 'admin');
+
+        // Jika ruangan terkunci dan bukan host, tolak akses langsung
+        if ($session->exists && $session->is_locked && ! $isHost) {
+            return redirect('/')
+                ->withErrors(['pin' => 'Ruangan kuis sedang dikunci oleh guru.']);
+        }
+
+        // Jika murid belum terdaftar dan sesi belum terkunci, daftarkan otomatis dengan nama default atau input
+        if (! $participant && ! $isHost && $session->exists) {
             $guestName = session('student_name') ?? $request->input('name') ?? 'Pemain Murid';
             $participant = SessionParticipant::create([
                 'game_session_id' => $session->id,
@@ -400,8 +465,12 @@ class StudentGameController extends Controller
 
         $playerName = $participant?->student_name ?? session('student_name') ?? $request->input('name') ?? (Auth::check() ? Auth::user()->name : 'Pemain Murid');
         $playerTeam = $participant?->team ?? session('player_team') ?? $request->integer('team', 1);
+        $playerArena = (int) ($participant?->arena_id ?? session('arena_id', 1));
         $questions = $this->resolveQuestions($session);
-        $isHost = Auth::check() && ((Auth::user()->role ?? '') === 'guru' || (Auth::user()->role ?? '') === 'admin');
+        // Sanitasi soal jika diakses oleh murid pada format kuis layar proyektor agar kunci jawaban tidak bocor
+        $questionsForView = ($isHost || ($session->session_type ?? 'kuis') === 'game')
+            ? $questions
+            : $this->sanitizeQuestionsForStudent($questions);
 
         $room = (object) [
             'code' => $session->room_code,
@@ -414,18 +483,22 @@ class StudentGameController extends Controller
             'game_theme' => $session->game_theme ?? 'taman_sekolah',
             'team_count' => 4,
             'team_size' => 5,
+            'arena_id' => $playerArena,
+            'sub_rooms_enabled' => (bool) ($session->settings['sub_rooms_enabled'] ?? false),
+            'sub_rooms_count' => (int) ($session->settings['sub_rooms_count'] ?? 1),
             'teacher_id' => $session->user_id ?? 1,
             'user_id' => $session->user_id ?? 1,
         ];
 
-        // Format Game (Murid bermain dalam game 2D)
+        // Format Game (Murid bermain dalam game 2D Native Web)
         if (($session->session_type ?? 'kuis') === 'game') {
             $gameKey = $session->game_key ?? 'taman_bermain';
 
+            // Format Game (Murid bermain dalam game 2D Native Web)
             if ($gameKey === 'taman_bermain') {
                 return view('game.taman-bermain', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'themeMode' => $session->game_theme ?? 'taman_sekolah',
                     'roomPlayers' => [],
@@ -433,19 +506,21 @@ class StudentGameController extends Controller
                 ]);
             }
 
-            if ($gameKey === 'labirin') {
-                return view('game.labirin', [
+            if ($gameKey === 'rpg_sekolah' || $gameKey === 'rpg-sekolah' || $gameKey === 'school_rpg' || $gameKey === 'school-rpg' || $gameKey === 'petualangan_sekolah') {
+                return view('game.rpg-sekolah', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
+                    'participant' => $participant,
+                    'initialScore' => $initialScore,
                     'isHost' => $isHost,
                 ]);
             }
 
-            if ($gameKey === 'among_us' || $gameKey === 'among-us') {
-                return view('game.among-us.index', [
+            if ($gameKey === 'labirin') {
+                return view('game.labirin', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'isHost' => $isHost,
                 ]);
@@ -454,7 +529,7 @@ class StudentGameController extends Controller
             if ($gameKey === 'block_blast' || $gameKey === 'block-blast') {
                 return view('game.block-blast', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'participant' => $participant,
                     'initialScore' => $initialScore,
@@ -465,7 +540,7 @@ class StudentGameController extends Controller
             if ($gameKey === 'arena') {
                 return view('game.kelompok.arena', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'player' => (object) ['team' => $playerTeam],
                     'isHost' => $isHost,
@@ -475,7 +550,7 @@ class StudentGameController extends Controller
             if ($gameKey === 'kelompok_labirin' || $gameKey === 'labirin_kelompok') {
                 return view('game.kelompok.labirin', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'player' => (object) ['team' => $playerTeam],
                     'isHost' => $isHost,
@@ -485,7 +560,7 @@ class StudentGameController extends Controller
             if ($gameKey === 'rebut') {
                 return view('game.kelompok.rebut', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'player' => (object) ['team' => $playerTeam],
                     'isHost' => $isHost,
@@ -495,7 +570,7 @@ class StudentGameController extends Controller
             if ($gameKey === 'kata') {
                 return view('game.kelompok.kata', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'player' => (object) ['team' => $playerTeam],
                     'isHost' => $isHost,
@@ -505,7 +580,7 @@ class StudentGameController extends Controller
             if ($gameKey === 'estafet') {
                 return view('game.kelompok.estafet', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'player' => (object) ['team' => $playerTeam],
                     'isHost' => $isHost,
@@ -515,9 +590,89 @@ class StudentGameController extends Controller
             if ($gameKey === 'tarik_tambang' || $gameKey === 'tarik-tambang') {
                 return view('game.kelompok.tarik-tambang', [
                     'room' => $room,
-                    'questions' => $questions,
+                    'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'player' => (object) ['team' => $playerTeam],
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'balap_perahu' || $gameKey === 'balap-perahu' || $gameKey === 'regatta') {
+                return view('game.kelompok.balap-perahu', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'player' => (object) ['team' => $playerTeam],
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'balap_lari' || $gameKey === 'balap-lari' || $gameKey === 'speed_runner') {
+                return view('game.balap-lari', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'lantai_runtuh' || $gameKey === 'lantai-runtuh' || $gameKey === 'quiz_royale') {
+                return view('game.lantai-runtuh', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'tower_jump' || $gameKey === 'tower-jump' || $gameKey === 'lompat_cerdas') {
+                return view('game.tower-jump', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'benteng_kuis' || $gameKey === 'benteng-kuis' || $gameKey === 'benteng') {
+                return view('game.kelompok.benteng-kuis', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'player' => (object) ['team' => $playerTeam],
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'ular_tangga' || $gameKey === 'ular-tangga' || $gameKey === 'snakes_and_ladders' || $gameKey === 'snakes-and-ladders') {
+                return view('game.ular-tangga', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'participant' => $participant,
+                    'initialScore' => $initialScore,
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'tebak_angka' || $gameKey === 'tebak-angka' || $gameKey === 'guess_quiz' || $gameKey === 'guess-quiz') {
+                return view('game.tebak-angka', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'participant' => $participant,
+                    'initialScore' => $initialScore,
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'tebak_gambar' || $gameKey === 'tebak-gambar' || $gameKey === 'guess_pic' || $gameKey === 'guess-pic') {
+                return view('game.tebak-gambar', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'participant' => $participant,
+                    'initialScore' => $initialScore,
                     'isHost' => $isHost,
                 ]);
             }
@@ -530,11 +685,14 @@ class StudentGameController extends Controller
         return view($viewName, [
             'room_code' => $session->room_code,
             'session' => $session,
-            'questions' => $questions,
+            'questions' => $questionsForView,
             'playerName' => $playerName,
             'isHost' => $isHost,
             'participant' => $participant,
             'playerTeam' => $playerTeam,
+            'playerArena' => $playerArena,
+            'subRoomsEnabled' => (bool) ($session->settings['sub_rooms_enabled'] ?? false),
+            'subRoomsCount' => (int) ($session->settings['sub_rooms_count'] ?? 1),
             'gameMode' => $gameMode,
             'participants' => $session instanceof GameSession ? $session->participants()->get() : collect(),
         ]);
@@ -574,17 +732,20 @@ class StudentGameController extends Controller
                     'isHost' => true,
                 ]);
 
-            case 'labirin':
-                return view('game.labirin', [
+            case 'rpg-sekolah':
+            case 'rpg_sekolah':
+            case 'school-rpg':
+            case 'school_rpg':
+            case 'petualangan_sekolah':
+                return view('game.rpg-sekolah', [
                     'room' => $dummyRoom,
                     'questions' => $sampleQuestions,
                     'playerName' => $playerName,
                     'isHost' => true,
                 ]);
 
-            case 'among-us':
-            case 'among_us':
-                return view('game.among-us.index', [
+            case 'labirin':
+                return view('game.labirin', [
                     'room' => $dummyRoom,
                     'questions' => $sampleQuestions,
                     'playerName' => $playerName,
@@ -657,6 +818,94 @@ class StudentGameController extends Controller
                     'isHost' => true,
                 ]);
 
+            case 'balap-perahu':
+            case 'balap_perahu':
+            case 'regatta':
+                return view('game.kelompok.balap-perahu', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'player' => (object) ['team' => 2],
+                    'isHost' => true,
+                ]);
+
+            case 'balap-lari':
+            case 'balap_lari':
+            case 'speed-runner':
+            case 'speed_runner':
+                return view('game.balap-lari', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
+            case 'lantai-runtuh':
+            case 'lantai_runtuh':
+            case 'quiz-royale':
+            case 'quiz_royale':
+                return view('game.lantai-runtuh', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
+            case 'tower-jump':
+            case 'tower_jump':
+            case 'lompat-cerdas':
+            case 'lompat_cerdas':
+                return view('game.tower-jump', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
+            case 'benteng-kuis':
+            case 'benteng_kuis':
+            case 'benteng':
+                return view('game.kelompok.benteng-kuis', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'player' => (object) ['team' => 1],
+                    'isHost' => true,
+                ]);
+
+            case 'ular-tangga':
+            case 'ular_tangga':
+            case 'snakes-and-ladders':
+            case 'snakes_and_ladders':
+                return view('game.ular-tangga', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
+            case 'tebak_angka':
+            case 'tebak-angka':
+            case 'guess_quiz':
+            case 'guess-quiz':
+                return view('game.tebak-angka', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
+            case 'tebak_gambar':
+            case 'tebak-gambar':
+            case 'guess_pic':
+            case 'guess-pic':
+                return view('game.tebak-gambar', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
+                    'isHost' => true,
+                ]);
+
             case 'kuis':
             default:
                 $previewMode = in_array($request->input('mode', 'individu'), ['pvp_kelompok', 'kelompok']) ? 'kelompok' : 'individu';
@@ -689,9 +938,73 @@ class StudentGameController extends Controller
      */
     public function saveKelompokHasil(Request $request): JsonResponse
     {
+        $roomCode = (string) ($request->input('room') ?? $request->input('room_code') ?? session('room_code'));
+        $session = GameSession::where('room_code', $roomCode)->first();
+
+        if (! $session) {
+            return response()->json([
+                'success' => true,
+                'is_demo' => true,
+                'message' => 'Hasil permainan kelompok diterima (mode demo).',
+            ]);
+        }
+
+        $teams = $request->input('teams', []);
+        $students = $request->input('students', []);
+        $game = $request->input('game', 'kelompok');
+
+        DB::transaction(function () use ($session, $teams, $students, $game) {
+            $lockedSession = GameSession::where('id', $session->id)->lockForUpdate()->first();
+            if (! $lockedSession) {
+                return;
+            }
+
+            $settings = $lockedSession->settings ?? [];
+            $settings['kelompok_results'] = [
+                'game' => $game,
+                'teams' => $teams,
+                'recorded_at' => now()->toIso8601String(),
+            ];
+            $lockedSession->update(['settings' => $settings]);
+
+            // Simpan skor dan kontribusi per siswa ke tabel session_participants
+            if (is_array($students) && count($students) > 0) {
+                foreach ($students as $stu) {
+                    if (! empty($stu['bot'])) {
+                        continue; // Lewati bot simulasi
+                    }
+
+                    $pId = $stu['id'] ?? null;
+                    $pName = trim((string) ($stu['name'] ?? ''));
+
+                    $participant = null;
+                    if ($pId && is_numeric($pId)) {
+                        $participant = SessionParticipant::where('game_session_id', $lockedSession->id)->find($pId);
+                    }
+                    if (! $participant && $pName !== '') {
+                        $participant = SessionParticipant::where('game_session_id', $lockedSession->id)
+                            ->where('student_name', $pName)
+                            ->first();
+                    }
+
+                    if ($participant) {
+                        $okCount = (int) ($stu['ok'] ?? 0);
+                        $earnedScore = $okCount * 100;
+                        if ($earnedScore > $participant->score) {
+                            $participant->score = $earnedScore;
+                        }
+                        if (! empty($stu['team'])) {
+                            $participant->team = (int) $stu['team'];
+                        }
+                        $participant->save();
+                    }
+                }
+            }
+        });
+
         return response()->json([
             'success' => true,
-            'message' => 'Hasil permainan kelompok berhasil direkap.',
+            'message' => 'Hasil permainan kelompok berhasil direkap dan disimpan ke database.',
         ]);
     }
 
@@ -932,6 +1245,71 @@ class StudentGameController extends Controller
                 'petunjuk' => 'Menekankan rasa cinta tanah air dan kesatuan di tengah keberagaman suku bangsa.',
                 'pembahasan' => 'Pohon beringin melambangkan tempat berteduh dan persatuan seluruh rakyat Indonesia.',
             ],
+            [
+                'nomor' => 6,
+                'pertanyaan' => 'Satuan internasional (SI) baku untuk menyatakan besaran suhu adalah...',
+                'pilihan' => [
+                    ['kode' => 'A', 'teks' => 'Kelvin', 'benar' => true, 'penjelasan' => 'Tepat sekali! Satuan SI resmi untuk suhu adalah Kelvin (K).'],
+                    ['kode' => 'B', 'teks' => 'Celsius', 'benar' => false, 'penjelasan' => 'Kurang tepat. Celsius umum digunakan sehari-hari, namun bukan satuan SI baku.'],
+                    ['kode' => 'C', 'teks' => 'Fahrenheit', 'benar' => false, 'penjelasan' => 'Kurang tepat. Fahrenheit adalah skala suhu sistem imperial.'],
+                    ['kode' => 'D', 'teks' => 'Reamur', 'benar' => false, 'penjelasan' => 'Belum tepat. Reamur merupakan skala suhu alternatif dengan titik beku 0 dan titik didih 80.'],
+                ],
+                'jawaban' => 0,
+                'petunjuk' => 'Skala mutlak yang dimulai dari nol mutlak tanpa tanda derajat.',
+                'pembahasan' => 'Dalam Sistem Internasional (SI), satuan suhu adalah Kelvin (K). Titik nol mutlaknya adalah 0 K.',
+            ],
+            [
+                'nomor' => 7,
+                'pertanyaan' => 'Teks yang berisi petunjuk urutan langkah-langkah membuat atau mengoperasikan sesuatu secara sistematis disebut...',
+                'pilihan' => [
+                    ['kode' => 'A', 'teks' => 'Teks Narasi', 'benar' => false, 'penjelasan' => 'Kurang tepat. Teks narasi menceritakan peristiwa dengan urutan waktu/kronologis.'],
+                    ['kode' => 'B', 'teks' => 'Teks Prosedur', 'benar' => true, 'penjelasan' => 'Tepat sekali! Teks prosedur memuat tujuan, bahan/alat, serta langkah-langkah kerja berurutan.'],
+                    ['kode' => 'C', 'teks' => 'Teks Eksplanasi', 'benar' => false, 'penjelasan' => 'Belum tepat. Teks eksplanasi menjelaskan proses terjadinya fenomena alam atau sosial.'],
+                    ['kode' => 'D', 'teks' => 'Teks Deskripsi', 'benar' => false, 'penjelasan' => 'Kurang tepat. Teks deskripsi menggambarkan suatu objek secara rinci dan indrawi.'],
+                ],
+                'jawaban' => 1,
+                'petunjuk' => 'Sering ditemui pada resep masakan, manual perakitan, atau panduan eksperimen.',
+                'pembahasan' => 'Teks prosedur bertujuan membimbing pembaca melakukan aktivitas melalui tahapan berurutan.',
+            ],
+            [
+                'nomor' => 8,
+                'pertanyaan' => 'Bentuk paling sederhana dari operasi aljabar 4x + 6y - 2x + 3y adalah...',
+                'pilihan' => [
+                    ['kode' => 'A', 'teks' => '2x + 9y', 'benar' => true, 'penjelasan' => 'Tepat sekali! Kelompokkan suku sejenis: (4x - 2x) + (6y + 3y) = 2x + 9y.'],
+                    ['kode' => 'B', 'teks' => '6x + 9y', 'benar' => false, 'penjelasan' => 'Kurang tepat. Perhatikan tanda pengurangan pada suku -2x.'],
+                    ['kode' => 'C', 'teks' => '2x + 3y', 'benar' => false, 'penjelasan' => 'Kurang tepat. 6y + 3y menghasilkan 9y, bukan 3y.'],
+                    ['kode' => 'D', 'teks' => '11xy', 'benar' => false, 'penjelasan' => 'Belum tepat. Suku dengan variabel x dan y tidak boleh langsung dijumlahkan menjadi perkalian xy.'],
+                ],
+                'jawaban' => 0,
+                'petunjuk' => 'Gabungkan suku-suku yang memiliki variabel yang sama.',
+                'pembahasan' => 'Operasi aljabar hanya dapat menjumlahkan/mengurangkan suku sejenis: 4x - 2x = 2x dan 6y + 3y = 9y, sehingga menjadi 2x + 9y.',
+            ],
+            [
+                'nomor' => 9,
+                'pertanyaan' => 'Secara geografis, wilayah kepulauan Indonesia berada di antara dua benua besar, yaitu benua...',
+                'pilihan' => [
+                    ['kode' => 'A', 'teks' => 'Asia dan Australia', 'benar' => true, 'penjelasan' => 'Tepat sekali! Indonesia berada di posisi silang strategis antara Benua Asia dan Benua Australia.'],
+                    ['kode' => 'B', 'teks' => 'Asia dan Eropa', 'benar' => false, 'penjelasan' => 'Kurang tepat. Benua Eropa berada di sebelah barat laut benua Asia.'],
+                    ['kode' => 'C', 'teks' => 'Afrika dan Australia', 'benar' => false, 'penjelasan' => 'Belum tepat. Benua Afrika dipisahkan oleh Samudra Hindia.'],
+                    ['kode' => 'D', 'teks' => 'Amerika dan Asia', 'benar' => false, 'penjelasan' => 'Kurang tepat. Benua Amerika dipisahkan oleh Samudra Pasifik yang luas.'],
+                ],
+                'jawaban' => 0,
+                'petunjuk' => 'Satu benua di utara dan satu benua di sebelah selatan Indonesia.',
+                'pembahasan' => 'Letak geografis Indonesia diapit oleh Benua Asia di sebelah utara dan Benua Australia di sebelah selatan, serta Samudra Hindia dan Samudra Pasifik.',
+            ],
+            [
+                'nomor' => 10,
+                'pertanyaan' => 'Look at those dark grey clouds in the sky! It ... rain very soon.',
+                'pilihan' => [
+                    ['kode' => 'A', 'teks' => 'is going to', 'benar' => true, 'penjelasan' => 'Tepat sekali! Gunakan "is going to" untuk prediksi masa depan yang sudah ada bukti kuat saat ini (awan gelap).'],
+                    ['kode' => 'B', 'teks' => 'was', 'benar' => false, 'penjelasan' => 'Kurang tepat. "Was" digunakan untuk lampau (past tense).'],
+                    ['kode' => 'C', 'teks' => 'did', 'benar' => false, 'penjelasan' => 'Kurang tepat. "Did" adalah auxiliary verb untuk masa lampau.'],
+                    ['kode' => 'D', 'teks' => 'has', 'benar' => false, 'penjelasan' => 'Belum tepat. "Has" digunakan untuk present perfect dan membutuhkan past participle (V3).'],
+                ],
+                'jawaban' => 0,
+                'petunjuk' => 'Kalimat ini memprediksi peristiwa segera berdasarkan bukti fisik yang tampak.',
+                'pembahasan' => 'Dalam bahasa Inggris, pola "be going to + V1" digunakan saat ada bukti visual langsung bahwa suatu kejadian akan terjadi.',
+            ],
         ];
 
         return array_map(function ($q, $idx) {
@@ -940,8 +1318,8 @@ class StudentGameController extends Controller
     }
 
     /**
-     * Submit jawaban task Among Us dari murid.
-     * Mengupdate Task Bar kelas, damage ke Impostor Boss, dan log serangan.
+     * Submit jawaban task game individu dari murid.
+     * Penilaian skor dihitung secara aman di server + proteksi anti double submit.
      */
     public function submitTask(Request $request, string $roomCode): JsonResponse
     {
@@ -950,20 +1328,26 @@ class StudentGameController extends Controller
             'student_id' => ['nullable', 'string', 'max:50'],
             'student_name' => ['nullable', 'string', 'max:100'],
             'color' => ['nullable', 'string', 'max:30'],
-            'is_correct' => ['required', 'boolean'],
+            'is_correct' => ['nullable', 'boolean'],
+            'option_index' => ['nullable', 'integer', 'min:0', 'max:10'],
+            'answer_index' => ['nullable', 'integer', 'min:0', 'max:10'],
             'points' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'time_taken' => ['nullable', 'numeric', 'min:0', 'max:300'],
         ]);
 
         $session = GameSession::where('room_code', $roomCode)->first();
-        $studentName = $validated['student_name'] ?? session('student_name') ?? 'Murid Crewmate';
-        $color = $validated['color'] ?? 'red';
-        // Cegah manipulasi skor: Poin maksimal per soal dibatasi 100 poin
-        $points = min(100, max(0, (int) ($validated['points'] ?? 100)));
+        $studentName = $validated['student_name'] ?? session('student_name') ?? 'Pemain Murid';
+        $color = $validated['color'] ?? 'blue';
+        $timeTaken = max(0, (float) ($validated['time_taken'] ?? 0));
 
         if (! $session) {
+            $isCorrect = (bool) ($validated['is_correct'] ?? true);
+
             return response()->json([
                 'success' => true,
                 'is_demo' => true,
+                'is_correct' => $isCorrect,
+                'points' => $isCorrect ? 100 : 0,
                 'completed_tasks' => 1,
                 'total_target_tasks' => 5,
                 'progress_pct' => 20,
@@ -973,64 +1357,251 @@ class StudentGameController extends Controller
         }
 
         $participantId = session('participant_id');
+        $participant = null;
         if ($participantId) {
-            $participant = SessionParticipant::find($participantId);
-            if ($participant && $validated['is_correct']) {
-                $participant->increment('score', $points);
-            }
+            $participant = SessionParticipant::where('game_session_id', $session->id)->find($participantId);
         }
 
-        $settings = $session->settings ?? [];
-        $totalQuestionsCount = count($session->questions_data ?? []) ?: 5;
-        $totalParticipants = max(1, $session->participants()->count());
-        $totalTargetTasks = (int) ($settings['amongus_target_tasks'] ?? ($totalQuestionsCount * $totalParticipants));
-        $totalTargetTasks = max(1, $totalTargetTasks);
+        // Resolusi soal dan evaluasi jawaban di server
+        $resolvedQuestions = $this->resolveQuestions($session);
+        $isQuestionTask = preg_match('/^(?:q_|station_)?(\d+)$/', $validated['task_id'], $matches);
+        $qIdx = $isQuestionTask ? (int) $matches[1] : null;
+        $question = ($qIdx !== null && isset($resolvedQuestions[$qIdx])) ? $resolvedQuestions[$qIdx] : null;
 
-        $currentCompleted = (int) ($settings['amongus_completed_tasks'] ?? 0);
-        $damagePerTask = (float) (100 / $totalTargetTasks);
-        $currentBossHp = (float) ($settings['amongus_boss_hp'] ?? 100);
-
-        if ($validated['is_correct']) {
-            $currentCompleted += 1;
-            $currentBossHp = max(0, round($currentBossHp - $damagePerTask, 1));
-
-            $recentAttacks = $settings['amongus_recent_attacks'] ?? [];
-            $recentAttacks[] = [
-                'id' => (string) Str::uuid(),
-                'student_name' => $studentName,
-                'color' => $color,
-                'task_id' => $validated['task_id'],
-                'damage' => round($damagePerTask, 1),
-                'timestamp' => microtime(true),
-            ];
-
-            if (count($recentAttacks) > 15) {
-                $recentAttacks = array_slice($recentAttacks, -15);
-            }
-            $settings['amongus_recent_attacks'] = $recentAttacks;
+        $chosenOption = null;
+        if ($request->has('option_index')) {
+            $chosenOption = (int) $request->input('option_index');
+        } elseif ($request->has('answer_index')) {
+            $chosenOption = (int) $request->input('answer_index');
         }
 
-        $settings['amongus_completed_tasks'] = $currentCompleted;
-        $settings['amongus_target_tasks'] = $totalTargetTasks;
-        $settings['amongus_boss_hp'] = $currentBossHp;
+        $correctOptionIndex = null;
+        $explanation = '';
 
-        $session->update(['settings' => $settings]);
+        if ($question) {
+            $correctOptionIndex = (int) ($question['answer'] ?? $question['jawaban'] ?? 0);
+            $explanation = $question['pembahasan'] ?? $question['explanation'] ?? '';
+
+            if ($chosenOption !== null) {
+                $isCorrect = ($chosenOption === $correctOptionIndex);
+            } else {
+                $isCorrect = false;
+            }
+
+            // Skor server-side: 100 poin jika benar
+            $points = $isCorrect ? 100 : 0;
+        } else {
+            // Task mini-game non-soal (seperti eliminasi balok)
+            $isCorrect = (bool) ($validated['is_correct'] ?? true);
+            $points = min(100, max(0, (int) ($validated['points'] ?? 100)));
+        }
+
+        // Penanganan konkurensi (Race Condition) & Anti Double Submit dengan DB Lock
+        $currentCompleted = 0;
+        $currentBossHp = 100;
+        $totalTargetTasks = 5;
+        $damagePerTask = 20.0;
+        $updatedSettings = [];
+        $alreadySubmitted = false;
+        $previousAnswer = null;
+
+        DB::transaction(function () use ($session, $isCorrect, $points, $chosenOption, $studentName, $color, $validated, $participantId, $resolvedQuestions, $timeTaken, &$participant, &$alreadySubmitted, &$previousAnswer, &$currentCompleted, &$currentBossHp, &$totalTargetTasks, &$damagePerTask, &$updatedSettings) {
+            $lockedSession = GameSession::where('id', $session->id)->lockForUpdate()->first();
+            if (! $lockedSession) {
+                return;
+            }
+
+            if ($participantId) {
+                $lockedParticipant = SessionParticipant::where('game_session_id', $session->id)
+                    ->where('id', $participantId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($lockedParticipant) {
+                    $participant = $lockedParticipant;
+                    $answers = (array) ($lockedParticipant->answers ?? []);
+                    $taskId = $validated['task_id'];
+
+                    if (isset($answers[$taskId])) {
+                        $alreadySubmitted = true;
+                        $previousAnswer = $answers[$taskId];
+
+                        return;
+                    }
+
+                    $answers[$taskId] = [
+                        'option_index' => $chosenOption,
+                        'is_correct' => $isCorrect,
+                        'points' => $points,
+                        'time_taken' => $timeTaken,
+                        'submitted_at' => now()->toIso8601String(),
+                    ];
+                    $lockedParticipant->answers = $answers;
+
+                    if ($timeTaken > 0) {
+                        $lockedParticipant->total_time = round(($lockedParticipant->total_time ?? 0) + $timeTaken, 2);
+                    }
+                    if ($isCorrect) {
+                        $lockedParticipant->score = ($lockedParticipant->score ?? 0) + $points;
+                    }
+                    $lockedParticipant->save();
+                }
+            }
+
+            $settings = $lockedSession->settings ?? [];
+
+            // Penanganan Otomatis Sudden Death jika sedang berlangsung
+            $suddenDeath = $settings['sudden_death'] ?? null;
+            if ($suddenDeath && ($suddenDeath['is_active'] ?? false) && ($suddenDeath['status'] ?? '') === 'active') {
+                $candidates = array_map('intval', (array) ($suddenDeath['candidates'] ?? []));
+                if ($participant && in_array((int) $participant->id, $candidates, true)) {
+                    if ($isCorrect && empty($suddenDeath['winner_id'])) {
+                        $suddenDeath['winner_id'] = $participant->id;
+                        $suddenDeath['winner_name'] = $participant->student_name;
+                        $suddenDeath['status'] = 'finished';
+                        $suddenDeath['finished_at'] = now()->toIso8601String();
+                        $participant->increment('score', 50);
+                        $settings['sudden_death'] = $suddenDeath;
+                    }
+                }
+            }
+
+            $totalQuestionsCount = max(1, count($resolvedQuestions));
+            $totalParticipants = max(1, $lockedSession->participants()->count());
+            $totalTargetTasks = (int) ($settings['target_tasks'] ?? ($totalQuestionsCount * $totalParticipants));
+            $totalTargetTasks = max(1, $totalTargetTasks);
+
+            $currentCompleted = (int) ($settings['completed_tasks'] ?? 0) + 1;
+            $damagePerTask = (float) (100 / $totalTargetTasks);
+            $currentBossHp = (float) ($settings['boss_hp'] ?? 100);
+
+            if ($isCorrect) {
+                $currentBossHp = max(0, round($currentBossHp - $damagePerTask, 1));
+
+                $recentAttacks = $settings['recent_attacks'] ?? [];
+                $recentAttacks[] = [
+                    'id' => (string) Str::uuid(),
+                    'student_name' => $studentName,
+                    'color' => $color,
+                    'task_id' => $validated['task_id'],
+                    'damage' => round($damagePerTask, 1),
+                    'timestamp' => microtime(true),
+                ];
+
+                if (count($recentAttacks) > 15) {
+                    $recentAttacks = array_slice($recentAttacks, -15);
+                }
+                $settings['recent_attacks'] = $recentAttacks;
+            }
+
+            $settings['completed_tasks'] = $currentCompleted;
+            $settings['target_tasks'] = $totalTargetTasks;
+            $settings['boss_hp'] = $currentBossHp;
+
+            $lockedSession->update(['settings' => $settings]);
+            $updatedSettings = $settings;
+        });
+
+        if ($alreadySubmitted) {
+            $sorted = $session->participants()->orderByDesc('score')->orderBy('total_time')->get(['id', 'score', 'total_time', 'arena_id']);
+            $myRank = 1;
+            foreach ($sorted as $idx => $p) {
+                if ((int) $p->id === (int) ($participant?->id ?? $participantId)) {
+                    $myRank = $idx + 1;
+                    break;
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'already_submitted' => true,
+                'message' => 'Soal ini sudah pernah Anda jawab sebelumnya.',
+                'is_correct' => (bool) ($previousAnswer['is_correct'] ?? false),
+                'correct_index' => $correctOptionIndex,
+                'explanation' => $explanation,
+                'score' => (int) ($participant?->score ?? 0),
+                'my_rank' => $myRank,
+                'damage_dealt' => 0,
+                'completed_tasks' => (int) ($session->settings['completed_tasks'] ?? 0),
+                'boss_hp' => (float) ($session->settings['boss_hp'] ?? 100),
+            ]);
+        }
 
         $progressPct = min(100, round(($currentCompleted / $totalTargetTasks) * 100));
 
+        $sortedList = $session->participants()->orderByDesc('score')->orderBy('total_time')->get(['id', 'score', 'total_time', 'arena_id']);
+        $myRank = 1;
+        $myArenaRank = 1;
+        $myArena = $participant?->arena_id ?? session('arena_id', 1);
+        $totalParticipants = max(1, $sortedList->count());
+
+        foreach ($sortedList as $idx => $p) {
+            if ($p->id == $participantId) {
+                $myRank = $idx + 1;
+                break;
+            }
+        }
+
+        $arenaList = $sortedList->where('arena_id', $myArena)->values();
+        foreach ($arenaList as $aIdx => $p) {
+            if ($p->id == $participantId) {
+                $myArenaRank = $aIdx + 1;
+                break;
+            }
+        }
+
         return response()->json([
             'success' => true,
+            'is_correct' => $isCorrect,
+            'correct_index' => $correctOptionIndex,
+            'explanation' => $explanation,
+            'points' => $points,
+            'my_rank' => $myRank,
+            'my_arena_rank' => $myArenaRank,
+            'my_arena' => $myArena,
+            'total_participants' => $totalParticipants,
             'completed_tasks' => $currentCompleted,
             'total_target_tasks' => $totalTargetTasks,
             'progress_pct' => $progressPct,
             'boss_hp' => $currentBossHp,
-            'damage_dealt' => $validated['is_correct'] ? round($damagePerTask, 1) : 0,
+            'damage_dealt' => $isCorrect ? round($damagePerTask, 1) : 0,
             'is_victory' => $progressPct >= 100 || $currentBossHp <= 0,
+            'sudden_death' => $updatedSettings['sudden_death'] ?? ['is_active' => false, 'status' => 'idle'],
         ]);
     }
 
     /**
-     * Polling sinkronisasi progres real-time Among Us untuk Layar Proyektor & Layar Siswa.
+     * Sanitasi struktur soal kuis agar kunci jawaban & pembahasan tidak bocor ke browser siswa.
+     */
+    private function sanitizeQuestionsForStudent(array $questions): array
+    {
+        return array_map(function ($q, $idx) {
+            $options = [];
+            foreach (($q['pilihan'] ?? []) as $optIdx => $opt) {
+                $options[] = [
+                    'kode' => $opt['kode'] ?? chr(65 + $optIdx),
+                    'teks' => $opt['teks'] ?? '',
+                ];
+            }
+
+            return [
+                'nomor' => $q['nomor'] ?? ($idx + 1),
+                'pertanyaan' => $q['pertanyaan'] ?? $q['question'] ?? '',
+                'question' => $q['question'] ?? $q['pertanyaan'] ?? '',
+                'soal' => $q['soal'] ?? $q['pertanyaan'] ?? '',
+                'gambar' => $q['gambar'] ?? $q['image'] ?? null,
+                'image' => $q['image'] ?? $q['gambar'] ?? null,
+                'durasi' => $q['durasi'] ?? 20,
+                'duration' => $q['duration'] ?? 20,
+                'time_limit' => $q['time_limit'] ?? 20,
+                'pilihan' => $options,
+                'options' => $q['options'] ?? array_column($options, 'teks'),
+            ];
+        }, $questions, array_keys($questions));
+    }
+
+    /**
+     * Polling sinkronisasi progres real-time untuk Layar Proyektor & Layar Siswa.
      */
     public function syncProgress(string $roomCode): JsonResponse
     {
@@ -1044,147 +1615,742 @@ class StudentGameController extends Controller
                 'total_target_tasks' => 5,
                 'progress_pct' => 0,
                 'boss_hp' => 100,
-                'sabotage' => ['active' => false, 'time_left' => 0],
-                'emergency_meeting' => ['active' => false],
                 'participants' => [],
                 'recent_attacks' => [],
             ]);
         }
 
         $settings = $session->settings ?? [];
-        $totalQuestionsCount = count($session->questions_data ?? []) ?: 5;
+        $resolvedQuestions = $this->resolveQuestions($session);
+        $totalQuestionsCount = max(1, count($resolvedQuestions));
         $totalParticipants = max(1, $session->participants()->count());
-        $totalTargetTasks = (int) ($settings['amongus_target_tasks'] ?? ($totalQuestionsCount * $totalParticipants));
+        $totalTargetTasks = (int) ($settings['target_tasks'] ?? ($totalQuestionsCount * $totalParticipants));
         $totalTargetTasks = max(1, $totalTargetTasks);
-        $currentCompleted = (int) ($settings['amongus_completed_tasks'] ?? 0);
-        $bossHp = (float) ($settings['amongus_boss_hp'] ?? 100);
+        $currentCompleted = (int) ($settings['completed_tasks'] ?? 0);
+        $bossHp = (float) ($settings['boss_hp'] ?? 100);
         $progressPct = min(100, round(($currentCompleted / $totalTargetTasks) * 100));
 
-        $sabotage = $settings['amongus_sabotage'] ?? ['active' => false];
-        if (! empty($sabotage['active']) && ! empty($sabotage['expires_at'])) {
-            $timeLeft = max(0, (int) ($sabotage['expires_at'] - now()->timestamp));
-            $sabotage['time_left'] = $timeLeft;
-            if ($timeLeft <= 0) {
-                $sabotage['active'] = false;
-                $settings['amongus_sabotage'] = $sabotage;
-                $session->update(['settings' => $settings]);
+        $participantId = session('participant_id');
+        $sortedList = $session->participants()
+            ->orderByDesc('score')
+            ->orderBy('total_time')
+            ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id']);
+
+        $myRank = 1;
+        $myArenaRank = 1;
+        $myParticipant = $participantId ? $sortedList->firstWhere('id', $participantId) : null;
+        $myArena = $myParticipant?->arena_id ?? session('arena_id', 1);
+        $totalParticipants = max(1, $sortedList->count());
+
+        foreach ($sortedList as $idx => $p) {
+            if ($p->id == $participantId) {
+                $myRank = $idx + 1;
+                break;
             }
         }
 
-        $emergencyMeeting = $settings['amongus_emergency_meeting'] ?? ['active' => false];
-        if (! empty($emergencyMeeting['active']) && ! empty($emergencyMeeting['expires_at'])) {
-            $timeLeft = max(0, (int) ($emergencyMeeting['expires_at'] - now()->timestamp));
-            $emergencyMeeting['time_left'] = $timeLeft;
-            if ($timeLeft <= 0) {
-                $emergencyMeeting['active'] = false;
-                $settings['amongus_emergency_meeting'] = $emergencyMeeting;
-                $session->update(['settings' => $settings]);
+        $arenaList = $sortedList->where('arena_id', $myArena)->values();
+        foreach ($arenaList as $aIdx => $p) {
+            if ($p->id == $participantId) {
+                $myArenaRank = $aIdx + 1;
+                break;
             }
         }
 
-        $participants = $session->participants()
-            ->latest()
-            ->get(['id', 'student_name', 'avatar', 'score', 'team'])
-            ->map(function ($p) {
-                return [
-                    'id' => $p->id,
-                    'name' => $p->student_name,
-                    'avatar' => $p->avatar,
-                    'score' => $p->score,
-                    'tasks_done' => (int) floor($p->score / 100),
-                ];
-            });
+        $participants = $sortedList->map(function ($p) {
+            return [
+                'id' => $p->id,
+                'name' => $p->student_name,
+                'avatar' => $p->avatar,
+                'score' => $p->score,
+                'total_time' => (float) $p->total_time,
+                'arena_id' => (int) $p->arena_id,
+                'team' => (int) $p->team,
+                'tasks_done' => (int) floor($p->score / 100),
+            ];
+        });
 
         return response()->json([
             'success' => true,
             'status' => $session->status,
+            'my_rank' => $myRank,
+            'my_arena_rank' => $myArenaRank,
+            'my_arena' => $myArena,
+            'sub_rooms_enabled' => (bool) ($settings['sub_rooms_enabled'] ?? false),
+            'sub_rooms_count' => (int) ($settings['sub_rooms_count'] ?? 1),
+            'total_participants' => $totalParticipants,
             'completed_tasks' => $currentCompleted,
             'total_target_tasks' => $totalTargetTasks,
             'progress_pct' => $progressPct,
             'boss_hp' => $bossHp,
-            'sabotage' => $sabotage,
-            'emergency_meeting' => $emergencyMeeting,
             'participants' => $participants,
-            'recent_attacks' => $settings['amongus_recent_attacks'] ?? [],
+            'recent_attacks' => $settings['recent_attacks'] ?? [],
             'is_victory' => $progressPct >= 100 || $bossHp <= 0,
+            'sudden_death' => $settings['sudden_death'] ?? ['is_active' => false, 'status' => 'idle'],
         ]);
     }
 
     /**
-     * Guru memicu sabotase darurat (timer 45s, sirine aktif untuk semua siswa).
+     * Endpoint polling state permainan Tebak Angka 3D.
      */
-    public function triggerSabotage(Request $request, string $roomCode): JsonResponse
+    public function tebakAngkaState(Request $request, string $roomCode): JsonResponse
     {
-        $session = GameSession::where('room_code', $roomCode)->first();
-        if (! $session) {
-            return response()->json(['success' => true, 'is_demo' => true]);
+        $data = $this->getOrCreateTebakAngkaDuel($request, $roomCode);
+        $state = $data['state'];
+        $viewerId = $data['viewer_id'];
+        $now = microtime(true);
+
+        return response()->json([
+            'ok' => true,
+            'state' => GuessQuizEngine::publicState($state, $viewerId, $now),
+        ]);
+    }
+
+    /**
+     * Endpoint tebakan angka (1-100) pemain pada game Tebak Angka 3D.
+     */
+    public function tebakAngkaGuess(Request $request, string $roomCode): JsonResponse
+    {
+        $validated = $request->validate([
+            'value' => ['required', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $data = $this->getOrCreateTebakAngkaDuel($request, $roomCode);
+        $state = $data['state'];
+        $viewerId = $data['viewer_id'];
+        $now = microtime(true);
+
+        $res = GuessQuizEngine::guess($state, $viewerId, (int) $validated['value'], $now);
+
+        if (! empty($res['ok'])) {
+            if (($res['outcome'] ?? '') === 'correct') {
+                if ($data['participant'] instanceof SessionParticipant) {
+                    $data['participant']->increment('score', 100);
+                }
+            }
+
+            if ($data['is_demo']) {
+                session(["tebak_angka_demo_{$roomCode}" => $state]);
+            } elseif ($data['session'] instanceof GameSession) {
+                $settings = $data['session']->settings ?? [];
+                $settings['tebak_angka_duels'][$data['duel_key']] = $state;
+                $data['session']->settings = $settings;
+                $data['session']->save();
+
+                try {
+                    broadcast(new QuizControlEvent($roomCode, 'tebak_angka_guess', [
+                        'duel_key' => $data['duel_key'],
+                        'player_id' => $viewerId,
+                        'value' => (int) $validated['value'],
+                        'outcome' => $res['outcome'] ?? '',
+                    ]))->toOthers();
+                } catch (\Throwable $e) {
+                    // Abaikan jika broadcasting offline
+                }
+            }
+
+            return response()->json([
+                'ok' => true,
+                'outcome' => $res['outcome'] ?? '',
+                'state' => GuessQuizEngine::publicState($state, $viewerId, $now),
+            ]);
         }
 
-        $duration = (int) $request->input('duration', 45);
+        return response()->json($res, 400);
+    }
+
+    /**
+     * Endpoint jawaban kuis cepat 20 detik pada game Tebak Angka 3D.
+     */
+    public function tebakAngkaAnswer(Request $request, string $roomCode): JsonResponse
+    {
+        $validated = $request->validate([
+            'slot' => ['required', 'integer'],
+            'option_id' => ['required', 'integer'],
+        ]);
+
+        $data = $this->getOrCreateTebakAngkaDuel($request, $roomCode);
+        $state = $data['state'];
+        $viewerId = $data['viewer_id'];
+        $now = microtime(true);
+
+        $res = GuessQuizEngine::answer($state, $viewerId, (int) $validated['slot'], (int) $validated['option_id'], $now);
+
+        if (! empty($res['ok'])) {
+            if (! empty($res['correct'])) {
+                if ($data['participant'] instanceof SessionParticipant) {
+                    $data['participant']->increment('score', 10);
+                }
+            }
+
+            if ($data['is_demo']) {
+                session(["tebak_angka_demo_{$roomCode}" => $state]);
+            } elseif ($data['session'] instanceof GameSession) {
+                $settings = $data['session']->settings ?? [];
+                $settings['tebak_angka_duels'][$data['duel_key']] = $state;
+                $data['session']->settings = $settings;
+                $data['session']->save();
+
+                try {
+                    broadcast(new QuizControlEvent($roomCode, 'tebak_angka_guess', [
+                        'duel_key' => $data['duel_key'],
+                        'player_id' => $viewerId,
+                        'value' => (int) $validated['value'],
+                        'outcome' => $res['outcome'] ?? '',
+                    ]))->toOthers();
+                } catch (\Throwable $e) {
+                    // Abaikan jika broadcasting offline
+                }
+            }
+
+            return response()->json([
+                'ok' => true,
+                'correct' => $res['correct'] ?? false,
+                'eliminated' => $res['eliminated'] ?? [],
+                'state' => GuessQuizEngine::publicState($state, $viewerId, $now),
+            ]);
+        }
+
+        return response()->json($res, 400);
+    }
+
+    /**
+     * Mengelola duel 1 vs 1 antar peserta kelas atau vs Bot untuk Tebak Angka 3D.
+     *
+     * @return array{state: array, viewer_id: int, session: ?GameSession, duel_key: string, participant: ?SessionParticipant, is_demo: bool}
+     */
+    private function getOrCreateTebakAngkaDuel(Request $request, string $roomCode): array
+    {
+        $now = microtime(true);
+        $session = null;
+        if ($roomCode !== 'DEMO99') {
+            try {
+                $session = GameSession::where('room_code', $roomCode)->first();
+            } catch (\Throwable $e) {
+                $session = null;
+            }
+        }
+        $isDemo = (! $session || $roomCode === 'DEMO99' || $session->status === 'waiting');
+
+        if ($isDemo) {
+            $cacheKey = "tebak_angka_demo_{$roomCode}";
+            $state = session($cacheKey);
+
+            if (! is_array($state) || empty($state['status']) || $state['status'] === 'finished') {
+                $rawQuestions = $this->defaultSampleQuestions();
+                $engineQs = $this->formatQuestionsForGuessQuiz($rawQuestions);
+
+                $playerName = session('student_name') ?? 'Pemain (Siswa)';
+                $players = [
+                    ['id' => 1, 'name' => $playerName, 'is_bot' => false],
+                    ['id' => 2, 'name' => 'Bot Cerdas SMP', 'is_bot' => true],
+                ];
+
+                $state = GuessQuizEngine::create($engineQs, $players, $now);
+                session([$cacheKey => $state]);
+            }
+
+            GuessQuizEngine::tick($state, $now);
+            session([$cacheKey => $state]);
+
+            return [
+                'state' => $state,
+                'viewer_id' => 1,
+                'session' => null,
+                'duel_key' => 'demo',
+                'participant' => null,
+                'is_demo' => true,
+            ];
+        }
+
+        $participantId = session('participant_id');
+        $participant = null;
+        if ($participantId) {
+            $participant = SessionParticipant::where('game_session_id', $session->id)->find($participantId);
+        }
+
+        if (! $participant) {
+            $participant = $session->participants()->first();
+        }
+
+        $myId = $participant ? (int) $participant->id : 1;
+        $myName = $participant ? $participant->student_name : 'Siswa';
+
+        $participants = $session->participants()->orderBy('id')->get();
+        $sortedIds = $participants->pluck('id')->values()->all();
+        $myIndex = array_search($myId, $sortedIds, true);
+        if ($myIndex === false) {
+            $myIndex = 0;
+        }
+
+        $oppIndex = ($myIndex % 2 === 0) ? ($myIndex + 1) : ($myIndex - 1);
+        $oppParticipant = isset($sortedIds[$oppIndex]) ? $participants->firstWhere('id', $sortedIds[$oppIndex]) : null;
+
+        if ($oppParticipant) {
+            $oppId = (int) $oppParticipant->id;
+            $oppName = $oppParticipant->student_name;
+            $oppIsBot = false;
+            $minId = min($myId, $oppId);
+            $maxId = max($myId, $oppId);
+            $duelKey = "duel_{$minId}_{$maxId}";
+        } else {
+            $oppId = 9999000 + $myId;
+            $oppName = 'Bot Siswa Cerdas';
+            $oppIsBot = true;
+            $duelKey = "duel_{$myId}_bot";
+        }
+
         $settings = $session->settings ?? [];
-        $settings['amongus_sabotage'] = [
-            'active' => true,
-            'sabotage_type' => $request->input('type', 'O2_DEPLETION'),
-            'started_at' => now()->timestamp,
-            'expires_at' => now()->timestamp + $duration,
-            'duration' => $duration,
-            'question' => [
-                'text' => 'Stabilkan Reaktor! Berapakah hasil dari (-15) + 8 × 4?',
-                'options' => ['17', '-17', '47', '-47'],
-                'correct' => '17',
-            ],
+        $duels = $settings['tebak_angka_duels'] ?? [];
+        $state = $duels[$duelKey] ?? null;
+
+        if (! is_array($state) || empty($state['status']) || $state['status'] === 'finished') {
+            $rawQuestions = $this->resolveQuestions($session);
+            $engineQs = $this->formatQuestionsForGuessQuiz($rawQuestions);
+
+            $players = [
+                ['id' => $myId, 'name' => $myName, 'is_bot' => false],
+                ['id' => $oppId, 'name' => $oppName, 'is_bot' => $oppIsBot],
+            ];
+
+            $state = GuessQuizEngine::create($engineQs, $players, $now);
+            $duels[$duelKey] = $state;
+            $settings['tebak_angka_duels'] = $duels;
+            $session->settings = $settings;
+            $session->save();
+        } else {
+            if (GuessQuizEngine::tick($state, $now)) {
+                $duels[$duelKey] = $state;
+                $settings['tebak_angka_duels'] = $duels;
+                $session->settings = $settings;
+                $session->save();
+            }
+        }
+
+        return [
+            'state' => $state,
+            'viewer_id' => $myId,
+            'session' => $session,
+            'duel_key' => $duelKey,
+            'participant' => $participant,
+            'is_demo' => false,
+        ];
+    }
+
+    /**
+     * Konversi format soal internal ke format yang dibutuhkan GuessQuizEngine.
+     */
+    private function formatQuestionsForGuessQuiz(array $rawQuestions): array
+    {
+        $engineQs = [];
+        foreach ($rawQuestions as $idx => $q) {
+            $opts = [];
+            $body = $q['pertanyaan'] ?? $q['question'] ?? $q['soal'] ?? ('Pertanyaan #'.($idx + 1));
+
+            if (! empty($q['pilihan']) && is_array($q['pilihan'])) {
+                foreach ($q['pilihan'] as $oIdx => $opt) {
+                    $optText = is_array($opt) ? ($opt['teks'] ?? $opt['text'] ?? $opt['body'] ?? '') : (string) $opt;
+                    $isCorrect = is_array($opt) ? ! empty($opt['benar']) : ($oIdx === ($q['jawaban'] ?? 0));
+                    $opts[] = [
+                        'id' => $oIdx + 1,
+                        'body' => (string) $optText,
+                        'is_correct' => (bool) $isCorrect,
+                    ];
+                }
+            } elseif (! empty($q['options']) && is_array($q['options'])) {
+                $correct = $q['correct_answer'] ?? $q['jawaban'] ?? 0;
+                foreach ($q['options'] as $oIdx => $optText) {
+                    $isCorrect = ((string) $oIdx === (string) $correct || (string) ($oIdx + 1) === (string) $correct);
+                    $opts[] = [
+                        'id' => $oIdx + 1,
+                        'body' => (string) $optText,
+                        'is_correct' => (bool) $isCorrect,
+                    ];
+                }
+            }
+
+            $hasCorrect = count(array_filter($opts, fn ($o) => $o['is_correct']));
+            if ($hasCorrect !== 1 && count($opts) >= 2) {
+                foreach ($opts as $k => $o) {
+                    $opts[$k]['is_correct'] = ($k === 0);
+                }
+            }
+
+            if (count($opts) >= 2) {
+                $engineQs[] = [
+                    'id' => $idx + 1,
+                    'body' => (string) $body,
+                    'options' => $opts,
+                ];
+            }
+        }
+
+        return $engineQs;
+    }
+
+    /**
+     * Endpoint state Tebak Gambar RPG (publicState untuk pemain yang sedang aktif).
+     */
+    public function tebakGambarState(Request $request, string $roomCode): JsonResponse
+    {
+        $data = $this->getOrCreateTebakGambarDuel($request, $roomCode);
+        $state = $data['state'];
+        $viewerId = $data['viewer_id'];
+        $now = microtime(true);
+        $km = $request->query('km');
+
+        return response()->json([
+            'state' => GuessPicEngine::publicState($state, $viewerId, $now, is_string($km) ? $km : null),
+        ]);
+    }
+
+    /**
+     * Endpoint pergerakan pemain di dunia RPG (atas, bawah, kiri, kanan).
+     */
+    public function tebakGambarMove(Request $request, string $roomCode): JsonResponse
+    {
+        $validated = $request->validate([
+            'dir' => ['required', 'in:up,down,left,right'],
+        ]);
+
+        $data = $this->getOrCreateTebakGambarDuel($request, $roomCode);
+        $state = $data['state'];
+        $viewerId = $data['viewer_id'];
+        $now = microtime(true);
+        $km = $request->query('km');
+
+        $result = GuessPicEngine::move($state, $viewerId, $validated['dir'], $now);
+
+        if (! empty($result['ok'])) {
+            if ($data['is_demo']) {
+                session(["tebak_gambar_demo_{$roomCode}" => $state]);
+            } elseif ($data['session'] instanceof GameSession) {
+                $settings = $data['session']->settings ?? [];
+                $settings['tebak_gambar_duels'][$data['duel_key']] = $state;
+                $data['session']->settings = $settings;
+                $data['session']->save();
+
+                try {
+                    broadcast(new QuizControlEvent($roomCode, 'tebak_gambar_move', [
+                        'duel_key' => $data['duel_key'],
+                        'player_id' => $viewerId,
+                        'dir' => $validated['dir'],
+                        'event' => $result['event'] ?? 'moved',
+                    ]))->toOthers();
+                } catch (\Throwable $e) {
+                    // Ignore broadcast failure if offline
+                }
+            }
+        } elseif (! empty($result['code']) && $result['code'] === 429) {
+            // Cooldown wajar (gerak terlalu cepat), abaikan sebagai error
+            return response()->json([
+                'state' => GuessPicEngine::publicState($state, $viewerId, $now, is_string($km) ? $km : null),
+                'result' => $result,
+            ]);
+        } else {
+            return response()->json([
+                'error' => $result['error'] ?? 'Gagal bergerak.',
+            ], $result['code'] ?? 422);
+        }
+
+        return response()->json([
+            'state' => GuessPicEngine::publicState($state, $viewerId, $now, is_string($km) ? $km : null),
+            'result' => $result,
+        ]);
+    }
+
+    /**
+     * Endpoint tebakan kata kunci gambar saat berhadapan dengan NPC.
+     */
+    public function tebakGambarGuess(Request $request, string $roomCode): JsonResponse
+    {
+        $validated = $request->validate([
+            'text' => ['required', 'string', 'max:100'],
+        ]);
+
+        $data = $this->getOrCreateTebakGambarDuel($request, $roomCode);
+        $state = $data['state'];
+        $viewerId = $data['viewer_id'];
+        $now = microtime(true);
+        $km = $request->query('km');
+
+        $result = GuessPicEngine::guess($state, $viewerId, $validated['text'], $now);
+
+        if (! empty($result['ok'])) {
+            if (! empty($result['correct']) && ! empty($result['points'])) {
+                if ($data['participant'] instanceof SessionParticipant) {
+                    $data['participant']->increment('score', (int) $result['points']);
+                }
+            }
+
+            if ($data['is_demo']) {
+                session(["tebak_gambar_demo_{$roomCode}" => $state]);
+            } elseif ($data['session'] instanceof GameSession) {
+                $settings = $data['session']->settings ?? [];
+                $settings['tebak_gambar_duels'][$data['duel_key']] = $state;
+                $data['session']->settings = $settings;
+                $data['session']->save();
+
+                try {
+                    broadcast(new QuizControlEvent($roomCode, 'tebak_gambar_guess', [
+                        'duel_key' => $data['duel_key'],
+                        'player_id' => $viewerId,
+                        'correct' => $result['correct'] ?? false,
+                        'npc' => $result['npc'] ?? null,
+                    ]))->toOthers();
+                } catch (\Throwable $e) {
+                    // Ignore broadcast failure if offline
+                }
+            }
+
+            return response()->json([
+                'state' => GuessPicEngine::publicState($state, $viewerId, $now, is_string($km) ? $km : null),
+                'result' => $result,
+            ]);
+        }
+
+        return response()->json([
+            'error' => $result['error'] ?? 'Gagal memproses tebakan.',
+            'retry_after' => $result['retry_after'] ?? null,
+        ], $result['code'] ?? 422);
+    }
+
+    /**
+     * Meninggalkan dialog/encounter tebak gambar dengan NPC.
+     */
+    public function tebakGambarLeave(Request $request, string $roomCode): JsonResponse
+    {
+        $data = $this->getOrCreateTebakGambarDuel($request, $roomCode);
+        $state = $data['state'];
+        $viewerId = $data['viewer_id'];
+        $now = microtime(true);
+        $km = $request->query('km');
+
+        $result = GuessPicEngine::leave($state, $viewerId);
+
+        if ($data['is_demo']) {
+            session(["tebak_gambar_demo_{$roomCode}" => $state]);
+        } elseif ($data['session'] instanceof GameSession) {
+            $settings = $data['session']->settings ?? [];
+            $settings['tebak_gambar_duels'][$data['duel_key']] = $state;
+            $data['session']->settings = $settings;
+            $data['session']->save();
+        }
+
+        return response()->json([
+            'state' => GuessPicEngine::publicState($state, $viewerId, $now, is_string($km) ? $km : null),
+            'result' => $result,
+        ]);
+    }
+
+    /**
+     * Endpoint pengiriman kotak (tile) PNG potongan gambar server-side.
+     */
+    public function tebakGambarTile(Request $request, string $roomCode, int $npc, int $index): Response
+    {
+        $data = $this->getOrCreateTebakGambarDuel($request, $roomCode);
+        $state = $data['state'];
+        $viewerId = $data['viewer_id'];
+        $now = microtime(true);
+
+        if (! GuessPicEngine::canViewTile($state, $viewerId, $npc, $index, $now)) {
+            abort(403, 'Kotak ini belum boleh dilihat.');
+        }
+
+        $picId = GuessPicEngine::pictureIdForNpc($state, $npc);
+        if (! $picId) {
+            abort(404, 'Gambar tidak ditemukan.');
+        }
+
+        $defaultFiles = [
+            1 => 'perahu.png',
+            2 => 'pohon.png',
+            3 => 'ikan.png',
+            4 => 'rumah.png',
+            5 => 'bunga.png',
+            6 => 'bulan.png',
         ];
 
-        $session->update(['settings' => $settings]);
+        $filePath = null;
+        $style = 'pixel';
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Sabotase berhasil diaktifkan.',
-            'sabotage' => $settings['amongus_sabotage'],
-        ]);
-    }
-
-    /**
-     * Murid atau Guru menyelesaikan sabotase.
-     */
-    public function resolveSabotage(string $roomCode): JsonResponse
-    {
-        $session = GameSession::where('room_code', $roomCode)->first();
-        if ($session) {
-            $settings = $session->settings ?? [];
-            $settings['amongus_sabotage'] = ['active' => false];
-            $session->update(['settings' => $settings]);
+        if (isset($defaultFiles[$picId]) && file_exists(public_path('images/guess_pic/'.$defaultFiles[$picId]))) {
+            $filePath = public_path('images/guess_pic/'.$defaultFiles[$picId]);
+            $style = 'pixel';
+        } else {
+            try {
+                $pic = QuizPicture::find($picId);
+                if ($pic) {
+                    $style = $pic->style ?? 'smooth';
+                    if (Storage::disk('local')->exists($pic->image_path)) {
+                        $filePath = Storage::disk('local')->path($pic->image_path);
+                    } elseif (file_exists(public_path($pic->image_path))) {
+                        $filePath = public_path($pic->image_path);
+                    }
+                }
+            } catch (\Throwable $e) {
+                $filePath = null;
+            }
         }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Sabotase berhasil dinonaktifkan.',
+        if (! $filePath || ! file_exists($filePath)) {
+            $filePath = public_path('images/guess_pic/pohon.png');
+            $style = 'pixel';
+        }
+
+        $png = TileService::tilePng($filePath, $index, $style);
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'private, max-age=3600',
         ]);
     }
 
     /**
-     * Memanggil Emergency Meeting.
+     * Mengelola inisialisasi dan state sesi/duel Tebak Gambar RPG.
+     *
+     * @return array{state: array, viewer_id: int, session: ?GameSession, duel_key: string, participant: ?SessionParticipant, is_demo: bool}
      */
-    public function callEmergencyMeeting(Request $request, string $roomCode): JsonResponse
+    private function getOrCreateTebakGambarDuel(Request $request, string $roomCode): array
     {
-        $session = GameSession::where('room_code', $roomCode)->first();
-        $caller = $request->input('caller', session('student_name') ?? 'Guru Pengampu');
+        $now = microtime(true);
+        $session = null;
+        if ($roomCode !== 'DEMO99') {
+            try {
+                $session = GameSession::where('room_code', $roomCode)->first();
+            } catch (\Throwable $e) {
+                $session = null;
+            }
+        }
+        $isDemo = (! $session || $roomCode === 'DEMO99' || $session->status === 'waiting');
 
-        if ($session) {
-            $settings = $session->settings ?? [];
-            $settings['amongus_emergency_meeting'] = [
-                'active' => true,
-                'called_by' => $caller,
-                'called_at' => now()->timestamp,
-                'expires_at' => now()->timestamp + 25,
+        $pictures = $this->resolvePicturesForGuessPic($session);
+
+        if ($isDemo) {
+            $cacheKey = "tebak_gambar_demo_{$roomCode}";
+            $state = session($cacheKey);
+
+            if (! is_array($state) || empty($state['status']) || $state['status'] === 'finished') {
+                $playerName = session('student_name') ?? (Auth::check() ? Auth::user()->name : 'Pemain Siswa');
+                $players = [
+                    ['id' => 1, 'name' => $playerName],
+                    ['id' => 2, 'name' => 'Bot Siswa Cerdas'],
+                ];
+
+                $state = GuessPicEngine::create($pictures, $players, $now);
+                session([$cacheKey => $state]);
+            }
+
+            return [
+                'state' => $state,
+                'viewer_id' => 1,
+                'session' => null,
+                'duel_key' => 'demo',
+                'participant' => null,
+                'is_demo' => true,
             ];
-            $session->update(['settings' => $settings]);
         }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Emergency Meeting dipanggil!',
-            'called_by' => $caller,
-        ]);
+        $participantId = session('participant_id');
+        $participant = null;
+        if ($participantId) {
+            $participant = SessionParticipant::where('game_session_id', $session->id)->find($participantId);
+        }
+
+        if (! $participant) {
+            $participant = $session->participants()->first();
+        }
+
+        $myId = $participant ? (int) $participant->id : 1;
+        $myName = $participant ? $participant->student_name : 'Siswa';
+
+        $participants = $session->participants()->orderBy('id')->get();
+        $sortedIds = $participants->pluck('id')->values()->all();
+        $myIndex = array_search($myId, $sortedIds, true);
+        if ($myIndex === false) {
+            $myIndex = 0;
+        }
+
+        $oppIndex = ($myIndex % 2 === 0) ? ($myIndex + 1) : ($myIndex - 1);
+        $oppParticipant = isset($sortedIds[$oppIndex]) ? $participants->firstWhere('id', $sortedIds[$oppIndex]) : null;
+
+        if ($oppParticipant) {
+            $oppId = (int) $oppParticipant->id;
+            $oppName = $oppParticipant->student_name;
+            $minId = min($myId, $oppId);
+            $maxId = max($myId, $oppId);
+            $duelKey = "duel_{$minId}_{$maxId}";
+        } else {
+            $oppId = 9999000 + $myId;
+            $oppName = 'Bot Siswa Cerdas';
+            $duelKey = "duel_{$myId}_bot";
+        }
+
+        $settings = $session->settings ?? [];
+        $duels = $settings['tebak_gambar_duels'] ?? [];
+        $state = $duels[$duelKey] ?? null;
+
+        if (! is_array($state) || empty($state['status']) || $state['status'] === 'finished') {
+            $players = [
+                ['id' => $myId, 'name' => $myName],
+                ['id' => $oppId, 'name' => $oppName],
+            ];
+
+            $state = GuessPicEngine::create($pictures, $players, $now);
+            $duels[$duelKey] = $state;
+            $settings['tebak_gambar_duels'] = $duels;
+            $session->settings = $settings;
+            $session->save();
+        }
+
+        return [
+            'state' => $state,
+            'viewer_id' => $myId,
+            'session' => $session,
+            'duel_key' => $duelKey,
+            'participant' => $participant,
+            'is_demo' => false,
+        ];
+    }
+
+    /**
+     * Mengambil daftar gambar tebakan dari kuis atau fallback sampel default.
+     *
+     * @return array<int, array{id: int, answers: array<int, string>, style: string}>
+     */
+    private function resolvePicturesForGuessPic(?GameSession $session = null): array
+    {
+        $dbPics = [];
+        try {
+            $query = QuizPicture::query();
+            if ($session && ! empty($session->quiz_id)) {
+                $query->where('quiz_id', $session->quiz_id);
+            }
+            $records = $query->get();
+            if ($records->isNotEmpty()) {
+                foreach ($records as $p) {
+                    $dbPics[] = [
+                        'id' => (int) $p->id,
+                        'answers' => (array) $p->answers,
+                        'style' => $p->style ?? 'smooth',
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            $dbPics = [];
+        }
+
+        if (! empty($dbPics)) {
+            return $dbPics;
+        }
+
+        return [
+            ['id' => 1, 'answers' => ['perahu', 'perahu layar', 'kapal', 'kapal layar', 'sampan'], 'style' => 'pixel'],
+            ['id' => 2, 'answers' => ['pohon', 'pohon apel', 'apel', 'tanaman'], 'style' => 'pixel'],
+            ['id' => 3, 'answers' => ['ikan', 'ikan mas', 'hewan air'], 'style' => 'pixel'],
+            ['id' => 4, 'answers' => ['rumah', 'bangunan', 'tempat tinggal'], 'style' => 'pixel'],
+            ['id' => 5, 'answers' => ['bunga matahari', 'bunga', 'matahari', 'tanaman'], 'style' => 'pixel'],
+            ['id' => 6, 'answers' => ['bulan', 'bulan sabit', 'angkasa', 'malam'], 'style' => 'pixel'],
+        ];
     }
 }

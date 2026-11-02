@@ -6,6 +6,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') - Portal Kuis SMP Islam Parung</title>
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
+
+    @include('partials.broadcasting-config')
+    @vite(['resources/js/app.js'])
     
     <!-- Google Fonts: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -914,8 +917,6 @@
             const notifStatusBadge = document.getElementById('notifStatusBadge');
             const btnMarkAllNotifRead = document.getElementById('btnMarkAllNotifRead');
             const notifAllReadNotice = document.getElementById('notifAllReadNotice');
-            const notifItems = document.querySelectorAll('.notif-item');
-            const NOTIF_STORAGE_KEY = 'smpquiz_notifications_read';
 
             function openProfileDropdown() {
                 if (!profileMenu) return;
@@ -947,15 +948,15 @@
             function openNotifDropdown() {
                 if (!notifMenu) return;
                 closeProfileDropdown();
-                notifMenu.classList.remove('invisible', 'opacity-0', 'scale-95', 'pointer-events-none');
-                notifMenu.classList.add('visible', 'opacity-100', 'scale-100', 'pointer-events-auto');
+                notifMenu.classList.remove('invisible', 'opacity-0', 'scale-95', '-translate-y-2', 'pointer-events-none');
+                notifMenu.classList.add('visible', 'opacity-100', 'scale-100', 'translate-y-0', 'pointer-events-auto');
                 if (notifBtn) notifBtn.setAttribute('aria-expanded', 'true');
             }
 
             function closeNotifDropdown() {
                 if (!notifMenu) return;
-                notifMenu.classList.remove('visible', 'opacity-100', 'scale-100', 'pointer-events-auto');
-                notifMenu.classList.add('invisible', 'opacity-0', 'scale-95', 'pointer-events-none');
+                notifMenu.classList.remove('visible', 'opacity-100', 'scale-100', 'translate-y-0', 'pointer-events-auto');
+                notifMenu.classList.add('invisible', 'opacity-0', 'scale-95', '-translate-y-2', 'pointer-events-none');
                 if (notifBtn) notifBtn.setAttribute('aria-expanded', 'false');
             }
 
@@ -983,86 +984,215 @@
                 });
             }
 
-            // Manajemen Status Notifikasi (Tanda Merah di Lonceng Hilang Jika Dibaca)
-            function markAllNotificationsAsRead(persist = true) {
-                if (persist) {
-                    try {
-                        localStorage.setItem(NOTIF_STORAGE_KEY, 'true');
-                    } catch (e) {}
-                }
+            // Manajemen Status Notifikasi (Terintegrasi Database & Realtime Echo)
+            const notifListContainer = document.getElementById('notifListContainer');
 
-                // 1. Hilangkan tanda merah di lonceng
-                if (notifBadge) {
-                    notifBadge.classList.add('hidden');
-                }
-
-                // 2. Perbarui badge status di header popover
-                if (notifStatusBadge) {
-                    notifStatusBadge.textContent = 'Semua Dibaca';
-                    notifStatusBadge.className = 'text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full';
-                }
-
-                // 3. Update tombol tandai baca
-                if (btnMarkAllNotifRead) {
-                    btnMarkAllNotifRead.classList.add('opacity-40', 'pointer-events-none');
-                    btnMarkAllNotifRead.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5" aria-hidden="true"></i><span>Sudah Dibaca</span>';
-                    if (typeof lucide !== 'undefined') lucide.createIcons();
-                }
-
-                // 4. Ubah styling setiap baris notifikasi menjadi mode terbaca
-                notifItems.forEach(item => {
-                    item.classList.remove('bg-emerald-50/40', 'border-emerald-200');
-                    item.classList.add('bg-slate-50/80', 'border-slate-100', 'opacity-70');
-                    const dot = item.querySelector('.notif-item-dot');
-                    if (dot) dot.classList.add('hidden');
+            function markAllNotificationsAsRead() {
+                fetch("{{ route('notifications.mark_all_read') }}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (notifBadge) {
+                        notifBadge.classList.add('hidden');
+                        const countEl = document.getElementById('notifBadgeCount');
+                        if (countEl) countEl.textContent = '0';
+                    }
+                    if (notifStatusBadge) {
+                        notifStatusBadge.textContent = 'Semua Dibaca';
+                        notifStatusBadge.className = 'inline-flex items-center text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full transition-all';
+                    }
+                    if (btnMarkAllNotifRead) {
+                        btnMarkAllNotifRead.classList.add('opacity-40', 'pointer-events-none');
+                    }
+                    document.querySelectorAll('.notif-item').forEach(item => {
+                        item.classList.remove('bg-gradient-to-r', 'from-emerald-50/50', 'border-emerald-200/90', 'shadow-xs');
+                        item.classList.add('bg-white', 'border-slate-100', 'opacity-80');
+                        item.setAttribute('data-read', 'true');
+                        const dot = item.querySelector('.notif-item-dot');
+                        if (dot) dot.classList.add('hidden');
+                    });
+                    if (notifAllReadNotice && document.querySelectorAll('.notif-item').length > 0) {
+                        notifAllReadNotice.classList.remove('hidden');
+                    }
+                    if (window.showToast) {
+                        window.showToast('Semua pemberitahuan berhasil ditandai sebagai dibaca.', 'success');
+                    }
+                })
+                .catch(err => {
+                    console.error('Gagal menandai semua dibaca:', err);
                 });
-
-                if (notifAllReadNotice) {
-                    notifAllReadNotice.classList.remove('hidden');
-                }
             }
-
-            // Cek status saat halaman dimuat
-            try {
-                if (localStorage.getItem(NOTIF_STORAGE_KEY) === 'true') {
-                    markAllNotificationsAsRead(false);
-                }
-            } catch (e) {}
 
             // Tombol "Tandai Semua Dibaca"
             if (btnMarkAllNotifRead) {
                 btnMarkAllNotifRead.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    markAllNotificationsAsRead(true);
-                    if (window.showToast) {
-                        window.showToast('Semua pemberitahuan berhasil ditandai sebagai dibaca.', 'success');
-                    }
+                    markAllNotificationsAsRead();
                 });
             }
 
             // Klik per item notifikasi untuk membaca
-            notifItems.forEach(item => {
+            function bindNotifItemClick(item) {
                 item.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    item.classList.remove('bg-emerald-50/40', 'border-emerald-200');
-                    item.classList.add('bg-slate-50/80', 'border-slate-100', 'opacity-70');
-                    const dot = item.querySelector('.notif-item-dot');
-                    if (dot) dot.classList.add('hidden');
+                    const notifId = item.getAttribute('data-notif-id');
+                    const targetUrl = item.getAttribute('data-url');
+                    const isAlreadyRead = item.getAttribute('data-read') === 'true';
 
-                    // Periksa apakah seluruh notifikasi sudah dibaca
-                    const anyUnreadLeft = Array.from(notifItems).some(el => {
-                        const d = el.querySelector('.notif-item-dot');
-                        return d && !d.classList.contains('hidden');
-                    });
+                    if (!isAlreadyRead && notifId) {
+                        fetch(`/notifications/${encodeURIComponent(notifId)}/read`, {
+                            method: 'POST',
+                            headers: {
+                                'X-CSRF-TOKEN': csrfToken,
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                            }
+                        })
+                        .then(res => res.json())
+                        .then(data => {
+                            item.classList.remove('bg-gradient-to-r', 'from-emerald-50/50', 'border-emerald-200/90', 'shadow-xs');
+                            item.classList.add('bg-white', 'border-slate-100', 'opacity-80');
+                            item.setAttribute('data-read', 'true');
+                            const dot = item.querySelector('.notif-item-dot');
+                            if (dot) dot.classList.add('hidden');
 
-                    if (!anyUnreadLeft) {
-                        markAllNotificationsAsRead(true);
-                        if (window.showToast) {
-                            window.showToast('Semua pemberitahuan telah dibaca.', 'info');
-                        }
+                            if (data.unread_count !== undefined) {
+                                const badgeCountEl = document.getElementById('notifBadgeCount');
+                                if (data.unread_count <= 0) {
+                                    if (notifBadge) notifBadge.classList.add('hidden');
+                                    if (badgeCountEl) badgeCountEl.textContent = '0';
+                                    if (notifStatusBadge) {
+                                        notifStatusBadge.textContent = 'Semua Dibaca';
+                                        notifStatusBadge.className = 'inline-flex items-center text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full transition-all';
+                                    }
+                                    if (btnMarkAllNotifRead) btnMarkAllNotifRead.classList.add('opacity-40', 'pointer-events-none');
+                                    if (notifAllReadNotice) notifAllReadNotice.classList.remove('hidden');
+                                } else {
+                                    if (badgeCountEl) badgeCountEl.textContent = data.unread_count > 9 ? '9+' : data.unread_count;
+                                    if (notifStatusBadge) {
+                                        notifStatusBadge.textContent = `${data.unread_count} Baru`;
+                                        notifStatusBadge.className = 'inline-flex items-center text-[10px] font-bold text-brand-emerald bg-emerald-50 ring-1 ring-emerald-500/20 px-2 py-0.5 rounded-full transition-all';
+                                    }
+                                }
+                            }
+
+                            if (targetUrl) {
+                                window.location.href = targetUrl;
+                            }
+                        })
+                        .catch(err => {
+                            console.error('Gagal menandai notifikasi:', err);
+                            if (targetUrl) window.location.href = targetUrl;
+                        });
+                    } else if (targetUrl) {
+                        window.location.href = targetUrl;
                     }
                 });
-            });
+            }
+
+            document.querySelectorAll('.notif-item').forEach(bindNotifItemClick);
+
+            // Listener Realtime Laravel Echo (Reverb / Pusher)
+            const currentAuthUserId = window.Laravel?.userId;
+            if (currentAuthUserId && window.Echo) {
+                window.Echo.private(`App.Models.User.${currentAuthUserId}`)
+                    .notification((notification) => {
+                        if (window.showToast) {
+                            window.showToast(notification.title || 'Pemberitahuan Baru', notification.type || 'info');
+                        }
+
+                        if (notifBadge) {
+                            notifBadge.classList.remove('hidden');
+                            const badgeCountEl = document.getElementById('notifBadgeCount');
+                            if (badgeCountEl) {
+                                const current = parseInt(badgeCountEl.textContent, 10) || 0;
+                                const next = current + 1;
+                                badgeCountEl.textContent = next > 9 ? '9+' : next;
+                            }
+                        }
+
+                        const emptyState = document.getElementById('notifEmptyState');
+                        if (emptyState) {
+                            emptyState.remove();
+                        }
+                        if (notifAllReadNotice) {
+                            notifAllReadNotice.classList.add('hidden');
+                        }
+
+                        if (notifStatusBadge) {
+                            notifStatusBadge.textContent = 'Baru';
+                            notifStatusBadge.className = 'inline-flex items-center text-[10px] font-bold text-brand-emerald bg-emerald-50 ring-1 ring-emerald-500/20 px-2 py-0.5 rounded-full transition-all';
+                        }
+                        if (btnMarkAllNotifRead) {
+                            btnMarkAllNotifRead.classList.remove('opacity-40', 'pointer-events-none');
+                        }
+
+                        if (notifListContainer) {
+                            const newNotifEl = document.createElement('div');
+                            newNotifEl.className = 'notif-item group relative p-3 rounded-2xl bg-gradient-to-r from-emerald-50/50 via-white to-white border border-emerald-200/90 shadow-xs transition-all duration-200 cursor-pointer active:scale-[0.99]';
+                            newNotifEl.setAttribute('data-notif-id', notification.id || '');
+                            newNotifEl.setAttribute('data-url', notification.url || '');
+                            newNotifEl.setAttribute('data-read', 'false');
+
+                            const iconName = notification.icon || 'bell';
+                            let iconColor = 'text-brand-emerald';
+                            let iconBg = 'bg-emerald-50 border-emerald-200/70';
+                            if (notification.type === 'warning') {
+                                iconColor = 'text-amber-600';
+                                iconBg = 'bg-amber-50 border-amber-200/70';
+                            } else if (iconName === 'book-open') {
+                                iconColor = 'text-sky-600';
+                                iconBg = 'bg-sky-50 border-sky-200/70';
+                            } else if (iconName === 'sparkles') {
+                                iconColor = 'text-violet-600';
+                                iconBg = 'bg-violet-50 border-violet-200/70';
+                            }
+
+                            newNotifEl.innerHTML = `
+                                <div class="flex items-start gap-3">
+                                    <div class="w-9 h-9 rounded-xl ${iconBg} border flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
+                                        <i data-lucide="${escapeHtml(iconName)}" class="w-4 h-4 ${iconColor} stroke-[2.2]" aria-hidden="true"></i>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <p class="text-xs font-bold text-slate-900 group-hover:text-brand-emerald transition-colors truncate">
+                                                ${escapeHtml(notification.title || 'Pemberitahuan')}
+                                            </p>
+                                            <span class="notif-item-dot inline-flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-100/70 px-1.5 py-0.5 rounded-md shrink-0">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-brand-emerald animate-pulse"></span>
+                                                Baru
+                                            </span>
+                                        </div>
+                                        ${notification.message ? `<p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5 leading-relaxed">${escapeHtml(notification.message)}</p>` : ''}
+                                        <div class="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-slate-100/70 text-[10px] text-slate-400">
+                                            <span class="inline-flex items-center gap-1 font-medium">
+                                                <i data-lucide="clock" class="w-3 h-3 text-slate-300"></i>
+                                                Baru saja
+                                            </span>
+                                            ${notification.url ? `
+                                                <span class="inline-flex items-center gap-0.5 font-bold text-brand-emerald opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <span>Buka tautan</span>
+                                                    <i data-lucide="arrow-up-right" class="w-3 h-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></i>
+                                                </span>
+                                            ` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+
+                            notifListContainer.prepend(newNotifEl);
+                            bindNotifItemClick(newNotifEl);
+
+                            if (typeof lucide !== 'undefined') lucide.createIcons();
+                        }
+                    });
+            }
 
             // Tutup semua popover bila klik di luar
             document.addEventListener('click', (e) => {

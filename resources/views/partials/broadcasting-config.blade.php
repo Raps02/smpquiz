@@ -2,6 +2,7 @@
 <script>
     window.Laravel = window.Laravel || {};
     window.Laravel.csrfToken = "{{ csrf_token() }}";
+    window.Laravel.userId = {{ Auth::id() ? Auth::id() : 'null' }};
     window.Laravel.broadcast = {
         driver: "{{ config('broadcasting.default') }}",
         pusher: {

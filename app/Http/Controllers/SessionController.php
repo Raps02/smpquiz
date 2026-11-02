@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Events\GameSessionFinished;
+use App\Events\QuizControlEvent;
 use App\Models\Classroom;
 use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\SessionParticipant;
+use App\Notifications\AppNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,12 +72,14 @@ class SessionController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'quiz_id' => ['nullable', 'integer'],
             'quiz_title' => ['required', 'string', 'max:255'],
             'class_name' => ['nullable', 'string', 'max:100'],
             'session_type' => ['nullable', 'string', 'in:kuis,game,kuis_proyektor,game_rpg'],
             'game_key' => ['nullable', 'string', 'max:50'],
             'game_theme' => ['nullable', 'string', 'max:50'],
             'mode' => ['required', 'in:individu,pvp_kelompok'],
+            'sub_rooms_count' => ['nullable', 'integer', 'min:1', 'max:4'],
         ]);
 
         $currentUser = Auth::user();
@@ -105,10 +109,25 @@ class SessionController extends Controller
             $roomCode = (string) random_int(100000, 999999);
         } while (GameSession::where('room_code', $roomCode)->exists());
 
-        // Ambil data soal dari Bank Soal (Quiz) berdasarkan judul atau ID
-        $quiz = Quiz::where('title', $validated['quiz_title'])->with('questions')->first();
+        // Ambil data soal dari Bank Soal (Quiz) berdasarkan ID atau Judul, prioritaskan milik guru yang sedang login
+        $quiz = null;
+        if (! empty($validated['quiz_id'])) {
+            $quiz = Quiz::where('user_id', Auth::id())->with('questions')->find((int) $validated['quiz_id'])
+                ?? (Auth::user()?->role === 'admin' ? Quiz::with('questions')->find((int) $validated['quiz_id']) : null);
+        }
+        if (! $quiz) {
+            $quiz = Quiz::where('user_id', Auth::id())->where('title', $validated['quiz_title'])->with('questions')->first()
+                ?? (Auth::user()?->role === 'admin' ? Quiz::where('title', $validated['quiz_title'])->with('questions')->first() : null);
+        }
         if (! $quiz && is_numeric($validated['quiz_title'])) {
-            $quiz = Quiz::with('questions')->find((int) $validated['quiz_title']);
+            $quiz = Quiz::where('user_id', Auth::id())->with('questions')->find((int) $validated['quiz_title'])
+                ?? (Auth::user()?->role === 'admin' ? Quiz::with('questions')->find((int) $validated['quiz_title']) : null);
+        }
+        if (! $quiz && ! empty($validated['quiz_id'])) {
+            $quiz = Quiz::with('questions')->find((int) $validated['quiz_id']);
+        }
+        if (! $quiz) {
+            $quiz = Quiz::where('title', $validated['quiz_title'])->with('questions')->first();
         }
 
         $quizId = $quiz?->id;
@@ -164,6 +183,21 @@ class SessionController extends Controller
             })->toArray();
         }
 
+        $subRoomsCount = max(1, min(4, (int) ($validated['sub_rooms_count'] ?? 1)));
+        $subRoomsEnabled = $subRoomsCount > 1;
+
+        $initialSettings = [
+            'sub_rooms_enabled' => $subRoomsEnabled,
+            'sub_rooms_count' => $subRoomsCount,
+            'sudden_death' => [
+                'is_active' => false,
+                'status' => 'idle',
+                'candidates' => [],
+                'winner_id' => null,
+                'winner_name' => null,
+            ],
+        ];
+
         $session = GameSession::create([
             'room_code' => $roomCode,
             'user_id' => $userId,
@@ -176,8 +210,23 @@ class SessionController extends Controller
             'mode' => $validated['mode'],
             'status' => 'waiting',
             'is_locked' => false,
+            'settings' => $initialSettings,
             'questions_data' => $questionsData,
         ]);
+
+        if ($currentUser) {
+            try {
+                $currentUser->notify(new AppNotification(
+                    title: 'Sesi Permainan Dibuat',
+                    message: "Sesi \"{$session->quiz_title}\" berhasil dibuat dengan PIN {$session->room_code}.",
+                    url: route('session.lobby', ['room_code' => $session->room_code]),
+                    type: 'success',
+                    icon: 'gamepad-2'
+                ));
+            } catch (\Throwable $e) {
+                // Jangan gagalkan pembuatan sesi jika notifikasi/broadcasting belum terkonfigurasi
+            }
+        }
 
         return redirect()->route('session.lobby', ['room_code' => $session->room_code])
             ->with('success', 'Sesi permainan berhasil dibuat!');
@@ -188,29 +237,13 @@ class SessionController extends Controller
      */
     public function lobby(string $roomCode): View
     {
-        $session = null;
-        try {
-            $session = GameSession::where('room_code', $roomCode)->first();
-        } catch (\Throwable $e) {
-            $session = null;
-        }
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (! $session) {
-            $session = (object) [
-                'id' => 1,
-                'room_code' => $roomCode,
-                'quiz_title' => 'Matematika Dasar Kelas 7 - Bilangan Bulat',
-                'mode' => 'individu',
-                'status' => 'waiting',
-                'is_locked' => false,
-            ];
-        }
+        $this->authorizeSessionHost($session);
 
         $user = Auth::user();
 
-        $participants = $session instanceof GameSession
-            ? $session->participants()->latest()->get()
-            : collect();
+        $participants = $session->participants()->latest()->get();
 
         $joinUrl = url('/join?pin='.$session->room_code);
 
@@ -224,13 +257,55 @@ class SessionController extends Controller
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
+        $this->authorizeSessionHost($session);
+
         $participants = $session->participants()
             ->orderByDesc('score')
+            ->orderBy('total_time')
             ->latest()
-            ->get(['id', 'student_name', 'avatar', 'score', 'team', 'created_at']);
+            ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id', 'created_at']);
 
         $settings = $session->settings ?? [];
         $groupDivision = $settings['group_division'] ?? null;
+        $subRoomsEnabled = (bool) ($settings['sub_rooms_enabled'] ?? false);
+        $subRoomsCount = max(1, min(4, (int) ($settings['sub_rooms_count'] ?? 1)));
+
+        $arenas = [];
+        if ($subRoomsEnabled && $subRoomsCount > 1) {
+            for ($a = 1; $a <= $subRoomsCount; $a++) {
+                $aParticipants = $participants->where('arena_id', $a)->values();
+                $arenas[$a] = [
+                    'arena_id' => $a,
+                    'name' => "Arena {$a}",
+                    'count' => $aParticipants->count(),
+                    'top_participant' => $aParticipants->first(),
+                    'participants' => $aParticipants,
+                ];
+            }
+        }
+
+        // Cek kandidat tie-breaker & Sudden Death
+        $topScore = $participants->first()?->score ?? 0;
+        $topTied = ($topScore > 0)
+            ? $participants->where('score', $topScore)->values()
+            : collect();
+        $hasTopTie = $topTied->count() > 1;
+
+        $arenaWinners = [];
+        if ($subRoomsEnabled && $subRoomsCount > 1) {
+            foreach ($arenas as $aData) {
+                if (! empty($aData['top_participant']) && $aData['top_participant']->score > 0) {
+                    $arenaWinners[] = [
+                        'id' => $aData['top_participant']->id,
+                        'name' => $aData['top_participant']->student_name,
+                        'avatar' => $aData['top_participant']->avatar,
+                        'score' => $aData['top_participant']->score,
+                        'total_time' => $aData['top_participant']->total_time,
+                        'arena_id' => $aData['arena_id'],
+                    ];
+                }
+            }
+        }
 
         if ($groupDivision && ($groupDivision['is_active'] ?? false)) {
             $totalCount = $participants->count();
@@ -253,6 +328,14 @@ class SessionController extends Controller
             'status' => $session->status,
             'mode' => $session->mode,
             'group_division' => $groupDivision,
+            'sub_rooms_enabled' => $subRoomsEnabled,
+            'sub_rooms_count' => $subRoomsCount,
+            'auto_arenas_count' => self::calculateAutoArenasCount($participants->count()),
+            'auto_arena_enabled' => (bool) ($settings['auto_arena'] ?? true),
+            'arenas' => $arenas,
+            'has_top_tie' => $hasTopTie,
+            'arena_winners' => $arenaWinners,
+            'sudden_death' => $settings['sudden_death'] ?? ['is_active' => false, 'status' => 'idle'],
             'data' => $participants,
         ]);
     }
@@ -264,9 +347,7 @@ class SessionController extends Controller
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
-        }
+        $this->authorizeSessionHost($session);
 
         $participantId = $request->input('participant_id', $request->route('participant_id'));
 
@@ -299,9 +380,7 @@ class SessionController extends Controller
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
-        }
+        $this->authorizeSessionHost($session);
 
         $session->update(['is_locked' => ! $session->is_locked]);
 
@@ -313,14 +392,102 @@ class SessionController extends Controller
     }
 
     /**
+     * Memulai babak penentuan Sudden Death ketika ada skor seri di posisi puncak / juara arena.
+     */
+    public function triggerSuddenDeath(Request $request, string $roomCode): JsonResponse
+    {
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
+
+        $this->authorizeSessionHost($session);
+
+        $settings = $session->settings ?? [];
+        $candidates = $request->input('candidates', []);
+
+        if (empty($candidates)) {
+            // Otomatis ambil kandidat dengan skor tertinggi
+            $participants = $session->participants()->orderByDesc('score')->orderBy('total_time')->get();
+            $topScore = $participants->first()?->score ?? 0;
+            if ($topScore > 0) {
+                $candidates = $participants->where('score', $topScore)->pluck('id')->toArray();
+            }
+
+            // Jika dalam mode sub-room dan peserta seri <= 1, ambil juara 1 dari tiap arena
+            if (count($candidates) <= 1 && ($settings['sub_rooms_enabled'] ?? false)) {
+                $subRoomsCount = (int) ($settings['sub_rooms_count'] ?? 1);
+                $arenaFinalists = [];
+                for ($a = 1; $a <= $subRoomsCount; $a++) {
+                    $topA = $session->participants()->where('arena_id', $a)->orderByDesc('score')->orderBy('total_time')->first();
+                    if ($topA) {
+                        $arenaFinalists[] = $topA->id;
+                    }
+                }
+                $candidates = array_values(array_unique($arenaFinalists));
+            }
+        }
+
+        $settings['sudden_death'] = [
+            'is_active' => true,
+            'status' => 'active',
+            'started_at' => now()->toIso8601String(),
+            'candidates' => array_map('intval', (array) $candidates),
+            'winner_id' => null,
+            'winner_name' => null,
+        ];
+
+        $session->update(['settings' => $settings]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Babak Sudden Death dimulai! Finalis telah ditetapkan.',
+            'sudden_death' => $settings['sudden_death'],
+        ]);
+    }
+
+    /**
+     * Membatalkan / menyelesaikan babak Sudden Death.
+     */
+    public function cancelSuddenDeath(Request $request, string $roomCode): JsonResponse
+    {
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
+
+        $this->authorizeSessionHost($session);
+
+        $settings = $session->settings ?? [];
+        $settings['sudden_death'] = [
+            'is_active' => false,
+            'status' => 'cancelled',
+            'candidates' => [],
+            'winner_id' => null,
+            'winner_name' => null,
+        ];
+
+        $session->update(['settings' => $settings]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Babak Sudden Death dibatalkan.',
+            'sudden_death' => $settings['sudden_death'],
+        ]);
+    }
+
+    /**
      * Guru menekan tombol Mulai Kuis.
      */
     public function start(string $roomCode): RedirectResponse
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
-            abort(403);
+        $this->authorizeSessionHost($session);
+
+        $settings = $session->settings ?? [];
+        $isAutoArena = (bool) ($settings['auto_arena'] ?? true);
+        $totalStudents = $session->participants()->count();
+
+        // Jika auto arena aktif dan murid di lobi >= 13, seimbangkan murid ke arena otomatis
+        if ($isAutoArena && $totalStudents >= 13) {
+            $autoArenas = self::calculateAutoArenasCount($totalStudents);
+            self::balanceParticipantsToArenas($session, $autoArenas);
+            $session->refresh();
         }
 
         $session->update(['status' => 'playing']);
@@ -336,9 +503,7 @@ class SessionController extends Controller
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
-            abort(403);
-        }
+        $this->authorizeSessionHost($session);
 
         $session->update(['status' => 'finished']);
 
@@ -346,6 +511,21 @@ class SessionController extends Controller
             broadcast(new GameSessionFinished($roomCode));
         } catch (\Throwable $e) {
             // Abaikan jika server reverb belum dinyalakan saat testing lokal
+        }
+
+        $teacher = Auth::user();
+        if ($teacher) {
+            try {
+                $teacher->notify(new AppNotification(
+                    title: 'Sesi Permainan Ditutup',
+                    message: "Sesi \"{$session->quiz_title}\" (PIN: {$roomCode}) telah selesai. Laporan nilai siap ditinjau.",
+                    url: route('reports.index'),
+                    type: 'info',
+                    icon: 'clipboard-check'
+                ));
+            } catch (\Throwable $e) {
+                // Abaikan jika tabel notifikasi belum di-migrate
+            }
         }
 
         return redirect()->route('dashboard')
@@ -408,15 +588,123 @@ class SessionController extends Controller
     }
 
     /**
+     * Hitung jumlah arena otomatis berdasarkan jumlah murid di lobi.
+     *
+     * - <= 12 siswa: 1 Arena (Semua bersama dalam 1 arena)
+     * - 13 - 22 siswa: 2 Arena (± 7 - 11 siswa / room)
+     * - 23 - 32 siswa: 3 Arena (± 8 - 11 siswa / room - standar kelas 30 siswa)
+     * - >= 33 siswa: 4 Arena (± 8 - 12 siswa / room)
+     */
+    public static function calculateAutoArenasCount(int $studentCount): int
+    {
+        if ($studentCount <= 12) {
+            return 1;
+        }
+        if ($studentCount <= 22) {
+            return 2;
+        }
+        if ($studentCount <= 32) {
+            return 3;
+        }
+
+        return 4;
+    }
+
+    /**
+     * Bagi atau seimbangkan murid ke arena secara merata.
+     */
+    public static function balanceParticipantsToArenas(GameSession $session, int $arenasCount): void
+    {
+        $arenasCount = max(1, min(4, $arenasCount));
+        $participants = $session->participants()->get();
+
+        if ($arenasCount === 1) {
+            $session->participants()->update(['arena_id' => 1]);
+            $settings = $session->settings ?? [];
+            $settings['sub_rooms_enabled'] = false;
+            $settings['sub_rooms_count'] = 1;
+            $session->update(['settings' => $settings]);
+
+            return;
+        }
+
+        $arenaIdx = 1;
+        foreach ($participants as $p) {
+            $p->update(['arena_id' => $arenaIdx]);
+            $arenaIdx = ($arenaIdx % $arenasCount) + 1;
+        }
+
+        $settings = $session->settings ?? [];
+        $settings['sub_rooms_enabled'] = true;
+        $settings['sub_rooms_count'] = $arenasCount;
+        $session->update(['settings' => $settings]);
+    }
+
+    /**
+     * Mengatur atau membagi peserta ke dalam sub-arena (secara otomatis atau manual dari lobi).
+     */
+    public function balanceArenas(Request $request, string $roomCode): JsonResponse
+    {
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
+
+        $this->authorizeSessionHost($session);
+
+        $validated = $request->validate([
+            'mode' => ['nullable', 'string', 'in:auto,manual'],
+            'arenas_count' => ['nullable', 'integer', 'min:1', 'max:4'],
+        ]);
+
+        $participants = $session->participants()->get();
+        $total = $participants->count();
+
+        $isAuto = ($validated['mode'] ?? 'auto') === 'auto' || empty($validated['arenas_count']);
+        $arenasCount = $isAuto
+            ? self::calculateAutoArenasCount($total)
+            : max(1, min(4, (int) $validated['arenas_count']));
+
+        $settings = $session->settings ?? [];
+        $settings['auto_arena'] = $isAuto;
+        $settings['sub_rooms_enabled'] = ($arenasCount > 1);
+        $settings['sub_rooms_count'] = $arenasCount;
+
+        if ($total > 0) {
+            if ($arenasCount === 1) {
+                $session->participants()->update(['arena_id' => 1]);
+            } else {
+                $arenaIdx = 1;
+                foreach ($participants as $p) {
+                    $p->update(['arena_id' => $arenaIdx]);
+                    $arenaIdx = ($arenaIdx % $arenasCount) + 1;
+                }
+            }
+        }
+
+        $session->update(['settings' => $settings]);
+
+        $message = $arenasCount > 1
+            ? ($isAuto
+                ? "Sub-Arena Otomatis aktif: {$total} murid dibagi merata ke dalam {$arenasCount} Arena (±".(int) ceil($total / $arenasCount).' murid/arena).'
+                : "Berhasil mengatur {$total} murid ke dalam {$arenasCount} Sub-Arena secara merata.")
+            : 'Mode 1 Arena aktif: Semua murid bermain bersama dalam 1 arena.';
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'sub_rooms_enabled' => $settings['sub_rooms_enabled'],
+            'sub_rooms_count' => $arenasCount,
+            'auto_arena' => $isAuto,
+            'student_count' => $total,
+        ]);
+    }
+
+    /**
      * Aturan 1: Acak Otomatis (Auto Random Shuffle).
      */
     public function divideGroupsRandom(Request $request, string $roomCode): JsonResponse
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
-        }
+        $this->authorizeSessionHost($session);
 
         $validated = $request->validate([
             'group_count' => ['required', 'integer', 'min:2', 'max:8'],
@@ -486,9 +774,7 @@ class SessionController extends Controller
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
-        }
+        $this->authorizeSessionHost($session);
 
         $validated = $request->validate([
             'group_count' => ['required', 'integer', 'min:2', 'max:8'],
@@ -532,9 +818,7 @@ class SessionController extends Controller
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
-        }
+        $this->authorizeSessionHost($session);
 
         $validated = $request->validate([
             'participant_id' => ['required', 'integer'],
@@ -568,9 +852,7 @@ class SessionController extends Controller
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
-        if (Auth::check() && Auth::user()->role !== 'admin' && ($session->user_id ?? $session->teacher_id) !== Auth::id()) {
-            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
-        }
+        $this->authorizeSessionHost($session);
 
         $session->participants()->update(['team' => null]);
 
@@ -586,5 +868,53 @@ class SessionController extends Controller
             'success' => true,
             'message' => 'Pembagian kelompok telah di-reset kembali ke mode individu.',
         ]);
+    }
+
+    /**
+     * Kontrol kuis terotentikasi dari Host Guru (Soal Berikutnya, Buka Jawaban, Selesai).
+     */
+    public function controlQuiz(Request $request, string $roomCode): JsonResponse
+    {
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
+
+        $this->authorizeSessionHost($session);
+
+        $validated = $request->validate([
+            'action' => ['required', 'string', 'in:next_question,reveal_answer,reset_question,quiz_finished'],
+            'payload' => ['nullable', 'array'],
+        ]);
+
+        $action = $validated['action'];
+        $payload = $validated['payload'] ?? $request->except(['action', '_token']);
+
+        try {
+            QuizControlEvent::dispatch($roomCode, $action, $payload);
+        } catch (\Throwable $e) {
+            // Reverb belum aktif di lokal
+        }
+
+        return response()->json([
+            'success' => true,
+            'action' => $action,
+            'room_code' => $roomCode,
+        ]);
+    }
+
+    /**
+     * Memastikan hanya Guru pembuat sesi atau Administrator yang dapat mengelola sesi ini.
+     */
+    private function authorizeSessionHost(GameSession $session): void
+    {
+        if (! Auth::check()) {
+            abort(401, 'Silakan login terlebih dahulu.');
+        }
+
+        $userId = Auth::id();
+        $role = Auth::user()->role ?? '';
+        $teacherId = $session->user_id ?? $session->teacher_id;
+
+        if ($role !== 'admin' && (int) $teacherId !== (int) $userId) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengelola sesi ini.');
+        }
     }
 }

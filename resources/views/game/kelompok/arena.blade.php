@@ -20,7 +20,7 @@
 @vite(['resources/js/app.js'])
 <script>
   window.MV_CONFIG = {
-    mode: "{{ request('mode', 'reverb') }}",
+    mode: "{{ request('mode', ($roomCode ?? '') === 'DEMO99' ? 'demo' : 'reverb') }}",
     room: "{{ $roomCode }}",
     host: {{ $isHost ? 'true' : 'false' }},
     userId: {{ $currentUser->id ?? (session('participant_id') ?? 0) }},
@@ -29,7 +29,7 @@
     team: {{ (int) request('team', ($player->team ?? 0)) }},
     teams: {{ $teamCount }},
     teamSize: {{ $teamSize }},
-    bots: {{ request()->has('bots') ? (request('bots') == '0' ? 'false' : 'true') : 'true' }},
+    bots: {{ ($roomCode ?? '') === 'DEMO99' ? 'true' : (request('bots') === '1' || request('bots') === 'true' ? 'true' : 'false') }},
     assetBase: "{{ asset('asset-kelompok-games/assets') }}/",
     lobbyUrl: "{{ route('dashboard') }}",
     questions: @json($questions ?? []),
@@ -50,7 +50,7 @@
   };
 </script>
 </head>
-<body>
+<body class="{{ !empty($isHost) ? 'has-host-hud' : '' }}" style="background-color: #0b1220; color: #f8fafc;">
 <script src="{{ asset('asset-kelompok-games/shared/engine.js') }}"></script>
 <script>
 /* =========================================================
@@ -58,13 +58,18 @@
    Soal muncul di papan. Semua anggota lari ke zona A/B/C/D.
    Skor tim = % anggota di zona benar × 100, bonus +100 kalau 100% kompak.
    ========================================================= */
-const TOTAL_Q = 8, ASK_TIME = 16, REVEAL_TIME = 5;
+const TOTAL_Q = (window.MV_CONFIG && Array.isArray(window.MV_CONFIG.questions) && window.MV_CONFIG.questions.length > 0) ? window.MV_CONFIG.questions.length : 10;
+const ASK_TIME = 16, REVEAL_TIME = 5;
 const Z = {A: [4, 4, 10, 8], B: [25, 4, 31, 8], C: [4, 12, 10, 16], D: [25, 12, 31, 16]};
 const ZK = ['A', 'B', 'C', 'D'];
 const ZCOL = ['#ef4444', '#3b82f6', '#22c55e', '#eab308'];
 
 function zoneOf(av) {
-  for (let i = 0; i < 4; i++) { const [x0, y0, x1, y1] = Z[ZK[i]]; if (MV.inRect(av, x0, y0, x1, y1)) return i; }
+  if (!av || typeof av.x !== 'number' || typeof av.y !== 'number') return -1;
+  for (let i = 0; i < 4; i++) { 
+    const coords = Z[ZK[i]]; 
+    if (coords && MV.inRect(av, coords[0], coords[1], coords[2], coords[3])) return i; 
+  }
   return -1;
 }
 
@@ -146,7 +151,8 @@ MV.start({
     const G = MV.G; if (!G) return;
     const mt = MV.myTeam();
     ZK.forEach((k, i) => {
-      const [x0, y0, x1, y1] = Z[k];
+      const coords = Z[k] || [0, 0, 0, 0];
+      const [x0, y0, x1, y1] = coords;
       const X = x0 * 16, Y = y0 * 16, W = (x1 - x0 + 1) * 16, H = (y1 - y0 + 1) * 16;
       const correct = G.step === 'reveal' && G.ans === i;
       ctx.lineWidth = 2;
@@ -156,80 +162,110 @@ MV.start({
       ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.font = 'bold 40px "Pixelify Sans",monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(k, X + W / 2, Y + H / 2 + 2);
       ctx.textBaseline = 'alphabetic';
-      if (G.q) {
+      if (G.q && Array.isArray(G.q.opts)) {
         ctx.font = 'bold 7px Nunito, sans-serif'; ctx.fillStyle = '#fff';
-        const txt = G.q.opts[i] || ''; ctx.fillText(txt.length > 22 ? txt.slice(0, 21) + '…' : txt, X + W / 2, Y + H - 5);
+        const txt = String(G.q.opts[i] || '');
+        ctx.fillText(txt.length > 22 ? txt.slice(0, 21) + '…' : txt, X + W / 2, Y + H - 5);
       }
-      if (mt >= 0 && G.zc && G.zc[mt] && G.zc[mt][i]) {
+      if (mt >= 0 && G.zc && G.zc[mt] && G.zc[mt][i] && MV.TEAMS && MV.TEAMS[mt]) {
         ctx.fillStyle = MV.TEAMS[mt].color; MV.roundRect(ctx, X + 3, Y + 3, 22, 10, 4); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.font = 'bold 7px Nunito, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('👥' + G.zc[mt][i], X + 5, Y + 11); ctx.textAlign = 'center';
       }
     });
   },
   entities() {
-    return ZK.map((k, i) => { const [x0, y0, x1] = Z[k]; const cx = (x0 + x1 + 1) * 8; return {y: y0 * 16, d: () => MV.ctx.drawImage(MV.img('kelompok/papan_' + k.toLowerCase()), cx - 9, y0 * 16 - 20)}; });
+    return ZK.map((k, i) => { 
+      const coords = Z[k] || [0, 0, 0, 0];
+      const [x0, y0, x1, y1] = coords; 
+      const cx = (x0 + x1 + 1) * 8; 
+      return {y: y0 * 16, d: () => {
+        const im = MV.img('kelompok/papan_' + k.toLowerCase());
+        if (im) MV.ctx.drawImage(im, cx - 9, y0 * 16 - 20);
+      }}; 
+    });
   },
 
   hud() {
     const G = MV.G, mt = MV.myTeam();
-    MV.setTimer(G.step === 'ask' ? G.t : 0);
-    MV.setInfo(`<span>Soal ${Math.min(G.qi, TOTAL_Q)}/${TOTAL_Q}</span>`);
-    MV.setBoard(G.scores.map((s, t) => ({team: t, score: s, sub: G.res ? `${G.res[t].n}/${G.res[t].size} benar` : ''})).sort((a, b) => b.score - a.score));
+    if (!G) return;
+    MV.setTimer(G.step === 'ask' ? Math.max(0, G.t) : 0);
+    MV.setInfo(`<span>Soal ${Math.min(G.qi || 1, TOTAL_Q)}/${TOTAL_Q}</span>`);
+    if (Array.isArray(G.scores)) {
+      MV.setBoard(G.scores.map((s, t) => ({team: t, score: s, sub: (G.res && G.res[t]) ? `${G.res[t].n}/${G.res[t].size} benar` : ''})).sort((a, b) => b.score - a.score));
+    }
     if (G.phase !== 'play' || !G.q) { MV.banner(null); return; }
-    const pct = Math.max(0, G.t / ASK_TIME * 100);
+    const pct = Math.max(0, (G.t / ASK_TIME) * 100);
+    const safeAns = Math.max(0, Math.min(3, parseInt(G.ans, 10) || 0));
+    const opts = Array.isArray(G.q.opts) ? G.q.opts.slice(0, 4) : [];
     if (G.step === 'ask') {
       MV.banner(`<div class="bt"><span>SOAL ${G.qi}/${TOTAL_Q} · lari ke zona jawaban bersama kelompokmu!</span><span>⏱ ${Math.ceil(G.t)}</span></div>
-        <div class="bq">${MV.esc(G.q.text)}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:8px;font-weight:700;font-size:.9rem">${G.q.opts.map((o, i) => `<span><b style="color:${ZCOL[i]}">${ZK[i]}.</b> ${MV.esc(o)}</span>`).join('')}</div>
+        <div class="bq">${MV.esc(G.q.text || '')}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:8px;font-weight:700;font-size:.9rem">${opts.map((o, i) => `<span><b style="color:${ZCOL[i] || '#fff'}">${ZK[i] || ''}.</b> ${MV.esc(o || '')}</span>`).join('')}</div>
         <div class="bbar"><div style="width:${pct}%"></div></div>`);
-    } else if (G.step === 'reveal' && G.res) {
-      const r = G.res[mt];
+    } else if (G.step === 'reveal') {
+      const r = (G.res && mt >= 0) ? G.res[mt] : null;
+      const ansTxt = opts[safeAns] || opts[0] || '';
       MV.banner(`<div class="bt"><span>JAWABAN</span><span>soal berikutnya ${Math.ceil(G.t)}…</span></div>
-        <div class="bq">✅ ${ZK[G.ans]}. ${MV.esc(G.q.opts[G.ans])}</div>
+        <div class="bq">✅ ${ZK[safeAns] || 'A'}. ${MV.esc(ansTxt)}</div>
         ${G.why ? `<div style="color:#bfdbfe;font-weight:700;margin-top:4px">${MV.esc(G.why)}</div>` : ''}
         ${r && !MV.spectator ? `<div style="margin-top:8px;font-weight:800;color:${r.n === r.size ? '#4ade80' : '#fde68a'}">Kelompokmu: ${r.n}/${r.size} anggota di zona benar → +${r.pts}${r.n === r.size ? ' (KOMPAK! bonus +100)' : ''}</div>` : ''}`);
     }
   },
   onEvent(e) {
-    if (e.type === 'newq') { MV.sfx.pop(); }
+    if (e.type === 'newq') { MV.sfx && MV.sfx.pop && MV.sfx.pop(); }
   }
 });
 
 function goZone(av, i) {
-  const [x0, y0, x1, y1] = Z[ZK[i]];
+  if (!av) return;
+  const zi = Math.max(0, Math.min(3, parseInt(i, 10) || 0));
+  const coords = Z[ZK[zi]] || Z.A;
+  const [x0, y0, x1, y1] = coords;
   const tx = x0 + 1 + Math.floor(Math.random() * (x1 - x0 - 1)), ty = y0 + 1 + Math.floor(Math.random() * (y1 - y0 - 1));
   MV.botGo(av, tx, ty);
 }
 function nextQuestion() {
   const G = MV.G;
+  if (!G) return;
   const q = MV.nextQ();
-  G.qi++; G.step = 'ask'; G.t = ASK_TIME; G.q = MV.publicQ(q); G.ans = -1; MV.H.ans = q.ans; MV.H.q = q; G.res = null; G.why = '';
+  if (!q) return;
+  const safeAns = Math.max(0, Math.min(3, parseInt(q.ans, 10) || 0));
+  q.ans = safeAns;
+  G.qi++; G.step = 'ask'; G.t = ASK_TIME; G.q = MV.publicQ(q); G.ans = -1; MV.H.ans = safeAns; MV.H.q = q; G.res = null; G.why = q.why || '';
   MV.pushState(); MV.emit({type: 'newq'});
 }
 function reveal() {
-  const G = MV.G, q = MV.H.q;
-  G.step = 'reveal'; G.t = REVEAL_TIME; G.ans = q.ans; G.why = q.why;
+  const G = MV.G;
+  if (!G) return;
+  const q = MV.H.q || (G.q ? { ...G.q, ans: 0 } : null);
+  if (!q) return;
+  const safeAns = Math.max(0, Math.min(3, parseInt(q.ans !== undefined ? q.ans : (MV.H.ans !== undefined ? MV.H.ans : 0), 10) || 0));
+  G.step = 'reveal'; G.t = REVEAL_TIME; G.ans = safeAns; G.why = q.why || '';
   G.res = [];
   for (let t = 0; t < MV.cfg.teams; t++) {
     const mem = MV.teamAvatars(t);
     let n = 0;
     mem.forEach(av => {
-      const z = zoneOf(av), ok = z === q.ans;
+      const z = zoneOf(av), ok = z === safeAns;
       if (ok) n++;
-      MV.stat(av.id, ok, ok ? null : {q: q.text, a: q.opts[q.ans], why: q.why});
+      const optChosen = (z >= 0 && q.opts && q.opts[z]) ? q.opts[z] : 'Di luar zona';
+      const optCorrect = (q.opts && q.opts[safeAns]) ? q.opts[safeAns] : (ZK[safeAns] || 'A');
+      MV.stat(av.id, ok, {q: q.text || '', a: optCorrect, chosen: optChosen, why: q.why || ''});
     });
     const size = mem.length || 1;
     const pts = Math.round(n / size * 100) + (n === size && n > 0 ? 100 : 0);
-    G.scores[t] += pts;
+    G.scores[t] = (G.scores[t] || 0) + pts;
     G.res.push({n, size, pts});
   }
-  const [x0, y0, x1, y1] = Z[ZK[q.ans]];
+  const coords = Z[ZK[safeAns]] || Z.A;
+  const [x0, y0, x1, y1] = coords;
   MV.emit({type: 'fx', x: (x0 + x1 + 1) * 8, y: (y0 + y1 + 1) * 8, n: 40, cols: ['#fbbf24', '#4ade80', '#fff'], sfx: 'good'});
   MV.pushState();
 }
 function finish() {
   const G = MV.G;
-  const teams = G.scores.map((s, t) => ({team: t, score: s, vals: [G.res ? '' : '']})).sort((a, b) => b.score - a.score);
+  if (!G) return;
+  const teams = (G.scores || []).map((s, t) => ({team: t, score: s, vals: [G.res ? '' : '']})).sort((a, b) => b.score - a.score);
   teams.forEach(t => t.vals = []);
   MV.finish({title: 'Arena Selesai!', teams});
 }

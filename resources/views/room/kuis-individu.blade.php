@@ -12,6 +12,12 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Canvas Confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
   <!-- Google Fonts: Inter, Fredoka, Baloo 2, Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,6 +72,7 @@
     .podium-box {
       border-radius: 1rem 1rem 0 0;
       position: relative;
+      z-index: 2;
       transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
     .podium-1st {
@@ -106,6 +113,8 @@
     }
 
     .student-stage-avatar {
+      position: relative;
+      z-index: 1;
       animation: avatarIdle 2.5s ease-in-out infinite;
       transition: all 0.45s cubic-bezier(0.34, 1.3, 0.64, 1);
     }
@@ -213,10 +222,6 @@
       <a href="{{ route('dashboard') }}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
         Dashboard
       </a>
-      @else
-      <a href="{{ url('/') }}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
-        Keluar
-      </a>
       @endif
     </div>
   </header>
@@ -250,7 +255,7 @@
       <!-- Top Header & Countdown Timer -->
       <div class="relative z-20 flex items-center justify-between w-full px-4 sm:px-8 pt-3 bg-gradient-to-b from-sky-900/60 via-sky-800/20 to-transparent">
         <div>
-          <span class="text-[10px] uppercase tracking-widest text-amber-200 font-extrabold flex items-center gap-1.5 drop-shadow">
+          <span class="text-[10px] uppercase tracking-widest text-amber-200 font-extrabold flex items-center gap-1.5 drop-shadow bg-slate-900/60 rounded-md px-2 py-0.5 w-fit">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
             Pentas Cerdas Cermat Lapangan Sekolah (Peringkat Individu)
           </span>
@@ -261,12 +266,12 @@
 
         <!-- Big Classroom Timer -->
         <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-900/90 border-4 border-amber-400 flex flex-col items-center justify-center shadow-[0_0_24px_rgba(245,158,11,0.6)]">
-          <span id="hostTimerText" class="text-2xl sm:text-3xl font-black font-fun text-white leading-none">20</span>
+          <span id="hostTimerText" class="text-2xl sm:text-3xl font-black font-fun text-white leading-none">10</span>
           <span class="text-[8px] uppercase tracking-wider text-amber-300 font-extrabold">Detik</span>
         </div>
 
         <!-- Answered Submissions Counter -->
-        <div class="text-right">
+        <div class="text-right bg-slate-900/60 rounded-xl px-3 py-1">
           <span class="text-[10px] uppercase tracking-widest text-slate-100 font-bold drop-shadow">Jawaban Masuk</span>
           <div class="flex items-center gap-1 justify-end">
             <span id="hostAnsweredBadge" class="text-sm sm:text-lg font-black text-emerald-400 font-fun drop-shadow">0 Murid</span>
@@ -299,23 +304,186 @@
       <!-- School Campus Scenery -->
       <div class="relative z-10 w-full flex flex-col justify-end">
         <div class="w-full relative overflow-hidden pointer-events-none mb-[-2px]">
-          <svg class="w-full h-20 sm:h-24" viewBox="0 0 1000 120" preserveAspectRatio="none" fill="none">
-            <path d="M0 120 L0 80 Q180 30 350 85 T700 70 Q850 40 1000 90 L1000 120 Z" fill="#7dd3fc" opacity="0.6"/>
-            <rect x="180" y="45" width="160" height="75" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
-            <polygon points="175,45 260,18 345,45" fill="#b91c1c"/>
-            <rect x="340" y="25" width="90" height="95" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-            <polygon points="335,25 385,0 435,25" fill="#991b1b"/>
-            <circle cx="385" cy="40" r="12" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
-            <rect x="430" y="45" width="160" height="75" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
-            <polygon points="425,45 510,18 595,45" fill="#b91c1c"/>
-            <line x1="620" y1="120" x2="620" y2="20" stroke="#94a3b8" stroke-width="3"/>
-            <rect x="622" y="24" width="30" height="10" fill="#dc2626"/>
-            <rect x="622" y="34" width="30" height="10" fill="#ffffff"/>
-            <path d="M52 120 L58 82 Q59 72 52 64 L50 62 Q58 66 64 74 L68 62 Q69 70 70 82 L76 120 Z" fill="#5c3818"/>
-            <path d="M22 84 C12 78 8 62 18 50 C12 40 20 28 34 26 C42 16 62 14 74 24 C88 18 104 28 102 42 C114 52 110 70 98 78 C90 88 74 90 62 88 C48 92 32 92 22 84 Z" fill="#14532d"/>
-            <path d="M784 120 L792 82 Q794 68 786 58 Q794 64 800 74 L806 60 Q806 70 804 84 L814 120 Z" fill="#45270f"/>
-            <path d="M752 84 C738 74 736 56 750 44 C742 32 756 16 774 14 C788 4 814 4 828 14 C844 8 860 20 858 36 C872 48 868 68 852 78 C840 88 820 90 804 88 C786 92 766 92 752 84 Z" fill="#14532d"/>
-          </svg>
+          <svg class="w-full h-20 sm:h-24" viewBox="0 0 1600 112" preserveAspectRatio="xMidYMax slice" fill="none">
+<path d="M0 112 L0 66 Q200 28 430 64 T840 58 Q1110 26 1320 60 T1600 52 L1600 112 Z" fill="#86efac" opacity=".55"/>
+<path d="M0 112 L0 88 Q240 60 520 84 T1100 80 Q1380 60 1600 82 L1600 112 Z" fill="#4ade80" opacity=".8"/>
+<path d="M143.0 112 L146.0 78.0 Q150.0 72.0 154.0 78.0 L157.0 112 Z" fill="#5c3818"/>
+<path d="M151.0 112 L152.0 76.0 Q154.0 77.0 154.0 78.0 L157.0 112 Z" fill="#3f2610"/>
+<circle cx="123.0" cy="66.0" r="21.0" fill="#14532d"/>
+<circle cx="177.0" cy="64.0" r="23.0" fill="#14532d"/>
+<circle cx="150.0" cy="46.0" r="29.0" fill="#14532d"/>
+<circle cx="142.0" cy="78.0" r="20.0" fill="#14532d"/>
+<circle cx="166.0" cy="79.0" r="19.0" fill="#14532d"/>
+<circle cx="120.0" cy="82.0" r="14.0" fill="#14532d"/>
+<circle cx="182.0" cy="82.0" r="14.0" fill="#14532d"/>
+<circle cx="126.0" cy="62.0" r="15.0" fill="#166534"/>
+<circle cx="174.0" cy="60.0" r="17.0" fill="#166534"/>
+<circle cx="148.0" cy="42.0" r="21.0" fill="#166534"/>
+<circle cx="140.0" cy="74.0" r="13.0" fill="#166534"/>
+<circle cx="164.0" cy="74.0" r="13.0" fill="#166534"/>
+<circle cx="144.0" cy="34.0" r="9.0" fill="#4ade80" opacity=".42"/>
+<circle cx="122.0" cy="56.0" r="6.0" fill="#4ade80" opacity=".42"/>
+<circle cx="168.0" cy="52.0" r="7.0" fill="#4ade80" opacity=".42"/>
+<circle cx="154.0" cy="64.0" r="5.0" fill="#4ade80" opacity=".42"/>
+<circle cx="136.0" cy="70.0" r="5.0" fill="#4ade80" opacity=".42"/>
+<path d="M335.0 112 L337.1 87.5 Q340.0 83.2 342.9 87.5 L345.0 112 Z" fill="#5c3818"/>
+<path d="M340.7 112 L341.4 86.1 Q342.9 86.8 342.9 87.5 L345.0 112 Z" fill="#3f2610"/>
+<circle cx="320.6" cy="78.9" r="15.1" fill="#14532d"/>
+<circle cx="359.4" cy="77.4" r="16.6" fill="#14532d"/>
+<circle cx="340.0" cy="64.5" r="20.9" fill="#14532d"/>
+<circle cx="334.2" cy="87.5" r="14.4" fill="#14532d"/>
+<circle cx="351.5" cy="88.2" r="13.7" fill="#14532d"/>
+<circle cx="318.4" cy="90.4" r="10.1" fill="#14532d"/>
+<circle cx="363.0" cy="90.4" r="10.1" fill="#14532d"/>
+<circle cx="322.7" cy="76.0" r="10.8" fill="#166534"/>
+<circle cx="357.3" cy="74.6" r="12.2" fill="#166534"/>
+<circle cx="338.6" cy="61.6" r="15.1" fill="#166534"/>
+<circle cx="332.8" cy="84.6" r="9.4" fill="#166534"/>
+<circle cx="350.1" cy="84.6" r="9.4" fill="#166534"/>
+<circle cx="335.7" cy="55.8" r="6.5" fill="#4ade80" opacity=".42"/>
+<circle cx="319.8" cy="71.7" r="4.3" fill="#4ade80" opacity=".42"/>
+<circle cx="353.0" cy="68.8" r="5.0" fill="#4ade80" opacity=".42"/>
+<circle cx="342.9" cy="77.4" r="3.6" fill="#4ade80" opacity=".42"/>
+<circle cx="329.9" cy="81.8" r="3.6" fill="#4ade80" opacity=".42"/>
+<path d="M1432.7 112 L1435.8 76.3 Q1440.0 70.0 1444.2 76.3 L1447.3 112 Z" fill="#5c3818"/>
+<path d="M1441.0 112 L1442.1 74.2 Q1444.2 75.2 1444.2 76.3 L1447.3 112 Z" fill="#3f2610"/>
+<circle cx="1411.7" cy="63.7" r="22.1" fill="#14532d"/>
+<circle cx="1468.3" cy="61.6" r="24.2" fill="#14532d"/>
+<circle cx="1440.0" cy="42.7" r="30.5" fill="#14532d"/>
+<circle cx="1431.6" cy="76.3" r="21.0" fill="#14532d"/>
+<circle cx="1456.8" cy="77.3" r="19.9" fill="#14532d"/>
+<circle cx="1408.5" cy="80.5" r="14.7" fill="#14532d"/>
+<circle cx="1473.6" cy="80.5" r="14.7" fill="#14532d"/>
+<circle cx="1414.8" cy="59.5" r="15.8" fill="#166534"/>
+<circle cx="1465.2" cy="57.4" r="17.9" fill="#166534"/>
+<circle cx="1437.9" cy="38.5" r="22.1" fill="#166534"/>
+<circle cx="1429.5" cy="72.1" r="13.7" fill="#166534"/>
+<circle cx="1454.7" cy="72.1" r="13.7" fill="#166534"/>
+<circle cx="1433.7" cy="30.1" r="9.5" fill="#4ade80" opacity=".42"/>
+<circle cx="1410.6" cy="53.2" r="6.3" fill="#4ade80" opacity=".42"/>
+<circle cx="1458.9" cy="49.0" r="7.4" fill="#4ade80" opacity=".42"/>
+<circle cx="1444.2" cy="61.6" r="5.2" fill="#4ade80" opacity=".42"/>
+<circle cx="1425.3" cy="67.9" r="5.2" fill="#4ade80" opacity=".42"/>
+<path d="M1250.1 112 L1252.2 88.2 Q1255.0 84.0 1257.8 88.2 L1259.9 112 Z" fill="#5c3818"/>
+<path d="M1255.7 112 L1256.4 86.8 Q1257.8 87.5 1257.8 88.2 L1259.9 112 Z" fill="#3f2610"/>
+<circle cx="1236.1" cy="79.8" r="14.7" fill="#14532d"/>
+<circle cx="1273.9" cy="78.4" r="16.1" fill="#14532d"/>
+<circle cx="1255.0" cy="65.8" r="20.3" fill="#14532d"/>
+<circle cx="1249.4" cy="88.2" r="14.0" fill="#14532d"/>
+<circle cx="1266.2" cy="88.9" r="13.3" fill="#14532d"/>
+<circle cx="1234.0" cy="91.0" r="9.8" fill="#14532d"/>
+<circle cx="1277.4" cy="91.0" r="9.8" fill="#14532d"/>
+<circle cx="1238.2" cy="77.0" r="10.5" fill="#166534"/>
+<circle cx="1271.8" cy="75.6" r="11.9" fill="#166534"/>
+<circle cx="1253.6" cy="63.0" r="14.7" fill="#166534"/>
+<circle cx="1248.0" cy="85.4" r="9.1" fill="#166534"/>
+<circle cx="1264.8" cy="85.4" r="9.1" fill="#166534"/>
+<circle cx="1250.8" cy="57.4" r="6.3" fill="#4ade80" opacity=".42"/>
+<circle cx="1235.4" cy="72.8" r="4.2" fill="#4ade80" opacity=".42"/>
+<circle cx="1267.6" cy="70.0" r="4.9" fill="#4ade80" opacity=".42"/>
+<circle cx="1257.8" cy="78.4" r="3.5" fill="#4ade80" opacity=".42"/>
+<circle cx="1245.2" cy="82.6" r="3.5" fill="#4ade80" opacity=".42"/>
+<path d="M430 99 H556 M430 107 H556" stroke="#e2e8f0" stroke-width="2"/>
+<path d="M430 112 V92 L432.5 89 L435 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M441 112 V92 L443.5 89 L446 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M452 112 V92 L454.5 89 L457 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M463 112 V92 L465.5 89 L468 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M474 112 V92 L476.5 89 L479 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M485 112 V92 L487.5 89 L490 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M496 112 V92 L498.5 89 L501 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M507 112 V92 L509.5 89 L512 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M518 112 V92 L520.5 89 L523 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M529 112 V92 L531.5 89 L534 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M540 112 V92 L542.5 89 L545 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M551 112 V92 L553.5 89 L556 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1044 99 H1170 M1044 107 H1170" stroke="#e2e8f0" stroke-width="2"/>
+<path d="M1044 112 V92 L1046.5 89 L1049 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1055 112 V92 L1057.5 89 L1060 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1066 112 V92 L1068.5 89 L1071 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1077 112 V92 L1079.5 89 L1082 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1088 112 V92 L1090.5 89 L1093 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1099 112 V92 L1101.5 89 L1104 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1110 112 V92 L1112.5 89 L1115 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1121 112 V92 L1123.5 89 L1126 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1132 112 V92 L1134.5 89 L1137 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1143 112 V92 L1145.5 89 L1148 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1154 112 V92 L1156.5 89 L1159 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1165 112 V92 L1167.5 89 L1170 92 V112 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width=".8"/>
+<rect x="556" y="60" width="146" height="52" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+<rect x="556" y="60" width="146" height="5" fill="#e2e8f0"/>
+<polygon points="548,62 566,44 692,44 708,62" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="560,60 570,49 688,49 698,60" fill="#dc2626" opacity=".55"/>
+<rect x="570" y="72" width="18" height="22" rx="1.5" fill="#bae6fd" stroke="#64748b" stroke-width="1.5"/>
+<path d="M579.0 72 V94 M570 83.0 H588" stroke="#64748b" stroke-width="1"/>
+<path d="M572 75 L577 75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<rect x="568" y="94" width="22" height="3" fill="#cbd5e1"/>
+<rect x="602" y="72" width="18" height="22" rx="1.5" fill="#bae6fd" stroke="#64748b" stroke-width="1.5"/>
+<path d="M611.0 72 V94 M602 83.0 H620" stroke="#64748b" stroke-width="1"/>
+<path d="M604 75 L609 75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<rect x="600" y="94" width="22" height="3" fill="#cbd5e1"/>
+<rect x="634" y="72" width="18" height="22" rx="1.5" fill="#bae6fd" stroke="#64748b" stroke-width="1.5"/>
+<path d="M643.0 72 V94 M634 83.0 H652" stroke="#64748b" stroke-width="1"/>
+<path d="M636 75 L641 75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<rect x="632" y="94" width="22" height="3" fill="#cbd5e1"/>
+<rect x="666" y="72" width="18" height="22" rx="1.5" fill="#bae6fd" stroke="#64748b" stroke-width="1.5"/>
+<path d="M675.0 72 V94 M666 83.0 H684" stroke="#64748b" stroke-width="1"/>
+<path d="M668 75 L673 75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<rect x="664" y="94" width="22" height="3" fill="#cbd5e1"/>
+<rect x="898" y="60" width="146" height="52" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+<rect x="898" y="60" width="146" height="5" fill="#e2e8f0"/>
+<polygon points="892,62 908,44 1034,44 1052,62" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="902,60 912,49 1030,49 1040,60" fill="#dc2626" opacity=".55"/>
+<rect x="912" y="72" width="18" height="22" rx="1.5" fill="#bae6fd" stroke="#64748b" stroke-width="1.5"/>
+<path d="M921.0 72 V94 M912 83.0 H930" stroke="#64748b" stroke-width="1"/>
+<path d="M914 75 L919 75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<rect x="910" y="94" width="22" height="3" fill="#cbd5e1"/>
+<rect x="944" y="72" width="18" height="22" rx="1.5" fill="#bae6fd" stroke="#64748b" stroke-width="1.5"/>
+<path d="M953.0 72 V94 M944 83.0 H962" stroke="#64748b" stroke-width="1"/>
+<path d="M946 75 L951 75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<rect x="942" y="94" width="22" height="3" fill="#cbd5e1"/>
+<rect x="976" y="72" width="18" height="22" rx="1.5" fill="#bae6fd" stroke="#64748b" stroke-width="1.5"/>
+<path d="M985.0 72 V94 M976 83.0 H994" stroke="#64748b" stroke-width="1"/>
+<path d="M978 75 L983 75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<rect x="974" y="94" width="22" height="3" fill="#cbd5e1"/>
+<rect x="1008" y="72" width="18" height="22" rx="1.5" fill="#bae6fd" stroke="#64748b" stroke-width="1.5"/>
+<path d="M1017.0 72 V94 M1008 83.0 H1026" stroke="#64748b" stroke-width="1"/>
+<path d="M1010 75 L1015 75" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<rect x="1006" y="94" width="22" height="3" fill="#cbd5e1"/>
+<rect x="700" y="36" width="200" height="76" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+<rect x="862" y="36" width="38" height="76" fill="#e2e8f0" opacity=".7"/>
+<polygon points="688,38 800,4 912,38" fill="#991b1b" stroke="#7f1d1d" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="702,37 800,11 898,37" fill="#dc2626"/>
+<path d="M712 37 L800 14" stroke="#fecaca" stroke-width="1.5" opacity=".6"/>
+<circle cx="800" cy="27" r="10.5" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+<path d="M800 27 V19.5 M800 27 L805.5 30" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/><circle cx="800" cy="27" r="1.4" fill="#dc2626"/>
+<rect x="714" y="44" width="8" height="68" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="712" y="42" width="12" height="4" rx="1" fill="#cbd5e1"/>
+<rect x="754" y="44" width="8" height="68" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="752" y="42" width="12" height="4" rx="1" fill="#cbd5e1"/>
+<rect x="838" y="44" width="8" height="68" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="836" y="42" width="12" height="4" rx="1" fill="#cbd5e1"/>
+<rect x="878" y="44" width="8" height="68" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/>
+<rect x="876" y="42" width="12" height="4" rx="1" fill="#cbd5e1"/>
+<rect x="758" y="52" width="84" height="13" rx="2.5" fill="#166534" stroke="#fde047" stroke-width="1.4"/>
+<text x="800" y="61.6" font-family="Segoe UI, Arial, sans-serif" font-size="7.4" font-weight="800" fill="#fef08a" text-anchor="middle" letter-spacing=".4">SMP ISLAM PARUNG</text>
+<path d="M781 112 V84 Q781 70 800 70 Q819 70 819 84 V112 Z" fill="#7c2d12" stroke="#431407" stroke-width="1.5"/>
+<path d="M800 70 V112" stroke="#431407" stroke-width="1.5"/>
+<path d="M785 86 Q790 76 797 76 M803 76 Q810 76 815 86" stroke="#a8541f" stroke-width="1.4" fill="none" opacity=".8"/>
+<circle cx="795" cy="94" r="1.6" fill="#fde047"/><circle cx="805" cy="94" r="1.6" fill="#fde047"/>
+<rect x="770" y="104" width="60" height="4" fill="#e2e8f0" stroke="#cbd5e1" stroke-width=".8"/>
+<rect x="763" y="108" width="74" height="4" fill="#f1f5f9" stroke="#cbd5e1" stroke-width=".8"/>
+<path d="M1088 112 V10" stroke="#cbd5e1" stroke-width="3.2"/><path d="M1088 112 V10" stroke="#f8fafc" stroke-width="1.2"/>
+<circle cx="1088" cy="8" r="3.6" fill="#fde047" stroke="#ca8a04" stroke-width="1"/>
+<path d="M1090 13 Q1104 8 1118 13 T1146 13 L1146 26 Q1132 31 1118 26 T1090 26 Z" fill="#dc2626"/>
+<path d="M1090 26 Q1104 21 1118 26 T1146 26 L1146 39 Q1132 44 1118 39 T1090 39 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width=".6"/>
+<ellipse cx="492" cy="106.0" rx="25.0" ry="10.0" fill="#15803d"/><ellipse cx="482.0" cy="104.0" rx="14.000000000000002" ry="7.0" fill="#22c55e"/><circle cx="501.0" cy="101.6" r="2.2" fill="#fde047"/><circle cx="477.0" cy="99.2" r="1.8" fill="#fb7185"/>
+<ellipse cx="548" cy="106.0" rx="18.0" ry="10.0" fill="#15803d"/><ellipse cx="540.8" cy="104.0" rx="10.080000000000002" ry="7.0" fill="#22c55e"/><circle cx="554.48" cy="101.6" r="2.2" fill="#fde047"/><circle cx="537.2" cy="99.2" r="1.8" fill="#fb7185"/>
+<ellipse cx="1000" cy="106.0" rx="20.0" ry="10.0" fill="#15803d"/><ellipse cx="992.0" cy="104.0" rx="11.200000000000001" ry="7.0" fill="#22c55e"/><circle cx="1007.2" cy="101.6" r="2.2" fill="#fde047"/><circle cx="988.0" cy="99.2" r="1.8" fill="#fb7185"/>
+<ellipse cx="1070" cy="106.0" rx="28.0" ry="10.0" fill="#15803d"/><ellipse cx="1058.8" cy="104.0" rx="15.680000000000001" ry="7.0" fill="#22c55e"/><circle cx="1080.08" cy="101.6" r="2.2" fill="#fde047"/><circle cx="1053.2" cy="99.2" r="1.8" fill="#fb7185"/>
+<ellipse cx="600" cy="106.0" rx="15.0" ry="10.0" fill="#15803d"/><ellipse cx="594.0" cy="104.0" rx="8.4" ry="7.0" fill="#22c55e"/><circle cx="605.4" cy="101.6" r="2.2" fill="#fde047"/><circle cx="591.0" cy="99.2" r="1.8" fill="#fb7185"/>
+<ellipse cx="996" cy="106.0" rx="14.0" ry="10.0" fill="#15803d"/><ellipse cx="990.4" cy="104.0" rx="7.840000000000001" ry="7.0" fill="#22c55e"/><circle cx="1001.04" cy="101.6" r="2.2" fill="#fde047"/><circle cx="987.6" cy="99.2" r="1.8" fill="#fb7185"/>
+<path d="M786 112 L814 112 L826 112 L774 112 Z" fill="#e2e8f0"/>
+</svg>
         </div>
 
         <!-- Halaman Rumput Sekolah -->
@@ -330,7 +498,7 @@
             
             <!-- Podium 4 (Kiri Luar) -->
             <div id="podiumSlot-3" class="flex-1 flex flex-col items-center justify-end relative h-full">
-              <div id="avatarContainer-3" class="student-stage-avatar flex flex-col items-center mb-1"></div>
+              <div id="avatarContainer-3" class="student-stage-avatar flex flex-col items-center mb-[-4px]"></div>
               <div class="w-full h-20 sm:h-24 podium-box podium-runner flex flex-col items-center justify-center p-1 text-center">
                 <span class="text-[10px] sm:text-xs font-black text-slate-300 font-fun">#4</span>
                 <span id="podiumName-3" class="text-[10px] sm:text-xs font-black text-white truncate max-w-[85px]">-</span>
@@ -340,7 +508,7 @@
 
             <!-- Podium 2 (Kiri Dalam - Silver) -->
             <div id="podiumSlot-1" class="flex-1 flex flex-col items-center justify-end relative h-full">
-              <div id="avatarContainer-1" class="student-stage-avatar flex flex-col items-center mb-1"></div>
+              <div id="avatarContainer-1" class="student-stage-avatar flex flex-col items-center mb-[-4px]"></div>
               <div class="w-full h-28 sm:h-32 podium-box podium-2nd flex flex-col items-center justify-center p-1 text-center">
                 <span class="text-xs sm:text-sm font-black text-slate-100 font-fun">🥈 #2</span>
                 <span id="podiumName-1" class="text-[10px] sm:text-xs font-black text-white truncate max-w-[95px]">-</span>
@@ -350,7 +518,7 @@
 
             <!-- Podium 1 (TENGAH - JUARA 1 EMAS) -->
             <div id="podiumSlot-0" class="flex-1 flex flex-col items-center justify-end relative h-full scale-105 z-10">
-              <div id="avatarContainer-0" class="student-stage-avatar flex flex-col items-center mb-1"></div>
+              <div id="avatarContainer-0" class="student-stage-avatar flex flex-col items-center mb-[-4px]"></div>
               <div class="w-full h-36 sm:h-40 podium-box podium-1st flex flex-col items-center justify-center p-1.5 text-center">
                 <span class="text-sm sm:text-base font-black text-yellow-100 font-fun">👑 #1</span>
                 <span id="podiumName-0" class="text-xs sm:text-sm font-black text-white truncate max-w-[105px]">-</span>
@@ -360,7 +528,7 @@
 
             <!-- Podium 3 (Kanan Dalam - Bronze) -->
             <div id="podiumSlot-2" class="flex-1 flex flex-col items-center justify-end relative h-full">
-              <div id="avatarContainer-2" class="student-stage-avatar flex flex-col items-center mb-1"></div>
+              <div id="avatarContainer-2" class="student-stage-avatar flex flex-col items-center mb-[-4px]"></div>
               <div class="w-full h-24 sm:h-28 podium-box podium-3rd flex flex-col items-center justify-center p-1 text-center">
                 <span class="text-[11px] sm:text-xs font-black text-orange-200 font-fun">🥉 #3</span>
                 <span id="podiumName-2" class="text-[10px] sm:text-xs font-black text-white truncate max-w-[95px]">-</span>
@@ -370,7 +538,7 @@
 
             <!-- Podium 5 (Kanan Luar) -->
             <div id="podiumSlot-4" class="flex-1 flex flex-col items-center justify-end relative h-full">
-              <div id="avatarContainer-4" class="student-stage-avatar flex flex-col items-center mb-1"></div>
+              <div id="avatarContainer-4" class="student-stage-avatar flex flex-col items-center mb-[-4px]"></div>
               <div class="w-full h-18 sm:h-22 podium-box podium-runner flex flex-col items-center justify-center p-1 text-center">
                 <span class="text-[10px] sm:text-xs font-black text-slate-300 font-fun">#5</span>
                 <span id="podiumName-4" class="text-[10px] sm:text-xs font-black text-white truncate max-w-[85px]">-</span>
@@ -426,9 +594,16 @@
           <span class="text-xs font-bold uppercase tracking-wider text-amber-400 font-fun">
             Gawai Siswa • PIN {{ $room_code ?? 'DEMO99' }}
           </span>
-          <span class="text-[11px] font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-md border border-slate-700">
-            {{ $playerName ?? 'Siswa' }}
-          </span>
+          <div class="flex items-center gap-1.5">
+            @if(!empty($subRoomsEnabled) && !empty($playerArena))
+              <span class="text-[10px] font-black text-cyan-300 bg-cyan-950/80 px-2 py-0.5 rounded-md border border-cyan-500/40">
+                🏟️ Arena {{ $playerArena }}
+              </span>
+            @endif
+            <span class="text-[11px] font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-md border border-slate-700">
+              {{ $playerName ?? 'Siswa' }}
+            </span>
+          </div>
         </div>
 
         <!-- Student Question Info Bar -->
@@ -439,7 +614,7 @@
             <div id="playerStageStatus" class="text-[10px] font-bold text-yellow-300 mt-0.5">Berjuang raih 5 Besar Panggung!</div>
           </div>
           <div class="w-11 h-11 rounded-full bg-slate-900 border-2 border-amber-400 flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.3)]">
-            <span id="playerTimerText" class="font-black font-fun text-sm text-amber-300">20</span>
+            <span id="playerTimerText" class="font-black font-fun text-sm text-amber-300">10</span>
           </div>
         </div>
 
@@ -759,55 +934,145 @@
     }));
 
     let currentQIdx = 0;
-    let timerValue = 20;
+    let timerValue = 10;
     let timerInterval = null;
+    let autoNextTimeout = null;
     let isQuestionActive = false;
     let isRevealed = false;
     let previousTop5Ids = [];
 
+    /* ============ Karakter siswa (SVG, viewBox 0 0 100 120) ============
+       Urutan lapisan: rambut/hijab belakang -> badan & kerah -> leher -> telinga -> wajah
+       -> mata/alis/hidung/mulut -> rambut depan -> kacamata. Hijab selalu di BELAKANG wajah. */
+    const SKIN_TONES = ['#ffdcc2', '#f6c9a0', '#e8b384', '#d19a6a', '#b9784a'];
+    const HAIR_TONES = ['#2b1608', '#1c1917', '#3b2314', '#0f0f10'];
+
+    function shadeHex(hex, amt) {
+      const n = parseInt(hex.slice(1), 16);
+      const c = (v) => Math.max(0, Math.min(255, Math.round(v + (amt < 0 ? v * amt : (255 - v) * amt))));
+      return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => c(v).toString(16).padStart(2, '0')).join('');
+    }
+
+    function studentAvatarSVG(style, color, opts) {
+      opts = opts || {};
+      const skin = opts.skin || SKIN_TONES[0];
+      const skinSh = shadeHex(skin, -0.14);
+      const hair = opts.hair || HAIR_TONES[0];
+      const hairHi = shadeHex(hair, 0.35);
+      const tie = color || '#ef4444';
+      const tieDk = shadeHex(tie, -0.3);
+      const mouthId = opts.mouthId ? ` id="${opts.mouthId}"` : '';
+      const hijab = style === 'girl_hijab';
+      const ex = hijab ? [42, 58] : [38, 62];
+
+      // 1) Lapisan belakang kepala
+      let back = '';
+      if (style === 'girl_pigtails') {
+        back = `
+          <circle cx="15" cy="38" r="13.5" fill="${hair}"/>
+          <circle cx="85" cy="38" r="13.5" fill="${hair}"/>
+          <path d="M9 33 Q13 26 20 27" stroke="${hairHi}" stroke-width="2" stroke-linecap="round" fill="none" opacity=".55"/>
+          <path d="M80 27 Q87 26 91 33" stroke="${hairHi}" stroke-width="2" stroke-linecap="round" fill="none" opacity=".55"/>`;
+      }
+
+      // 2) Badan: bahu, kerah, dasi (hijab: kain menjuntai)
+      let body = `
+        <path d="M5 120 C5 99 17 90 34 85 L50 92 L66 85 C83 90 95 99 95 120 Z" fill="#ffffff"/>
+        <path d="M66 85 C83 90 95 99 95 120 L76 120 C76 104 73 94 66 85 Z" fill="#e2e8f0"/>
+        <path d="M5 120 C5 99 17 90 34 85" stroke="#cbd5e1" stroke-width="1.2" fill="none"/>`;
+      if (!hijab) {
+        body += `
+        <polygon points="34,85 50,96 38,104 27,92" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="66,85 50,96 62,104 73,92" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="46,94 54,94 53,100 47,100" fill="${tie}"/>
+        <polygon points="47,100 53,100 56,117 50,121 44,117" fill="${tie}"/>
+        <polygon points="50,100 53,100 56,117 50,121" fill="${tieDk}" opacity=".55"/>
+        <rect x="69" y="106" width="11" height="9" rx="1.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="71" y="108.5" width="7" height="1.6" fill="#ef4444"/><rect x="71" y="111.5" width="7" height="1.6" fill="#94a3b8"/>`;
+      } else {
+        body += `
+        <path d="M50 13 C27 13 17 33 18 52 C18 64 21 72 20 84 C19 95 27 105 39 109 L50 112 L61 109 C73 105 81 95 80 84 C79 72 82 64 82 52 C83 33 73 13 50 13 Z" fill="#059669"/>
+        <path d="M62 14 C78 22 83 40 82 52 C82 64 79 72 80 84 C81 95 73 105 61 109 L50 112 C58 96 60 70 62 14 Z" fill="#047857" opacity=".55"/>
+        <path d="M30 88 Q50 100 70 88" stroke="#047857" stroke-width="1.6" fill="none" opacity=".7"/>
+        <path d="M28 98 Q50 108 72 98" stroke="#34d399" stroke-width="1.2" fill="none" opacity=".45"/>
+        <circle cx="61" cy="94" r="3.2" fill="${tie}" stroke="#ffffff" stroke-width="1.2"/>`;
+      }
+
+      // 3) Leher + telinga (non-hijab)
+      let neck = '';
+      if (!hijab) {
+        neck = `
+        <rect x="43" y="68" width="14" height="22" rx="4" fill="${skin}"/>
+        <path d="M43 76 Q50 84 57 76 L57 82 Q50 88 43 82 Z" fill="${skinSh}" opacity=".7"/>
+        <circle cx="24.5" cy="52" r="5" fill="${skin}"/><circle cx="24.5" cy="52" r="2.2" fill="${skinSh}"/>
+        <circle cx="75.5" cy="52" r="5" fill="${skin}"/><circle cx="75.5" cy="52" r="2.2" fill="${skinSh}"/>`;
+      }
+
+      // 4) Wajah
+      const face = hijab
+        ? `<ellipse cx="50" cy="49" rx="20.5" ry="24" fill="${skin}"/>
+           <ellipse cx="50" cy="49" rx="20.5" ry="24" fill="none" stroke="#047857" stroke-width="2.6" opacity=".55"/>
+           <path d="M30.5 36 Q50 24 69.5 36 L69.5 41 Q50 31 30.5 41 Z" fill="#059669"/>
+           <path d="M30.5 36 Q50 24 69.5 36" stroke="#34d399" stroke-width="1.2" fill="none" opacity=".5"/>`
+        : `<ellipse cx="50" cy="48" rx="25.5" ry="27.5" fill="${skin}"/>
+           <path d="M30 66 Q50 80 70 66 Q66 76 50 77 Q34 76 30 66 Z" fill="${skinSh}" opacity=".35"/>`;
+
+      // 5) Mata, alis, hidung, pipi, mulut
+      const eyeY = hijab ? 50 : 50.5;
+      const feat = `
+        <circle cx="${ex[0] - 5}" cy="${eyeY + 9}" r="4.6" fill="#fb7185" opacity=".26"/>
+        <circle cx="${ex[1] + 5}" cy="${eyeY + 9}" r="4.6" fill="#fb7185" opacity=".26"/>
+        <ellipse cx="${ex[0]}" cy="${eyeY}" rx="5" ry="5.6" fill="#ffffff"/>
+        <ellipse cx="${ex[1]}" cy="${eyeY}" rx="5" ry="5.6" fill="#ffffff"/>
+        <circle cx="${ex[0] + 0.6}" cy="${eyeY + 0.8}" r="3.5" fill="#1f2937"/>
+        <circle cx="${ex[1] + 0.6}" cy="${eyeY + 0.8}" r="3.5" fill="#1f2937"/>
+        <circle cx="${ex[0] + 1.9}" cy="${eyeY - 0.7}" r="1.25" fill="#ffffff"/>
+        <circle cx="${ex[1] + 1.9}" cy="${eyeY - 0.7}" r="1.25" fill="#ffffff"/>
+        <path d="M${ex[0] - 5.5} ${eyeY - 8} Q${ex[0]} ${eyeY - 10.5} ${ex[0] + 5.5} ${eyeY - 8}" stroke="${hijab ? '#3b2314' : hair}" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M${ex[1] - 5.5} ${eyeY - 8} Q${ex[1]} ${eyeY - 10.5} ${ex[1] + 5.5} ${eyeY - 8}" stroke="${hijab ? '#3b2314' : hair}" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M50 ${eyeY + 6} Q52.6 ${eyeY + 10} 49.2 ${eyeY + 10.6}" stroke="${shadeHex(skin, -0.28)}" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+        <path${mouthId} d="${hijab ? 'M45 64 Q50 69 55 64' : 'M43 64.5 Q50 70.5 57 64.5'}" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round" fill="none"/>`;
+
+      // 6) Rambut depan + aksesori
+      let front = '';
+      if (style === 'boy_glasses') {
+        front = `
+          <path d="M24 47 C19 17 37 9 52 10 C70 10 83 22 77 47 C74 35 66 29 56 27.5 C44 30 32 31 24 47 Z" fill="${hair}"/>
+          <path d="M34 20 Q47 14.5 62 18" stroke="${hairHi}" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".55"/>
+          <rect x="28.5" y="43.5" width="19" height="14.5" rx="5" fill="#bae6fd" fill-opacity=".22" stroke="#1e293b" stroke-width="2.3"/>
+          <rect x="52.5" y="43.5" width="19" height="14.5" rx="5" fill="#bae6fd" fill-opacity=".22" stroke="#1e293b" stroke-width="2.3"/>
+          <path d="M47.5 49 Q50 47 52.5 49" stroke="#1e293b" stroke-width="2.2" fill="none"/>
+          <path d="M28.5 48 L24 47 M71.5 48 L76 47" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+          <path d="M31 46 L36 46" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`;
+      } else if (style === 'boy_short') {
+        front = `
+          <path d="M24 47 C18 14 82 14 76 47 C72 37 64 31 50 31 C36 31 28 37 24 47 Z" fill="${hair}"/>
+          <path d="M34 28 Q48 22.5 64 28" stroke="${hairHi}" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".55"/>`;
+      } else if (style === 'boy_headband') {
+        front = `
+          <path d="M24 44 C19 14 81 14 76 44 C72 35 64 31 50 31 C36 31 28 35 24 44 Z" fill="${hair}"/>
+          <path d="M24 37 Q50 27 76 37 L76 45 Q50 35 24 45 Z" fill="${tie}" stroke="${tieDk}" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M28 36 Q50 28 72 36" stroke="#ffffff" stroke-width="1.4" fill="none" opacity=".45"/>`;
+      } else if (style === 'girl_pigtails') {
+        front = `
+          <circle cx="21" cy="46" r="4.8" fill="${tie}" stroke="${tieDk}" stroke-width="1.2"/>
+          <circle cx="79" cy="46" r="4.8" fill="${tie}" stroke="${tieDk}" stroke-width="1.2"/>
+          <path d="M24 48 C19 13 81 13 76 48 C71 36 63 30 50 31 C37 30 29 36 24 48 Z" fill="${hair}"/>
+          <path d="M34 27 Q48 21.5 64 27" stroke="${hairHi}" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".55"/>
+          <path d="M42 31 Q50 38 58 31" stroke="${hair}" stroke-width="5" stroke-linecap="round" fill="none"/>`;
+      }
+      return back + body + neck + face + feat + front;
+    }
+
     function generateStudentSVG(student) {
       const style = student.style || 'boy_glasses';
       const color = student.color || '#ef4444';
-      let headDecor = '';
-
-      if (style === 'boy_glasses') {
-        headDecor = `
-          <path d="M22 45 C15 15, 55 5, 80 18 C88 28, 86 52, 78 55 C70 30, 32 30, 22 45 Z" fill="#331b0e"/>
-          <rect x="29" y="42" width="18" height="13" rx="3.5" fill="rgba(255,255,255,0.4)" stroke="#1e293b" stroke-width="2.5"/>
-          <rect x="53" y="42" width="18" height="13" rx="3.5" fill="rgba(255,255,255,0.4)" stroke="#1e293b" stroke-width="2.5"/>
-          <line x1="47" y1="48" x2="53" y2="48" stroke="#1e293b" stroke-width="2.5"/>
-        `;
-      } else if (style === 'boy_short') {
-        headDecor = `<path d="M20 40 C16 10, 84 10, 80 40 C75 22, 25 22, 20 40 Z" fill="#1c1917"/>`;
-      } else if (style === 'girl_hijab') {
-        headDecor = `
-          <path d="M22 50 C20 18, 80 18, 78 50 C78 90, 68 98, 50 98 C32 98, 22 90, 22 50 Z" fill="#047857"/>
-          <path d="M30 42 Q50 34 70 42" stroke="#065f46" stroke-width="2" fill="none"/>
-        `;
-      } else if (style === 'girl_pigtails') {
-        headDecor = `
-          <circle cx="16" cy="38" r="13" fill="#1e1b18"/>
-          <circle cx="84" cy="38" r="13" fill="#1e1b18"/>
-          <circle cx="21" cy="46" r="4.5" fill="${color}"/>
-          <circle cx="79" cy="46" r="4.5" fill="${color}"/>
-          <path d="M22 45 C18 14, 82 14, 78 45 Z" fill="#1e1b18"/>
-        `;
-      }
-
+      const skin = SKIN_TONES[student.id % SKIN_TONES.length];
+      const hair = HAIR_TONES[(student.id * 3) % HAIR_TONES.length];
       return `
         <div class="relative flex flex-col items-center">
           <svg class="w-14 h-18 sm:w-16 sm:h-20 drop-shadow-xl" viewBox="0 0 100 120" fill="none">
-            <rect x="44" y="68" width="12" height="12" fill="#ffdcc2"/>
-            <ellipse cx="50" cy="50" rx="26" ry="28" fill="#ffdcc2"/>
-            <circle cx="23" cy="50" r="5" fill="#fabe96"/>
-            <circle cx="77" cy="50" r="5" fill="#fabe96"/>
-            ${headDecor}
-            <circle cx="38" cy="48" r="2.8" fill="#0f172a"/>
-            <circle cx="62" cy="48" r="2.8" fill="#0f172a"/>
-            <path d="M44 64 Q50 69 56 64" stroke="#854d0e" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-            <path d="M20 120 L28 80 L72 80 L80 120 Z" fill="#ffffff"/>
-            <polygon points="50,90 44,115 50,120 56,115" fill="${color}"/>
-            <rect x="46" y="85" width="8" height="6" rx="1.5" fill="${color}"/>
+            ${studentAvatarSVG(style, color, { skin, hair })}
           </svg>
           <div id="check-${student.id}" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border border-white text-[9px] font-black items-center justify-center text-white ${student.answeredOption !== null ? 'flex' : 'hidden'}">✓</div>
         </div>
@@ -831,7 +1096,7 @@
         if (scoreEl) scoreEl.textContent = `${student.score} Poin`;
         if (avatarBox) {
           avatarBox.innerHTML = generateStudentSVG(student);
-          avatarBox.className = `student-stage-avatar flex flex-col items-center mb-1 ${student.isCelebrating ? 'celebrating' : ''}`;
+          avatarBox.className = `student-stage-avatar flex flex-col items-center mb-[-4px] ${student.isCelebrating ? 'celebrating' : ''}`;
           if (newlyPromoted.includes(student.id)) {
             avatarBox.classList.add('stage-promoted');
             sound.playStagePromotion();
@@ -866,6 +1131,55 @@
     /* Synchronizer */
     const channel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('cerdas_cermat_' + ROOM_CODE) : null;
     let echoChannel = null;
+    const studentAnswers = [];
+
+    const onSessionEnd = () => {
+      if (!IS_HOST) {
+        if (typeof window.showSessionClosedModal === 'function') {
+          window.showSessionClosedModal(3);
+        } else {
+          window.location.href = "{{ url('/') }}";
+        }
+      }
+    };
+
+    function showStudentEndGame() {
+      if (typeof window.showStudentEvaluationModal === 'function') {
+        const answeredItems = studentAnswers.filter(Boolean);
+        const correctCount = answeredItems.filter(a => a.isCorrect).length;
+        const totalCount = QUIZ_LIST.length;
+        const myScore = correctCount * 100;
+
+        const sortedStudents = [...students].sort((a,b) => b.score - a.score);
+        const myRankIndex = sortedStudents.findIndex(s => s.name.toLowerCase() === PLAYER_NAME.toLowerCase());
+        const rank = myRankIndex >= 0 ? (myRankIndex + 1) : 1;
+
+        window.showStudentEvaluationModal({
+          studentName: PLAYER_NAME,
+          score: myScore,
+          totalQuestions: totalCount,
+          correctCount: correctCount,
+          rank: rank,
+          totalStudents: students.length || 1,
+          answers: answeredItems
+        });
+      }
+    }
+
+    function sendHostControl(action, payload = {}) {
+      if (channel) channel.postMessage({ type: action.toUpperCase(), payload: payload });
+      if (IS_HOST && ROOM_CODE !== 'DEMO99') {
+        fetch(`/session/${ROOM_CODE}/quiz-control`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': CSRF_TOKEN,
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({ action: action, payload: payload })
+        }).catch(() => {});
+      }
+    }
 
     if (channel) {
       channel.onmessage = (event) => {
@@ -874,26 +1188,55 @@
         else if (type === 'NEXT_QUESTION') loadQuestion(payload.questionIndex, false);
         else if (type === 'REVEAL_ANSWER') revealAnswer(false);
         else if (type === 'RESET_QUESTION') loadQuestion(currentQIdx, false);
+        else if (type === 'QUIZ_FINISHED') { if (!IS_HOST) showStudentEndGame(); }
       };
     }
 
     if (window.Echo) {
       try {
         echoChannel = window.Echo.join('game.' + ROOM_CODE);
+        // Whisper hanya untuk submit jawaban dari siswa ke layar host
         echoChannel.listenForWhisper('submit_answer', data => handleIncomingAnswer(data));
-        echoChannel.listenForWhisper('next_question', data => loadQuestion(data.questionIndex, false));
-        echoChannel.listenForWhisper('reveal_answer', () => revealAnswer(false));
-        echoChannel.listenForWhisper('reset_question', () => loadQuestion(currentQIdx, false));
+        // Kontrol kuis resmi diterima dari Event Server yang terotentikasi (Host Only)
+        echoChannel.listen('.QuizControlEvent', data => {
+          if (!data || !data.action) return;
+          if (data.action === 'next_question' && data.payload) {
+            loadQuestion(data.payload.questionIndex, false);
+          } else if (data.action === 'reveal_answer') {
+            revealAnswer(false);
+          } else if (data.action === 'reset_question') {
+            loadQuestion(currentQIdx, false);
+          } else if (data.action === 'quiz_finished') {
+            if (!IS_HOST) showStudentEndGame();
+          }
+        });
+        echoChannel.listenForWhisper('game-ended', onSessionEnd);
+        echoChannel.listen('.GameSessionFinished', onSessionEnd);
       } catch (err) {}
     }
 
     function loadQuestion(index, broadcast = true) {
-      currentQIdx = index % QUIZ_LIST.length;
+      if (autoNextTimeout) clearTimeout(autoNextTimeout);
+
+      if (index >= QUIZ_LIST.length) {
+        if (IS_HOST) {
+          const hostCounter = document.getElementById('hostQuestionCounter');
+          if (hostCounter) hostCounter.textContent = `🎉 Seluruh Soal Telah Selesai!`;
+        } else {
+          showStudentEndGame();
+        }
+        if (broadcast && IS_HOST) {
+          sendHostControl('quiz_finished', {});
+        }
+        return;
+      }
+
+      currentQIdx = index;
       const q = QUIZ_LIST[currentQIdx];
 
       isQuestionActive = true;
       isRevealed = false;
-      timerValue = q.duration || 20;
+      timerValue = 10;
 
       students.forEach(s => {
         s.answeredOption = null;
@@ -984,9 +1327,8 @@
         }
       }, 1000);
 
-      if (broadcast) {
-        if (channel) channel.postMessage({ type: 'NEXT_QUESTION', payload: { questionIndex: currentQIdx } });
-        if (echoChannel) echoChannel.whisper('next_question', { questionIndex: currentQIdx });
+      if (broadcast && IS_HOST) {
+        sendHostControl('next_question', { questionIndex: currentQIdx });
       }
     }
 
@@ -1016,12 +1358,38 @@
       if (channel) channel.postMessage({ type: 'SUBMIT_ANSWER', payload: payload });
       if (echoChannel) echoChannel.whisper('submit_answer', payload);
 
-      const isCorrect = (optionIndex === QUIZ_LIST[currentQIdx].answer);
       if (ROOM_CODE !== 'DEMO99') {
+        const duration = 10;
+        const timeSpent = Math.max(0.5, Math.round((duration - timerValue) * 10) / 10);
         fetch(`/game/${ROOM_CODE}/submit-task`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF_TOKEN },
-          body: JSON.stringify({ task_id: `q_${currentQIdx}`, is_correct: isCorrect, points: 100 })
+          body: JSON.stringify({
+            task_id: `q_${currentQIdx}`,
+            option_index: optionIndex,
+            time_taken: timeSpent
+          })
+        }).then(res => res.json()).then(data => {
+          if (data && data.success) {
+            const isCorrect = data.is_correct ?? false;
+            studentAnswers[currentQIdx] = {
+              question: QUIZ_LIST[currentQIdx].question,
+              selectedOption: QUIZ_LIST[currentQIdx].options[optionIndex] || '',
+              correctKey: (data.correct_index !== null && data.correct_index !== undefined && QUIZ_LIST[currentQIdx].options[data.correct_index]) ? QUIZ_LIST[currentQIdx].options[data.correct_index] : '',
+              isCorrect: isCorrect,
+              explanation: data.explanation || ''
+            };
+
+            const rankLabel = document.getElementById('playerRankText');
+            if (rankLabel) {
+              const arenaText = data.my_arena ? `Arena ${data.my_arena}: #${data.my_arena_rank} • ` : '';
+              rankLabel.innerHTML = `Peringkat: <span class="text-emerald-400 font-black">${arenaText}Global #${data.my_rank}</span>`;
+            }
+            if (data.sudden_death && data.sudden_death.is_active && data.sudden_death.status === 'active') {
+              const stageStatus = document.getElementById('playerStageStatus');
+              if (stageStatus) stageStatus.textContent = '⚡ SUDDEN DEATH AKTIF! Duel 1 Soal Penentu!';
+            }
+          }
         }).catch(() => {});
       }
     }
@@ -1102,10 +1470,27 @@
         }
       }
 
-      if (broadcast) {
-        if (channel) channel.postMessage({ type: 'REVEAL_ANSWER', payload: {} });
-        if (echoChannel) echoChannel.whisper('reveal_answer', {});
+      if (broadcast && IS_HOST) {
+        sendHostControl('reveal_answer', {});
       }
+
+      // Otomatis lanjut ke soal berikutnya setelah jawaban dibuka
+      if (autoNextTimeout) clearTimeout(autoNextTimeout);
+      autoNextTimeout = setTimeout(() => {
+        if (currentQIdx + 1 < QUIZ_LIST.length) {
+          if (IS_HOST) {
+            loadQuestion(currentQIdx + 1, true);
+          } else if (ROOM_CODE === 'DEMO99') {
+            loadQuestion(currentQIdx + 1, false);
+          }
+        } else {
+          if (IS_HOST) {
+            sendHostControl('quiz_finished', {});
+          } else {
+            showStudentEndGame();
+          }
+        }
+      }, 3000);
     }
 
     document.querySelectorAll('#playerButtonsGrid button').forEach(button => {
@@ -1121,9 +1506,8 @@
     const hostResetBtn = document.getElementById('hostResetBtn');
     if (hostResetBtn) hostResetBtn.addEventListener('click', () => {
       sound.init();
-      loadQuestion(currentQIdx, true);
-      if (channel) channel.postMessage({ type: 'RESET_QUESTION', payload: {} });
-      if (echoChannel) echoChannel.whisper('reset_question', {});
+      loadQuestion(currentQIdx, false);
+      if (IS_HOST) sendHostControl('reset_question', {});
     });
 
     const nextQuestionBtn = document.getElementById('nextQuestionBtn');
@@ -1144,6 +1528,8 @@
       loadQuestion(0, false);
     });
   </script>
+  <!-- Student Evaluation & Selesai Modal -->
+  @include('partials.game.student-evaluation-modal')
 </body>
 </html>
 

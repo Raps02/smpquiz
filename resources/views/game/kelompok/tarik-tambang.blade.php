@@ -77,7 +77,7 @@
 
         .hud-top {
             position: absolute;
-            top: 10px;
+            top: {{ !empty($isHost) ? '62px' : '10px' }};
             left: 50%;
             transform: translateX(-50%);
             z-index: 10;
@@ -204,45 +204,6 @@
             font-size: 0.8rem;
         }
 
-        .joystick-container {
-            position: absolute;
-            bottom: 24px;
-            left: 20px;
-            width: 120px;
-            height: 120px;
-            z-index: 15;
-            pointer-events: auto;
-            touch-action: none;
-        }
-
-        .joystick-base {
-            width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            background: rgba(15, 23, 42, 0.65);
-            border: 2px dashed rgba(255, 255, 255, 0.28);
-            backdrop-filter: blur(8px);
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .joystick-knob {
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            background: radial-gradient(circle at 35% 35%, #60a5fa, #2563eb);
-            border: 2px solid #ffffff;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.5);
-            position: absolute;
-            pointer-events: none;
-            transition: transform 0.05s ease-out;
-        }
-
-        .joystick-container.team-red .joystick-knob {
-            background: radial-gradient(circle at 35% 35%, #f87171, #dc2626);
-        }
 
         .action-tray {
             position: absolute;
@@ -330,16 +291,6 @@
                 padding: 10px 14px;
                 bottom: 8px;
             }
-            .joystick-container {
-                left: 8px;
-                bottom: 12px;
-                width: 90px;
-                height: 90px;
-            }
-            .joystick-knob {
-                width: 40px;
-                height: 40px;
-            }
             .action-tray {
                 right: 8px;
                 bottom: 12px;
@@ -353,17 +304,19 @@
         }
     </style>
 </head>
-<body>
+<body class="bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
 
     <!-- TOP HUD BAR -->
     <div class="hud-top glass-panel">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-1 gap-2">
-            <!-- Sisi Kiri: Tombol Keluar & Tim Merah -->
+            <!-- Sisi Kiri: Tombol Keluar (Khusus Host) & Tim Merah -->
             <div class="d-flex align-items-center gap-2">
+                @if(!empty($isHost))
                 <a href="{{ Auth::check() ? route('games.index') : url('/') }}" id="btnExitGame" class="exit-link-btn" title="{{ Auth::check() ? 'Kembali ke Katalog Game' : 'Keluar ke Beranda' }}" onclick="return confirm('Apakah Anda yakin ingin keluar dari arena Tarik Tambang?');">
                     <i class="fa-solid fa-arrow-left"></i>
                     <span>{{ Auth::check() ? 'Katalog Game' : 'Keluar' }}</span>
                 </a>
+                @endif
 
                 <span class="badge bg-danger px-3 py-2 rounded-pill font-game fs-6 shadow-sm">
                     <i class="fa-solid fa-fire me-1"></i> TIM MERAH: <span id="redScoreDisplay">0</span>
@@ -421,9 +374,14 @@
     <!-- FLOATING QUIZ PANEL -->
     <div class="quiz-card glass-panel" id="quizPanel">
         <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="badge bg-warning text-dark fw-bold rounded-pill px-3 py-1">
-                <i class="fa-solid fa-brain me-1"></i>SOAL #<span id="qNumber">1</span>
-            </span>
+            <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                <span class="badge bg-warning text-dark fw-bold rounded-pill px-3 py-1">
+                    <i class="fa-solid fa-brain me-1"></i>SOAL #<span id="qNumber">1</span>
+                </span>
+                <span id="turnStatusBadge" class="badge bg-success text-white fw-bold rounded-pill px-2.5 py-1">
+                    <i class="fa-solid fa-bullhorn me-1"></i>🎯 GILIRAN KAMU
+                </span>
+            </div>
             <div class="d-flex align-items-center gap-2">
                 <span class="text-info small fw-bold" id="streakText"><i class="fa-solid fa-fire-flame-curved me-1"></i>Streak: 0x</span>
                 <span class="badge bg-dark border border-secondary text-light" id="playerIdentityBadge">
@@ -444,12 +402,6 @@
         </div>
     </div>
 
-    <!-- VIRTUAL JOYSTICK (TILT & PULL ASSIST) -->
-    <div class="joystick-container {{ $initialTeam === 'red' ? 'team-red' : '' }}" id="joystickZone" title="Tarik analog ke kiri/kanan untuk membantu gaya condong karakter Chibi!">
-        <div class="joystick-base">
-            <div class="joystick-knob" id="joystickKnob"></div>
-        </div>
-    </div>
 
     <!-- ACTION TRAY (BURST PULL & CHEER EMOTES) -->
     <div class="action-tray">
@@ -602,15 +554,27 @@
 
     <!-- WINNER MODAL -->
     <div class="custom-modal-backdrop d-none" id="winnerModal">
-        <div class="modal-card glass-panel text-center" style="max-width: 500px;">
+        <div class="modal-card glass-panel text-center" style="max-width: 550px;">
             <div class="display-1 mb-2" id="winnerTrophy">🏆</div>
             <h2 class="font-game mb-2" id="winnerTitle">TIM MERAH MENANG!</h2>
-            <p class="text-light opacity-75 mb-4" id="winnerDesc">
+            <p class="text-light opacity-75 mb-3" id="winnerDesc">
                 Kerja sama tim yang luar biasa! Pita tambang berhasil ditarik melewati garis batas kemenangan.
             </p>
+
+            <!-- Tinjau Pembahasan & Kunci Jawaban Lengkap (Di Akhir Game) -->
+            <div id="tarikTambangReviewWrap" class="w-full text-start mb-3 pt-3 border-top border-secondary">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-bold text-warning text-uppercase">
+                        <i class="fa-solid fa-book-open me-1"></i>Pembahasan & Kunci Jawaban
+                    </span>
+                    <span class="badge bg-secondary text-white" id="tarikTambangReviewCount">0 Soal</span>
+                </div>
+                <div id="tarikTambangReviewList" class="overflow-auto pr-1" style="max-height: 200px; font-size: 0.8rem;"></div>
+            </div>
+
             <div class="d-flex justify-content-center gap-3">
-                <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn btn-outline-light rounded-pill px-4">
-                    <i class="fa-solid fa-arrow-left me-1"></i>Keluar
+                <a href="{{ !empty($isHost) ? (Auth::check() ? route('games.index') : url('/')) : url('/') }}" class="btn btn-outline-light rounded-pill px-4">
+                    <i class="fa-solid fa-arrow-left me-1"></i>{{ !empty($isHost) ? 'Keluar' : 'Selesai & Ke Beranda' }}
                 </a>
                 <button class="btn btn-warning fw-bold text-dark rounded-pill px-5 font-game" onclick="resetMatchState()">
                     <i class="fa-solid fa-rotate-right me-1"></i>MAIN LAGI
@@ -638,14 +602,39 @@
                 answer: 1
             },
             {
-                q: "Fungsi matematika JavaScript untuk menghitung sudut arah Virtual Analog dari koordinat sentuhan (dy, dx) adalah...",
-                options: ["Math.atan2(dy, dx)", "Math.hypot(dx, dy)", "Math.cos(dx * dy)", "Math.RandomAngle()"],
+                q: "Satuan internasional (SI) untuk mengukur gaya adalah...",
+                options: ["Newton", "Joule", "Watt", "Pascal"],
                 answer: 0
             },
             {
-                q: "Properti CSS yang wajib dipasang agar layar HP tidak melakukan pull-to-refresh saat menggeser analog adalah...",
-                options: ["overflow: scroll", "pointer-events: none", "touch-action: none", "user-drag: auto"],
+                q: "Proses pembuatan makanan pada tumbuhan hijau dengan bantuan sinar matahari disebut...",
+                options: ["Respirasi", "Transpirasi", "Fotosintesis", "Fermentasi"],
                 answer: 2
+            },
+            {
+                q: "Proklamasi Kemerdekaan Republik Indonesia diproklamasikan pada tahun...",
+                options: ["1945", "1928", "1908", "1950"],
+                answer: 0
+            },
+            {
+                q: "Rumus molekul senyawa air dalam pelajaran kimia/IPA adalah...",
+                options: ["CO2", "H2O", "O2", "NaCl"],
+                answer: 1
+            },
+            {
+                q: "Benua terbesar di permukaan bumi berdasarkan luas wilayahnya adalah...",
+                options: ["Afrika", "Amerika", "Asia", "Eropa"],
+                answer: 2
+            },
+            {
+                q: "Ideologi dasar serta dasar negara bagi Negara Kesatuan Republik Indonesia adalah...",
+                options: ["Pancasila", "UUD 1945", "Bhinneka Tunggal Ika", "Dekrit Presiden"],
+                answer: 0
+            },
+            {
+                q: "Planet dalam tata surya kita yang memiliki julukan 'Planet Merah' adalah...",
+                options: ["Mars", "Venus", "Saturnus", "Jupiter"],
+                answer: 0
             }
         ];
 
@@ -676,7 +665,8 @@
                 return {
                     q: qText,
                     options: opts.length >= 2 ? opts : ["Pilihan A", "Pilihan B", "Pilihan C", "Pilihan D"],
-                    answer: correctIdx
+                    answer: correctIdx,
+                    explanation: q.pembahasan || q.explanation || ''
                 };
             });
         }
@@ -753,17 +743,14 @@
             stamina: 100,
             currentQuestionIdx: 0,
             selectedOption: null,
+            answersHistory: [],
             isGameOver: false,
             animTick: 0,
             pullFlashTimer: 0,
-            joystick: {
-                active: false,
-                angle: 0,
-                distance: 0,
-                dx: 0,
-                dy: 0
-            },
             playerOffset: { x: 0, y: 0 },
+            onlineRedMembers: [],
+            onlineBlueMembers: [],
+            isMyTurn: true,
             characters: [],
             particles: [],
             floatingTexts: [],
@@ -816,11 +803,6 @@
                 badge.className = state.myTeam === 'red' ? 'badge bg-danger text-white' : 'badge bg-primary text-white';
                 badge.textContent = `Kamu: ${state.playerName} (${state.myTeam === 'red' ? 'Tim Merah' : 'Tim Biru'})`;
             }
-            const jZone = document.getElementById('joystickZone');
-            if (jZone) {
-                if (state.myTeam === 'red') jZone.classList.add('team-red');
-                else jZone.classList.remove('team-red');
-            }
         }
 
         function setupReverbWebSocket() {
@@ -845,21 +827,37 @@
                 ch.here((members) => {
                     badge.className = 'badge bg-success text-white px-2 py-1 rounded-pill';
                     badge.innerHTML = `<i class="fa-solid fa-plug-circle-check me-1"></i>Reverb Live (${members.length} Online)`;
-                    const redCount = members.filter(m => (m.team === 1 || m.team === 'red')).length;
-                    const blueCount = members.filter(m => (m.team === 2 || m.team === 'blue')).length;
-                    if (redCount > 0) document.getElementById('redMembersCount').textContent = `${redCount} Pemain`;
-                    if (blueCount > 0) document.getElementById('blueMembersCount').textContent = `${blueCount} Pemain`;
+                    const redList = members.filter(m => (m.team === 1 || m.team === 'red')).map(m => m.name);
+                    const blueList = members.filter(m => (m.team === 2 || m.team === 'blue')).map(m => m.name);
+                    state.onlineRedMembers = redList;
+                    state.onlineBlueMembers = blueList;
+                    if (redList.length > 0) document.getElementById('redMembersCount').textContent = `${redList.length} Pemain`;
+                    if (blueList.length > 0) document.getElementById('blueMembersCount').textContent = `${blueList.length} Pemain`;
+                    renderCurrentQuestion();
                 })
                 .joining((member) => {
+                    if (member.team === 1 || member.team === 'red') {
+                        if (!state.onlineRedMembers.includes(member.name)) state.onlineRedMembers.push(member.name);
+                    } else {
+                        if (!state.onlineBlueMembers.includes(member.name)) state.onlineBlueMembers.push(member.name);
+                    }
                     spawnFloatingText(
                         window.innerWidth / 2,
                         window.innerHeight * 0.35,
                         `${member.name} Bergabung!`,
                         (member.team === 1 || member.team === 'red') ? '#f87171' : '#60a5fa'
                     );
+                    renderCurrentQuestion();
                 })
                 .leaving((member) => {
-                    console.log('Member left room:', member.name);
+                    state.onlineRedMembers = state.onlineRedMembers.filter(n => n !== member.name);
+                    state.onlineBlueMembers = state.onlineBlueMembers.filter(n => n !== member.name);
+                    renderCurrentQuestion();
+                })
+                .listenForWhisper('team-relay-answered', (data) => {
+                    if (data.team === state.myTeam && data.qIdx === state.currentQuestionIdx) {
+                        handleAnswerResult(data.selectedIndex, data.isCorrect, data.responder);
+                    }
                 })
                 .listenForWhisper('rope-pulled', (data) => {
                     if (typeof data.ropePosition === 'number') {
@@ -931,11 +929,59 @@
             }
         }
 
+        function getMyTeamMembers() {
+            const online = (state.myTeam === 'red' ? state.onlineRedMembers : state.onlineBlueMembers);
+            if (online && online.length > 0) return online;
+
+            const count = GAME_CONFIG.gameplay.teamSize || 4;
+            const defaultNames = state.myTeam === 'red'
+                ? ['Raka', 'Bima', 'Sinta', 'Dito', 'Aldo', 'Nisa', 'Tegar', 'Putri']
+                : ['Kevin', 'Maya', 'Reza', 'Laras', 'Fajar', 'Vina', 'Bayu', 'Citra'];
+            const list = [state.playerName];
+            for (let i = 0; i < defaultNames.length; i++) {
+                if (list.length >= count) break;
+                if (defaultNames[i].toLowerCase() !== state.playerName.toLowerCase()) {
+                    list.push(defaultNames[i]);
+                }
+            }
+            return list;
+        }
+
+        function getActiveResponder() {
+            const members = getMyTeamMembers();
+            const turnIdx = state.currentQuestionIdx % members.length;
+            return members[turnIdx] || state.playerName;
+        }
+
         function renderCurrentQuestion() {
             if (!GAME_CONFIG.questions.length) return;
             const qObj = GAME_CONFIG.questions[state.currentQuestionIdx % GAME_CONFIG.questions.length];
             document.getElementById('qNumber').textContent = (state.currentQuestionIdx + 1);
             document.getElementById('questionText').textContent = qObj.q;
+
+            const activeResponder = getActiveResponder();
+            const isMyTurn = (activeResponder.toLowerCase() === state.playerName.toLowerCase());
+            state.isMyTurn = isMyTurn;
+
+            const turnBadge = document.getElementById('turnStatusBadge');
+            const feedbackEl = document.getElementById('feedbackStatus');
+
+            if (turnBadge) {
+                if (isMyTurn) {
+                    turnBadge.className = 'badge bg-success text-white fw-bold rounded-pill px-2.5 py-1 animate-pulse';
+                    turnBadge.innerHTML = '<i class="fa-solid fa-bullhorn me-1"></i>🎯 GILIRAN KAMU MENJAWAB';
+                } else {
+                    turnBadge.className = 'badge bg-secondary text-white fw-bold rounded-pill px-2.5 py-1';
+                    turnBadge.innerHTML = `<i class="fa-solid fa-eye me-1"></i>👀 MENONTON: ${activeResponder}`;
+                }
+            }
+
+            if (feedbackEl) {
+                feedbackEl.className = isMyTurn ? 'text-warning fw-bold' : 'text-info';
+                feedbackEl.innerHTML = isMyTurn
+                    ? `🎯 Giliranmu, <strong>${state.playerName}</strong>! Pilih jawaban tepat untuk menarik tambang kelompokmu!`
+                    : `👀 Mode Menonton: Giliran <strong>${activeResponder}</strong> sedang menjawab. Semangati temanmu! 💪🔥`;
+            }
 
             const container = document.getElementById('optionsContainer');
             container.innerHTML = '';
@@ -945,45 +991,80 @@
                 const col = document.createElement('div');
                 col.className = 'col-12 col-sm-6';
                 const btn = document.createElement('button');
-                btn.className = 'option-btn';
+                btn.className = `option-btn ${!isMyTurn ? 'opacity-50' : ''}`;
                 btn.id = `optBtn_${idx}`;
+                btn.disabled = !isMyTurn;
                 btn.innerHTML = `
                     <span class="key-badge">${keys[idx]}</span>
                     <span class="flex-grow-1">${optText}</span>
                 `;
-                btn.onclick = () => submitQuizAnswer(idx);
+                if (isMyTurn) {
+                    btn.onclick = () => submitQuizAnswer(idx);
+                }
                 col.appendChild(btn);
                 container.appendChild(col);
             });
         }
 
         function submitQuizAnswer(selectedIndex) {
-            if (state.isGameOver) return;
+            if (state.isGameOver || !state.isMyTurn) return;
+            const qObj = GAME_CONFIG.questions[state.currentQuestionIdx % GAME_CONFIG.questions.length];
+            const isCorrect = (selectedIndex === qObj.answer);
+
+            if (state.echoChannel && typeof state.echoChannel.whisper === 'function') {
+                state.echoChannel.whisper('team-relay-answered', {
+                    team: state.myTeam,
+                    qIdx: state.currentQuestionIdx,
+                    selectedIndex: selectedIndex,
+                    isCorrect: isCorrect,
+                    responder: state.playerName
+                });
+            }
+
+            handleAnswerResult(selectedIndex, isCorrect, state.playerName);
+        }
+
+        function handleAnswerResult(selectedIndex, isCorrect, responderName = '') {
             const qObj = GAME_CONFIG.questions[state.currentQuestionIdx % GAME_CONFIG.questions.length];
             const selectedBtn = document.getElementById(`optBtn_${selectedIndex}`);
-            const correctBtn = document.getElementById(`optBtn_${qObj.answer}`);
             const feedbackEl = document.getElementById('feedbackStatus');
 
-            if (selectedIndex === qObj.answer) {
+            // Simpan riwayat jawaban untuk review di akhir game
+            state.answersHistory.push({
+                num: state.answersHistory.length + 1,
+                question: qObj.q,
+                selectedOption: selectedIndex >= 0 ? (qObj.options[selectedIndex] ?? `Pilihan ${selectedIndex + 1}`) : 'Waktu Habis',
+                correctKey: qObj.options[qObj.answer] ?? '-',
+                isCorrect: isCorrect,
+                explanation: qObj.explanation || 'Pembahasan materi tarik tambang.'
+            });
+
+            const who = responderName ? `${responderName}: ` : '';
+
+            if (isCorrect) {
                 if (selectedBtn) selectedBtn.classList.add('correct');
                 state.streak++;
                 const bonus = Math.min(10, (state.streak - 1) * 2);
                 const totalPower = Number(GAME_CONFIG.gameplay.pullPower) + bonus;
 
                 SoundFX.correct();
-                feedbackEl.className = 'fw-bold text-success';
-                feedbackEl.textContent = `BENAR! Tarikan Kuat +${totalPower} Power! 🔥`;
+                if (feedbackEl) {
+                    feedbackEl.className = 'fw-bold text-success';
+                    feedbackEl.textContent = `✓ TERSIMPAN! ${who}Tarikan Kuat +${totalPower} Power! (Kunci lengkap di akhir)`;
+                }
                 dispatchRopePull(state.myTeam, totalPower, `JAWAB BENAR! 🔥`);
             } else {
                 if (selectedBtn) selectedBtn.classList.add('wrong');
-                if (correctBtn) correctBtn.classList.add('correct');
+                // TIDAK MENAMPILKAN KUNCI JAWABAN SAAT INI (Kunci akan ditampilkan di akhir game)
                 state.streak = 0;
 
                 const enemyTeam = state.myTeam === 'red' ? 'blue' : 'red';
                 const penalty = Number(GAME_CONFIG.gameplay.penaltyPower);
                 SoundFX.wrong();
-                feedbackEl.className = 'fw-bold text-danger';
-                feedbackEl.textContent = `SALAH! Tim lawan menarik pita +${penalty}!`;
+                if (feedbackEl) {
+                    feedbackEl.className = 'fw-bold text-warning';
+                    feedbackEl.textContent = `✓ TERSIMPAN (+0 poin)! ${who}Simak kunci jawaban di akhir pertandingan.`;
+                }
                 if (penalty > 0) {
                     dispatchRopePull(enemyTeam, penalty, `PENALTI LAWAN!`);
                 }
@@ -994,9 +1075,7 @@
             setTimeout(() => {
                 state.currentQuestionIdx++;
                 renderCurrentQuestion();
-                feedbackEl.className = 'text-secondary';
-                feedbackEl.textContent = 'Jawab dengan cepat & tepat untuk menarik tambang ke kubu kelompokmu!';
-            }, 550);
+            }, 650);
         }
 
         function triggerBurstPull() {
@@ -1081,6 +1160,30 @@
                 ? `Selamat ${state.playerName}! Tim kamu berhasil menarik tambang melewati garis kemenangan dengan skor ${winnerTeam === 'red' ? state.redScore : state.blueScore} poin!`
                 : `Tim lawan berhasil menarik pita melewati batas. Tetap semangat dan balas di ronde berikutnya!`;
 
+            // Render Review List di Akhir Game
+            const reviewList = document.getElementById('tarikTambangReviewList');
+            const countEl = document.getElementById('tarikTambangReviewCount');
+            if (countEl) countEl.textContent = `${state.answersHistory.length} Soal`;
+            if (reviewList) {
+                if (state.answersHistory.length === 0) {
+                    reviewList.innerHTML = `<div class="p-2 text-secondary text-center">Belum ada jawaban tersimpan.</div>`;
+                } else {
+                    reviewList.innerHTML = state.answersHistory.map((item, idx) => `
+                        <div class="p-2.5 rounded-3 mb-2 border ${item.isCorrect ? 'bg-success bg-opacity-10 border-success' : 'bg-danger bg-opacity-10 border-danger'} text-start">
+                            <div class="d-flex justify-content-between align-items-start gap-1">
+                                <span class="fw-bold text-white">#${idx + 1}. ${item.question}</span>
+                                <span class="badge ${item.isCorrect ? 'bg-success' : 'bg-danger'}">${item.isCorrect ? '✓ Benar' : '✗ Salah'}</span>
+                            </div>
+                            <div class="small text-light opacity-75 mt-1">
+                                <div>Jawabanmu: <span class="fw-bold ${item.isCorrect ? 'text-success' : 'text-danger'}">${item.selectedOption}</span></div>
+                                <div class="text-success">Kunci: ✓ ${item.correctKey}</div>
+                            </div>
+                            ${item.explanation ? `<div class="small text-secondary mt-1 pt-1 border-top border-secondary"><span class="text-warning">Pembahasan:</span> ${item.explanation}</div>` : ''}
+                        </div>
+                    `).join('');
+                }
+            }
+
             modal.classList.remove('d-none');
 
             // Dispatch rekap hasil ke server
@@ -1135,55 +1238,6 @@
             }
         }
 
-        function initJoystickControls() {
-            const zone = document.getElementById('joystickZone');
-            const knob = document.getElementById('joystickKnob');
-            const maxRadius = 38;
-
-            function handleMove(clientX, clientY) {
-                const rect = zone.getBoundingClientRect();
-                const centerX = rect.left + rect.width / 2;
-                const centerY = rect.top + rect.height / 2;
-
-                const dx = clientX - centerX;
-                const dy = clientY - centerY;
-
-                const angle = Math.atan2(dy, dx);
-                const dist = Math.min(maxRadius, Math.hypot(dx, dy));
-
-                const knobX = Math.cos(angle) * dist;
-                const knobY = Math.sin(angle) * dist;
-                knob.style.transform = `translate(${knobX}px, ${knobY}px)`;
-
-                state.joystick.active = true;
-                state.joystick.angle = angle;
-                state.joystick.distance = dist / maxRadius;
-                state.joystick.dx = Math.cos(angle) * state.joystick.distance;
-                state.joystick.dy = Math.sin(angle) * state.joystick.distance;
-            }
-
-            function resetJoystick() {
-                state.joystick.active = false;
-                state.joystick.distance = 0;
-                state.joystick.dx = 0;
-                state.joystick.dy = 0;
-                knob.style.transform = `translate(0px, 0px)`;
-            }
-
-            zone.addEventListener('pointerdown', (e) => {
-                zone.setPointerCapture(e.pointerId);
-                handleMove(e.clientX, e.clientY);
-            });
-
-            zone.addEventListener('pointermove', (e) => {
-                if (state.joystick.active) {
-                    handleMove(e.clientX, e.clientY);
-                }
-            });
-
-            zone.addEventListener('pointerup', resetJoystick);
-            zone.addEventListener('pointercancel', resetJoystick);
-        }
 
         function spawnDustParticles(team) {
             const w = canvas.width;
@@ -1698,13 +1752,8 @@
             const pixelShift = (state.ropePos / 100) * maxPixelOffset;
             const currentFlagX = centerX + pixelShift;
 
-            if (state.joystick.active) {
-                state.playerOffset.x = Math.max(-35, Math.min(35, state.playerOffset.x + state.joystick.dx * 2.2));
-                state.playerOffset.y = Math.max(-18, Math.min(18, state.playerOffset.y + state.joystick.dy * 2.2));
-            } else {
-                state.playerOffset.x *= 0.9;
-                state.playerOffset.y *= 0.9;
-            }
+            state.playerOffset.x *= 0.9;
+            state.playerOffset.y *= 0.9;
 
             const ropeLeftEnd = Math.max(40, currentFlagX - w * 0.38);
             const ropeRightEnd = Math.min(w - 40, currentFlagX + w * 0.38);
@@ -1920,6 +1969,7 @@
             state.blueScore = 0;
             state.streak = 0;
             state.stamina = 100;
+            state.answersHistory = [];
             state.isGameOver = false;
             updateHudNumbers();
             updateStaminaUI();
@@ -1931,7 +1981,6 @@
         window.onload = function () {
             resizeCanvas();
             initCharacters();
-            initJoystickControls();
             renderCurrentQuestion();
             updateHudNumbers();
             setupReverbWebSocket();

@@ -20,7 +20,7 @@
 @vite(['resources/js/app.js'])
 <script>
   window.MV_CONFIG = {
-    mode: "{{ request('mode', 'reverb') }}",
+    mode: "{{ request('mode', ($roomCode ?? '') === 'DEMO99' ? 'demo' : 'reverb') }}",
     room: "{{ $roomCode }}",
     host: {{ $isHost ? 'true' : 'false' }},
     userId: {{ $currentUser->id ?? (session('participant_id') ?? 0) }},
@@ -29,7 +29,7 @@
     team: {{ (int) request('team', ($player->team ?? 0)) }},
     teams: {{ $teamCount }},
     teamSize: {{ $teamSize }},
-    bots: {{ request()->has('bots') ? (request('bots') == '0' ? 'false' : 'true') : 'true' }},
+    bots: {{ ($roomCode ?? '') === 'DEMO99' ? 'true' : (request('bots') === '1' || request('bots') === 'true' ? 'true' : 'false') }},
     assetBase: "{{ asset('asset-kelompok-games/assets') }}/",
     lobbyUrl: "{{ route('dashboard') }}",
     questions: @json($questions ?? []),
@@ -50,7 +50,7 @@
   };
 </script>
 </head>
-<body>
+<body class="{{ !empty($isHost) ? 'has-host-hud' : '' }}" style="background-color: #0b1220; color: #f8fafc;">
 <script src="{{ asset('asset-kelompok-games/shared/engine.js') }}"></script>
 <script>
 /* =========================================================
@@ -199,7 +199,7 @@ MV.start({
   },
   onEvent(e) {
     if (e.type === 'capres' && e.members.includes(MV.meId)) {
-      MV.quiz.reveal(e.ans, e.ok, e.ok ? `✅ Benar! Pos ${e.post + 1} jadi milik kelompokmu.${e.why ? '<br>' + MV.esc(e.why) : ''}` : `❌ Jawaban kelompok: ${'ABCD'[e.pick] || '-'}. Yang benar: <b>${'ABCD'[e.ans]}</b>. Pos terkunci ${LOCK} detik.${e.why ? '<br>' + MV.esc(e.why) : ''}`);
+      MV.quiz.reveal(e.ans, e.ok, e.ok ? `✅ Jawaban Tersimpan! Pos ${e.post + 1} jadi milik kelompokmu. Kunci & pembahasan dapat dilihat di akhir permainan.` : `✓ Jawaban Tersimpan (+0 skor). Pos terkunci ${LOCK} detik. Kunci & pembahasan lengkap dapat dilihat di akhir permainan.`);
     }
   },
 
@@ -257,7 +257,7 @@ function resolveCap(i) {
   const vs = c.members.map(id => c.votes[id]).filter(v => v !== undefined);
   const cnt = {}; let pick = -1, bc = 0; vs.forEach(v => { cnt[v] = (cnt[v] || 0) + 1; if (cnt[v] > bc) { bc = cnt[v]; pick = v; } });
   const ok = pick === q.ans;
-  c.members.forEach(id => { const v = c.votes[id]; MV.stat(id, v === q.ans, v === q.ans ? null : {q: q.text, a: q.opts[q.ans], why: q.why}); });
+  c.members.forEach(id => { const v = c.votes[id]; MV.stat(id, v === q.ans, {q: q.text, a: q.opts[q.ans], chosen: q.opts[v] || 'Tidak voting', why: q.why}); });
   MV.emit({type: 'capres', members: c.members, post: i, ans: q.ans, pick, ok, why: q.why});
   const [x, y] = POSTS[i];
   if (ok) {

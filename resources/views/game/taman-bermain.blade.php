@@ -32,6 +32,12 @@
     <!-- Confetti Library -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Tailwind CSS (Support CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
     <!-- 1. Playground Styles -->
     @include('game.playground.styles')
 </head>
@@ -44,6 +50,7 @@
 
     <!-- 3. Playground Modals (Quiz Challenge, Victory, Avatar Customizer) -->
     @include('game.playground.modals')
+    @include('partials.game.student-evaluation-modal')
 
     <!-- Room and Question Data from Teacher -->
     <script>
@@ -80,5 +87,15 @@
 
     <!-- Host Leaderboard & Controls -->
     @include('game.partials.host-game-controls')
+
+    @if(!empty($isHost))
+    <style>
+        @media (min-width: 768px) {
+            .top-hud-bar {
+                padding-right: 370px !important;
+            }
+        }
+    </style>
+    @endif
 </body>
 </html>

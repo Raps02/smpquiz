@@ -10,12 +10,12 @@
 @endphp
 
 <!-- Modal Buat Sesi Kuis / Game (Material 3 & Skiper UI Dialog) -->
-<div id="modalSesi" class="fixed inset-0 z-50 flex items-center justify-center hidden opacity-0 transition-opacity duration-300" role="dialog" aria-modal="true" aria-labelledby="modalSesiTitle">
+<div id="modalSesi" class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 hidden opacity-0 transition-opacity duration-300" role="dialog" aria-modal="true" aria-labelledby="modalSesiTitle">
     <!-- Backdrop Blur -->
-    <div class="modalBackdrop absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+    <div class="modalBackdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
     
     <!-- Modal Card Container -->
-    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl mx-4 relative z-10 transform scale-95 transition-transform duration-300 overflow-hidden border border-slate-100 max-h-[92vh] flex flex-col" id="modalSesiCard">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl mx-auto relative z-10 transform scale-95 transition-transform duration-300 overflow-hidden border border-slate-100 max-h-[90vh] flex flex-col my-auto" id="modalSesiCard">
         
         <!-- Header Modal -->
         <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/60">
@@ -68,8 +68,11 @@
         @endif
 
         <!-- Form Body -->
-        <form action="{{ route('session.store') }}" method="POST" class="p-6 sm:p-7 space-y-6 overflow-y-auto flex-1 {{ $activeTeacherSession ? 'opacity-50 pointer-events-none' : '' }}" id="formCreateSession">
+        <form action="{{ route('session.store') }}" method="POST" class="flex flex-col flex-1 overflow-hidden min-h-0 {{ $activeTeacherSession ? 'opacity-50 pointer-events-none' : '' }}" id="formCreateSession">
             @csrf
+            
+            <!-- Scrollable Content Area -->
+            <div class="p-6 sm:p-7 space-y-6 overflow-y-auto flex-1 min-h-0">
             
             <!-- 1. Pilihan Format Sesi: Kuis Interaktif vs Game Metaverse (rulesgame.md) -->
             <div class="space-y-2">
@@ -150,16 +153,16 @@
                     <div class="inline-flex p-1 bg-amber-100/90 rounded-xl border border-yellow-300/70 gap-1 shrink-0 self-start sm:self-auto" role="tablist" aria-label="Kategori Game">
                         <button type="button" id="tabBtnIndividu" role="tab" aria-selected="true" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 bg-brand-emerald text-white shadow-xs">
                             <i data-lucide="user" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            <span>Individu (7)</span>
+                            <span>Individu (10)</span>
                         </button>
                         <button type="button" id="tabBtnKelompok" role="tab" aria-selected="false" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 text-slate-700 hover:text-slate-900 hover:bg-white/60">
                             <i data-lucide="users" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            <span>Kelompok (6)</span>
+                            <span>Kelompok (8)</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- 1. Container Game Individu (7 Games) -->
+                <!-- 1. Container Game Individu (10 Games) -->
                 <div id="containerGameIndividu" class="space-y-2">
                     <div class="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Pilih salah satu game personal murid:</span>
@@ -196,21 +199,6 @@
                             </div>
                         </div>
 
-                        <!-- Card: Among Us -->
-                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="among_us" data-mode="individu">
-                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
-                                <img src="{{ asset('assets/amongus/Maps/TheSkeld_FullMap_3200.webp') }}" alt="Among Us: Task Quiz" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🚀 The Skeld</span>
-                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
-                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
-                                </div>
-                            </div>
-                            <div class="px-0.5 flex-1 flex flex-col justify-between">
-                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Among Us: Quiz</div>
-                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Selesaikan Task & Jawab Soal</div>
-                            </div>
-                        </div>
-
                         <!-- Card: Block Blast -->
                         <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="block_blast" data-mode="individu">
                             <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
@@ -223,6 +211,111 @@
                             <div class="px-0.5 flex-1 flex flex-col justify-between">
                                 <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Block Blast</div>
                                 <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Susun Balok & Kuis 10x Blast</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Petualangan Sekolah 2D (School Quest RPG) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="rpg_sekolah" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
+                                <img src="{{ asset('assets/school_rpg/school_map.png') }}" alt="Petualangan Sekolah RPG" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-amber-300">🏫 RPG 2D</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Petualangan Sekolah 2D</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Eksplorasi Map & Pos Kuis</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Balap Lari 2D (Speed Runner) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="balap_lari" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
+                                <img src="{{ asset('images/games/balap_lari.png') }}" alt="Balap Lari 2D" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">⚡ Speed Runner</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Balap Lari 2D</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Sprint Tartan & Lompat Rintangan</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Ular Tangga Kuis 2D -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="ular_tangga" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
+                                <img src="{{ asset('images/games/ular_tangga.png') }}" alt="Ular Tangga Kuis 2D" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🐍 Tangga & Task</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Ular Tangga Kuis</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Soal di Tangga, Kotak Task & Gerbang Finish</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Lantai Runtuh (Quiz Royale) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="lantai_runtuh" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
+                                <img src="{{ asset('images/games/lantai_runtuh.png') }}" alt="Lantai Runtuh Royale" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🕳️ Quiz Royale</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Lantai Runtuh Royale</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Injak Zona Benar Sebelum Runtuh</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Lompat Cerdas (Tower Jump) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="tower_jump" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
+                                <img src="{{ asset('images/games/tower_jump.png') }}" alt="Lompat Cerdas Tower" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🏰 Tower Jump</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Lompat Cerdas Tower</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Lompat Platform & Buku Kuis</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Tebak Angka 3D (Guess Quiz 3D) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="tebak_angka" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
+                                <img src="{{ asset('images/games/tebak_angka.png') }}" alt="Tebak Angka 3D" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🎲 Kelas 3D WebGL</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Tebak Angka 3D</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Duel 1v1 Papan 100 & Kuis Bonus</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Tebak Gambar RPG (Guess Pic RPG) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="tebak_gambar" data-mode="individu">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-900 relative mb-1.5">
+                                <img src="{{ asset('images/games/tebak_gambar.png') }}" alt="Tebak Gambar RPG" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🗺️ Petualangan 2D</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-brand-emerald text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Tebak Gambar RPG</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Dunia Multi-Area & Kotak Misteri</div>
                             </div>
                         </div>
                     </div>
@@ -322,6 +415,36 @@
                             <div class="px-0.5 flex-1 flex flex-col justify-between">
                                 <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Tarik Tambang Kuis</div>
                                 <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Tug of War Realtime Tim</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Balap Perahu Beregu (Regatta) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="balap_perahu" data-mode="pvp_kelompok">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('images/games/balap_perahu.png') }}" alt="Balap Perahu Beregu" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🚣 4 Tim Perahu</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Balap Perahu Beregu</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Regatta Dragon Boat Real-time</div>
+                            </div>
+                        </div>
+
+                        <!-- Card: Benteng Kuis (Capture The Flag) -->
+                        <div class="game-card-item relative p-2 rounded-2xl border-2 border-slate-200 cursor-pointer transition-all bg-white flex flex-col group select-none hover:border-slate-300 hover:shadow-md" data-game-key="benteng_kuis" data-mode="pvp_kelompok">
+                            <div class="w-full aspect-[16/10] rounded-xl overflow-hidden bg-slate-100 relative mb-1.5">
+                                <img src="{{ asset('images/games/benteng_kuis.png') }}" alt="Benteng Kuis Kelompok" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-900/70 backdrop-blur-xs text-[9px] font-bold text-white">🏰 10 Pos Benteng</span>
+                                <div class="card-check-badge absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-blue-600 text-white hidden items-center justify-center shadow-md">
+                                    <i data-lucide="check" class="w-3 h-3 stroke-[3]" aria-hidden="true"></i>
+                                </div>
+                            </div>
+                            <div class="px-0.5 flex-1 flex flex-col justify-between">
+                                <div class="text-xs font-black text-slate-900 leading-tight line-clamp-1">Benteng Kuis Kelompok</div>
+                                <div class="text-[10px] text-slate-500 line-clamp-1 mt-0.5">Adu Cepat Markas & Estafet Jawab</div>
                             </div>
                         </div>
                     </div>
@@ -488,13 +611,13 @@
                     </a>
                 </div>
                 <div class="custom-select-wrapper relative">
-                    <select id="modal_quiz_title" name="quiz_title" class="peer w-full min-h-[48px] px-4 py-3 pr-10 bg-slate-50 border-2 border-slate-200 rounded-xl text-slate-900 text-xs sm:text-sm font-bold outline-none focus:bg-white focus:border-brand-emerald focus:ring-4 focus:ring-emerald-50 transition-all cursor-pointer appearance-none" required>
+                    <select id="modal_quiz_title" name="quiz_title" onchange="const opt = this.options[this.selectedIndex]; document.getElementById('modal_hidden_quiz_id').value = opt ? (opt.getAttribute('data-quiz-id') || '') : '';" class="peer w-full min-h-[48px] px-4 py-3 pr-10 bg-slate-50 border-2 border-slate-200 rounded-xl text-slate-900 text-xs sm:text-sm font-bold outline-none focus:bg-white focus:border-brand-emerald focus:ring-4 focus:ring-emerald-50 transition-all cursor-pointer appearance-none" required>
                         @php
                             $availableQuizzes = \App\Models\Quiz::withCount('questions')->orderBy('title')->get();
                         @endphp
                         <option value="" disabled selected>-- Pilih paket soal yang akan diujikan --</option>
                         @forelse($availableQuizzes as $qItem)
-                            <option value="{{ $qItem->title }}">
+                            <option value="{{ $qItem->title }}" data-quiz-id="{{ $qItem->id }}">
                                 {{ $qItem->title }} ({{ $qItem->questions_count }} Soal &bull; {{ ucfirst($qItem->difficulty) }})
                             </option>
                         @empty
@@ -502,6 +625,7 @@
                             <option value="IPA Terpadu - Sistem Peredaran Darah">IPA Terpadu - Sistem Peredaran Darah (20 Soal &bull; AI Feedback Ready)</option>
                         @endforelse
                     </select>
+                    <input type="hidden" name="quiz_id" id="modal_hidden_quiz_id" value="">
                     <span class="select-chevron text-slate-400">
                         <i data-lucide="chevron-down" class="w-4 h-4" aria-hidden="true"></i>
                     </span>
@@ -541,33 +665,42 @@
                 </div>
             </div>
 
-            <!-- 4. Info Murid: Tanpa Login (Scan Barcode / PIN) -->
+            <!-- Hidden Default Sub-Rooms Count (Otomatis Dihitung di Lobi Guru) -->
+            <input type="hidden" name="sub_rooms_count" value="1">
+
+            <!-- Info Murid: Tanpa Login (Scan Barcode / PIN) -->
             <div class="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-start gap-2.5 text-xs text-slate-700">
                 <i data-lucide="circle-check" class="w-4 h-4 text-brand-emerald shrink-0 mt-0.5" aria-hidden="true"></i>
-                <p class="leading-relaxed">
-                    <strong>Murid Tanpa Login:</strong> Saat sesi dimulai, proyektor menampilkan Barcode QR & PIN 6 digit. Murid cukup memindai dengan kamera atau memasukkan PIN di gawai masing-masing.
-                </p>
+                <div class="space-y-1">
+                    <p class="leading-relaxed">
+                        <strong>Murid Tanpa Login:</strong> Saat sesi dimulai, proyektor menampilkan Barcode QR & PIN 6 digit. Murid cukup memindai dengan kamera atau memasukkan PIN di gawai masing-masing.
+                    </p>
+                    <p class="text-[11px] text-emerald-800 font-medium">
+                        🏟️ <strong>Sub-Arena Otomatis:</strong> Pembagian arena dihitung otomatis di lobi proyektor guru berdasarkan jumlah murid yang masuk agar karakter tidak bertumpuk di layar.
+                    </p>
+                </div>
             </div>
+        </div>
 
-            <!-- Footer Action -->
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
-                <button type="button" class="btnTutupModal btnTutupModalSesi min-h-[46px] px-5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors">
-                    Batal
+        <!-- Pinned Footer Action (Always Visible at Bottom) -->
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0 rounded-b-3xl">
+            <button type="button" class="btnTutupModal btnTutupModalSesi min-h-[46px] px-5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer">
+                Batal
+            </button>
+            @if($activeTeacherSession)
+                <button type="button" disabled class="min-h-[46px] px-6 py-2.5 rounded-xl bg-slate-200 text-slate-400 text-xs sm:text-sm font-bold cursor-not-allowed inline-flex items-center gap-2">
+                    <i data-lucide="lock" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Selesaikan Sesi Sebelumnya</span>
                 </button>
-                @if($activeTeacherSession)
-                    <button type="button" disabled class="min-h-[46px] px-6 py-2.5 rounded-xl bg-slate-200 text-slate-400 text-xs sm:text-sm font-bold cursor-not-allowed inline-flex items-center gap-2">
-                        <i data-lucide="lock" class="w-4 h-4" aria-hidden="true"></i>
-                        <span>Selesaikan Sesi Sebelumnya</span>
-                    </button>
-                @else
-                    <button type="submit" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs sm:text-sm font-extrabold shadow-sm transition-transform active:scale-95 inline-flex items-center gap-2">
-                        <i data-lucide="zap" class="w-4 h-4 text-brand-yellow fill-brand-yellow" aria-hidden="true"></i>
-                        <span>Buat PIN & Buka Lobi</span>
-                    </button>
-                @endif
-            </div>
-        </form>
-    </div>
+            @else
+                <button type="submit" id="btnSubmitCreateSession" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs sm:text-sm font-extrabold shadow-sm transition-transform active:scale-95 inline-flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="zap" class="w-4 h-4 text-brand-yellow fill-brand-yellow" aria-hidden="true"></i>
+                    <span>Buat PIN & Buka Lobi</span>
+                </button>
+            @endif
+        </div>
+    </form>
+</div>
 </div>
 
 <script>
@@ -591,8 +724,8 @@
         const themeCardsTamanBermain = document.getElementById('themeCardsTamanBermain');
         const themeCardsLabirin = document.getElementById('themeCardsLabirin');
 
-        const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang'];
-        const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'among_us', 'block_blast'];
+        const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang', 'balap_perahu', 'benteng_kuis'];
+        const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'block_blast', 'rpg_sekolah', 'balap_lari', 'lantai_runtuh', 'tower_jump', 'ular_tangga', 'tebak_angka', 'tebak_gambar'];
 
         // Fail-safe close modal controller
         function closeModalSesiDirectly() {

@@ -135,9 +135,9 @@ class HostGameFeaturesTest extends TestCase
     }
 
     /**
-     * Test game taman bermain dan Among Us memuat soal terstandarisasi untuk siswa.
+     * Test game taman bermain memuat soal terstandarisasi untuk siswa.
      */
-    public function test_taman_bermain_and_among_us_render_proper_questions(): void
+    public function test_taman_bermain_renders_proper_questions(): void
     {
         $session = GameSession::create([
             'room_code' => '333999',
@@ -152,19 +152,78 @@ class HostGameFeaturesTest extends TestCase
         $response = $this->actingAs($this->teacher)->get(route('game.play', ['room_code' => $session->room_code]));
         $response->assertStatus(200);
         $response->assertSee('hostGameHudBar');
+    }
 
-        $sessionAmong = GameSession::create([
-            'room_code' => '333888',
+    public function test_balap_perahu_preview_and_play_renders_properly(): void
+    {
+        // 1. Preview mode
+        $previewResponse = $this->get(route('game.preview', ['game' => 'balap_perahu']));
+        $previewResponse->assertStatus(200);
+        $previewResponse->assertSee('Balap Perahu Beregu');
+        $previewResponse->assertSee('raceCanvas');
+
+        // 2. Play mode with room session
+        $session = GameSession::create([
+            'room_code' => '555222',
             'user_id' => $this->teacher->id,
-            'quiz_title' => 'Kuis Among Us',
+            'quiz_title' => 'Regatta Kuis Sains',
             'session_type' => 'game',
-            'game_key' => 'among_us',
-            'mode' => 'individu',
+            'game_key' => 'balap_perahu',
+            'mode' => 'pvp_kelompok',
             'status' => 'playing',
         ]);
 
-        $responseAmong = $this->actingAs($this->teacher)->get(route('game.play', ['room_code' => $sessionAmong->room_code]));
-        $responseAmong->assertStatus(200);
-        $responseAmong->assertSee('hostGameHudBar');
+        $response = $this->actingAs($this->teacher)->get(route('game.play', ['room_code' => $session->room_code]));
+        $response->assertStatus(200);
+        $response->assertSee('Balap Perahu Beregu');
+        $response->assertSee('hostGameHudBar');
+        $response->assertSee('raceCanvas');
+    }
+
+    public function test_arena_and_all_games_with_configured_quiz_questions(): void
+    {
+        $quiz = Quiz::with('questions')->first();
+        $this->assertNotNull($quiz);
+
+        $keys = [
+            'arena',
+            'kelompok_labirin',
+            'rebut',
+            'kata',
+            'estafet',
+            'tarik_tambang',
+            'balap_perahu',
+            'benteng_kuis',
+            'taman_bermain',
+            'labirin',
+            'block_blast',
+            'rpg_sekolah',
+            'balap_lari',
+            'lantai_runtuh',
+            'tower_jump',
+            'ular_tangga',
+        ];
+
+        foreach ($keys as $idx => $key) {
+            $code = str_pad((string) (900000 + $idx), 6, '0', STR_PAD_LEFT);
+            $session = GameSession::create([
+                'room_code' => $code,
+                'user_id' => $this->teacher->id,
+                'quiz_id' => $quiz->id,
+                'quiz_title' => $quiz->title,
+                'session_type' => 'game',
+                'game_key' => $key,
+                'mode' => in_array($key, ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang', 'balap_perahu', 'benteng_kuis']) ? 'pvp_kelompok' : 'individu',
+                'status' => 'playing',
+            ]);
+
+            // Test Host accessing
+            $hostResponse = $this->actingAs($this->teacher)->get(route('game.play', ['room_code' => $code]));
+            $hostResponse->assertStatus(200);
+
+            // Test Student (guest) accessing
+            $studentResponse = $this->get(route('game.play', ['room_code' => $code]));
+            $studentResponse->assertStatus(200);
+        }
     }
 }

@@ -20,7 +20,7 @@
 @vite(['resources/js/app.js'])
 <script>
   window.MV_CONFIG = {
-    mode: "{{ request('mode', 'reverb') }}",
+    mode: "{{ request('mode', ($roomCode ?? '') === 'DEMO99' ? 'demo' : 'reverb') }}",
     room: "{{ $roomCode }}",
     host: {{ $isHost ? 'true' : 'false' }},
     userId: {{ $currentUser->id ?? (session('participant_id') ?? 0) }},
@@ -29,7 +29,7 @@
     team: {{ (int) request('team', ($player->team ?? 0)) }},
     teams: {{ $teamCount }},
     teamSize: {{ $teamSize }},
-    bots: {{ request()->has('bots') ? (request('bots') == '0' ? 'false' : 'true') : 'true' }},
+    bots: {{ ($roomCode ?? '') === 'DEMO99' ? 'true' : (request('bots') === '1' || request('bots') === 'true' ? 'true' : 'false') }},
     assetBase: "{{ asset('asset-kelompok-games/assets') }}/",
     lobbyUrl: "{{ route('dashboard') }}",
     questions: @json($questions ?? []),
@@ -50,7 +50,7 @@
   };
 </script>
 </head>
-<body>
+<body class="{{ !empty($isHost) ? 'has-host-hud' : '' }}" style="background-color: #0b1220; color: #f8fafc;">
 <script src="{{ asset('asset-kelompok-games/shared/engine.js') }}"></script>
 <script>
 /* =========================================================
@@ -223,8 +223,8 @@ MV.start({
     if (e.type === 'placeMe' && e.id === MV.meId) MV.place(MV.me(), e.x, e.y);
     if (e.type === 'gres' && e.team === MV.myTeam()) {
       const ls = myLaneState(), me = MV.me();
-      if (MV.quiz.isOpen && e.runner === MV.meId) MV.quiz.reveal(e.ans, e.ok, e.ok ? '✅ Benar! Gerbang terbuka, lari!' : `❌ Jawaban benar: <b>${'ABCD'[e.ans]}</b>. Kamu pusing ${STUN} detik.${e.why ? '<br>' + MV.esc(e.why) : ''}`, 1800);
-      else if (!MV.spectator) MV.toast(e.ok ? `✅ ${e.name} menjawab benar!` : `❌ ${e.name} salah jawab, pusing ${STUN} detik`);
+      if (MV.quiz.isOpen && e.runner === MV.meId) MV.quiz.reveal(e.ans, e.ok, e.ok ? '✅ Jawaban Tersimpan (+50)! Gerbang terbuka, lari!' : '✓ Jawaban Tersimpan (+0 skor). Gerbang dibuka agar kamu bisa lanjut. Kunci & pembahasan lengkap dapat dilihat di akhir permainan.', 1500);
+      else if (!MV.spectator) MV.toast(e.ok ? `✅ ${e.name} menjawab benar!` : `✓ ${e.name} menjawab (+0 skor), gerbang dibuka agar bisa lanjut!`);
     }
   },
 
@@ -301,10 +301,15 @@ function answerGate(t, i) {
   const G = MV.G, ls = G.lanes[t], q = MV.H.q[t]; if (!ls.quiz) return;
   const runId = ls.order[ls.runner], run = MV.avatars.get(runId);
   const ok = i === q.ans;
-  MV.stat(runId, ok, ok ? null : {q: q.text, a: q.opts[q.ans], why: q.why});
+  MV.stat(runId, ok, {q: q.text, a: q.opts[q.ans], chosen: q.opts[i] || 'Waktu Habis', why: q.why});
   const gi = ls.quiz.gi; ls.quiz = null;
-  if (ok) { ls.open[gi] = true; ls.score += 50; MV.emit({type: 'fx', team: t, x: LANES[t].gates[gi] * 16 + 8, y: LANES[t].y0 * 16, n: 18, text: '+50', sfx: 'open'}); }
-  else ls.stun = STUN;
+  ls.open[gi] = true;
+  if (ok) {
+    ls.score += 50;
+    MV.emit({type: 'fx', team: t, x: LANES[t].gates[gi] * 16 + 8, y: LANES[t].y0 * 16, n: 18, text: '+50', sfx: 'open'});
+  } else {
+    MV.emit({type: 'fx', team: t, x: LANES[t].gates[gi] * 16 + 8, y: LANES[t].y0 * 16, n: 10, cols: ['#f87171'], text: '+0', sfx: 'hit'});
+  }
   MV.emit({type: 'gres', team: t, ok, ans: q.ans, why: q.why, runner: runId, name: run ? run.name : ''});
   MV.pushState();
 }

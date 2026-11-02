@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\Subject;
+use App\Notifications\AppNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,11 +21,6 @@ class QuizController extends Controller
     {
         $currentUser = Auth::user();
         $userId = Auth::id();
-
-        // 1. Jalankan auto-purge: Hapus permanen soal yang telah berada di arsip lebih dari 30 hari
-        Quiz::onlyTrashed()
-            ->where('deleted_at', '<=', now()->subDays(30))
-            ->forceDelete();
 
         $status = $request->get('status', 'active');
 
@@ -213,7 +209,7 @@ class QuizController extends Controller
             }
         }
 
-        return DB::transaction(function () use ($validated, $request) {
+        return DB::transaction(function () use ($validated, $request, $currentUser) {
             $quiz = Quiz::create([
                 'user_id' => Auth::id(),
                 'title' => $validated['title'],
@@ -246,6 +242,20 @@ class QuizController extends Controller
                     'duration' => $q['durasi'] ?? 20,
                     'order' => $idx + 1,
                 ]);
+            }
+
+            if ($currentUser) {
+                try {
+                    $currentUser->notify(new AppNotification(
+                        title: 'Paket Kuis Disimpan',
+                        message: "Paket kuis \"{$quiz->title}\" berhasil ditambahkan ke Bank Soal.",
+                        url: route('quiz.index'),
+                        type: 'success',
+                        icon: 'book-open'
+                    ));
+                } catch (\Throwable $e) {
+                    // Abaikan jika tabel notifikasi belum di-migrate
+                }
             }
 
             if ($request->wantsJson() || $request->ajax()) {
@@ -342,7 +352,7 @@ class QuizController extends Controller
             }
         }
 
-        return DB::transaction(function () use ($validated, $request, $quiz) {
+        return DB::transaction(function () use ($validated, $request, $quiz, $currentUser) {
             $quiz->update([
                 'title' => $validated['title'],
                 'subject' => $validated['subject'] ?? $quiz->subject,
@@ -376,6 +386,20 @@ class QuizController extends Controller
                     'duration' => $q['durasi'] ?? 20,
                     'order' => $idx + 1,
                 ]);
+            }
+
+            if ($currentUser) {
+                try {
+                    $currentUser->notify(new AppNotification(
+                        title: 'Paket Kuis Diperbarui',
+                        message: "Paket kuis \"{$quiz->title}\" berhasil diperbarui di Bank Soal.",
+                        url: route('quiz.index'),
+                        type: 'success',
+                        icon: 'book-open'
+                    ));
+                } catch (\Throwable $e) {
+                    // Abaikan jika tabel notifikasi belum di-migrate
+                }
             }
 
             if ($request->wantsJson() || $request->ajax()) {
@@ -611,7 +635,7 @@ class QuizController extends Controller
             }
         }
 
-        // Generator Terpadu Berdasarkan Topik & Pedoman Anti-Halusinasi
+        // Generator Cadangan (Offline Template Generator jika Gemini API tidak tersedia)
         $questions = $this->generateContextualQuestions(
             $validated['subject'],
             $validated['topic'],
@@ -623,7 +647,9 @@ class QuizController extends Controller
 
         return response()->json([
             'success' => true,
-            'source' => 'gemini-grounded-engine',
+            'source' => 'template-fallback',
+            'is_fallback' => true,
+            'message' => 'Layanan AI Gemini sedang offline atau kuota belum aktif. Soal dibuat menggunakan template kurikulum terstruktur.',
             'questions' => $questions,
         ]);
     }

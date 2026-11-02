@@ -9,6 +9,15 @@
 @vite(['resources/js/app.js'])
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+<!-- Lucide Icons CDN -->
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<!-- Canvas Confetti CDN -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<!-- Tailwind CSS (Support CDN) -->
+<script src="https://cdn.tailwindcss.com"></script>
 <style>
 :root{
   --panel:rgba(15,23,42,.88); --panel-line:rgba(255,255,255,.14);
@@ -278,7 +287,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
 }
 </style>
 </head>
-<body>
+<body class="bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
 
 <canvas id="game"></canvas>
 
@@ -327,8 +336,10 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
     </div>
 
     <div style="display:flex;gap:12px;flex-wrap:wrap">
+      @if(!empty($isHost))
       <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn ghost" style="flex:1;">{{ Auth::check() ? '🎮 Katalog Game' : '🏠 Ke Beranda' }}</a>
-      <button type="button" class="btn green" id="startBtn" style="flex:2;font-size:1.1rem">Mulai Petualangan ▶</button>
+      @endif
+      <button type="button" class="btn green" id="startBtn" style="flex:1;font-size:1.1rem">Mulai Petualangan ▶</button>
     </div>
   </div>
 </div>
@@ -343,6 +354,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
     <span class="lbl px">GERBANG:</span>
     <div class="bubbles" id="bubbles"></div>
   </div>
+  @if(empty($isHost))
   <div class="hud-tr panel">
     <div class="chip gold px">⭐ <span id="hudScore">0</span></div>
     <div class="chip time px" id="timeChip">⏱ <span id="hudTime">0:00</span></div>
@@ -351,6 +363,33 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
     <button type="button" class="ibtn fs" id="fsBtn" title="Layar penuh">⛶</button>
     <button type="button" class="ibtn exit" id="pauseBtn" title="Jeda / Menu">⏏</button>
   </div>
+  @else
+  <!-- Mode Host / Guru: Kontrol utilitas diintegrasikan ke dalam satu flex bar bersama Host Controls tanpa tumpang tindih -->
+  <div class="hud-tr panel" id="hostLabirinUtilityPanel" style="display:inline-flex;align-items:center;gap:6px;padding:0;background:transparent;border:none;box-shadow:none;">
+    <div class="chip time px" id="timeChip" style="height:32px;padding:0 9px;font-size:0.85rem;background:rgba(15,23,42,0.92);border:1.5px solid rgba(255,255,255,0.16);border-radius:10px;">⏱ <span id="hudTime">0:00</span></div>
+    <button type="button" class="ibtn" id="soundBtn" title="Suara" style="width:32px;height:32px;border-radius:10px;font-size:0.85rem;">🔊</button>
+    <button type="button" class="ibtn fs" id="fsBtn" title="Layar penuh" style="width:32px;height:32px;border-radius:10px;font-size:0.85rem;">⛶</button>
+    <!-- Hidden elements untuk menjaga kompatibilitas script engine tanpa duplikasi visual -->
+    <span id="hudScore" style="display:none;">0</span>
+    <span id="hintBadge" style="display:none;">0</span>
+    <button type="button" id="hintBtn" style="display:none;"></button>
+    <button type="button" id="pauseBtn" style="display:none;"></button>
+  </div>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const hostBar = document.getElementById('hostGameHudBar');
+      const utilPanel = document.getElementById('hostLabirinUtilityPanel');
+      if (hostBar && utilPanel) {
+        const lbBtn = document.getElementById('btnHostOpenLeaderboard');
+        if (lbBtn) {
+          hostBar.insertBefore(utilPanel, lbBtn);
+        } else {
+          hostBar.appendChild(utilPanel);
+        }
+      }
+    });
+  </script>
+  @endif
   <div class="hud-bl panel">
     <span><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> Jalan</span>
     <span><span class="kbd">SHIFT</span> Lari</span>
@@ -416,11 +455,13 @@ const CFG = {
 };
 
 const numQuestions = (Array.isArray(QUESTIONS) && QUESTIONS.length > 0) ? QUESTIONS.length : 5;
+const baseW = Math.max(17, 11 + Math.ceil(numQuestions * 0.7));
+const baseH = Math.max(13, 9 + Math.ceil(numQuestions * 0.5));
 
 const LEVELS = [
-  {name:'Mudah',  cw:17, ch:13, maxLanterns: 7,  gates: Math.min(numQuestions, 3), chests:3, time: Math.max(260, numQuestions * 50), stars:15},
-  {name:'Sedang', cw:23, ch:17, maxLanterns: 11, gates: Math.min(numQuestions, 5), chests:5, time: Math.max(380, numQuestions * 60), stars:24},
-  {name:'Sulit',  cw:29, ch:21, maxLanterns: 15, gates: Math.min(numQuestions, 8), chests:7, time: Math.max(500, numQuestions * 70), stars:35}
+  {name:'Mudah',  cw: baseW,     ch: baseH,     maxLanterns: Math.max(7, numQuestions),      gates: numQuestions, chests: Math.max(3, Math.floor(numQuestions / 2)), time: Math.max(300, numQuestions * 60), stars: Math.max(15, numQuestions * 2)},
+  {name:'Sedang', cw: baseW + 4, ch: baseH + 3, maxLanterns: Math.max(11, numQuestions + 4),  gates: numQuestions, chests: Math.max(4, Math.floor(numQuestions * 0.6)), time: Math.max(400, numQuestions * 70), stars: Math.max(24, numQuestions * 3)},
+  {name:'Sulit',  cw: baseW + 8, ch: baseH + 6, maxLanterns: Math.max(15, numQuestions + 8),  gates: numQuestions, chests: Math.max(5, Math.floor(numQuestions * 0.8)), time: Math.max(500, numQuestions * 80), stars: Math.max(35, numQuestions * 4)}
 ];
 
 const DEFAULT_QUESTIONS = [
@@ -713,9 +754,30 @@ let lastMoveBroadcast = 0;
 
 const MY_PLAYER_ID = "{{ auth()->check() ? 'host-' . auth()->id() : (session('participant_id') ? (string) session('participant_id') : 'p_' . uniqid()) }}";
 
-function sendProgressUpdate(score, stage) {
+async function sendProgressUpdate(score, stage) {
     if (!ROOM_DATA.code || IS_HOST) return;
     broadcastMyPosition(true);
+    try {
+        const resp = await fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/sync-progress`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': CSRF_TOKEN
+            },
+            body: JSON.stringify({
+                score: score,
+                tasks_completed: stage
+            })
+        });
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data.my_rank) window.myCurrentRank = data.my_rank;
+            if (data.total_participants) window.myTotalParticipants = data.total_participants;
+        }
+    } catch (e) {
+        console.warn('Sync progress error:', e);
+    }
 }
 
 function startSyncLoop() {
@@ -788,14 +850,11 @@ function initRealtimeSync() {
             const onSessionEnd = () => {
                 if (!IS_HOST) {
                     running = false;
-                    $('overlayRoot').innerHTML = `
-                        <div class="overlay"><div class="modal" style="max-width:440px;text-align:center;">
-                            <div style="font-size:3rem;margin-bottom:8px">🛑</div>
-                            <div class="title" style="font-size:1.8rem;color:#fde68a;">SESI DIAKHIRI</div>
-                            <p class="sub" style="margin:10px 0 20px;">Guru telah mengakhiri sesi kuis ini. Skor akhirmu telah tersimpan ke sistem.</p>
-                            <a href="{{ route('dashboard') }}" class="btn green" style="display:inline-block;width:100%;text-decoration:none;">🏠 Kembali ke Dashboard</a>
-                        </div></div>`;
-                    modalOpen = true;
+                    if (typeof window.showSessionClosedModal === 'function') {
+                        window.showSessionClosedModal(3);
+                    } else {
+                        window.location.href = "{{ url('/') }}";
+                    }
                 }
             };
 
@@ -908,18 +967,29 @@ function buildLevel(li){
   const onPath = new Set(path.map(([x,y])=>x+','+y));
   const connectors = path.map((p,i)=>({p,i})).filter(({p})=>(p[0]%2===0)!==(p[1]%2===0));
   const gates = [];
+  const minSpacing = L.gates > 10 ? 2 : (L.gates > 6 ? 3 : 4);
   for(let k=0;k<L.gates;k++){
     const target = Math.floor((k+1)/(L.gates+1)*path.length);
     let best=null, bd=1e9;
     for(const c of connectors){
-      if(gates.some(gg=>Math.abs(gg.pi-c.i)<4)) continue;
-      if(c.i<3 || c.i>path.length-3) continue;
+      if(gates.some(gg=>Math.abs(gg.pi-c.i) < minSpacing)) continue;
+      if(c.i<2 || c.i>path.length-2) continue;
       const d = Math.abs(c.i-target);
       if(d<bd){ bd=d; best=c; }
     }
     if(best){
       const [x,y] = best.p;
       gates.push({tx:x, ty:y, pi:best.i, orient: (x%2===1) ? 'h' : 'v', state:'locked', shake:0, flash:0});
+    }
+  }
+  // Fallback: pastikan total gerbang yang tercipta persis sesuai L.gates
+  if (gates.length < L.gates) {
+    for (const c of connectors) {
+      if (gates.length >= L.gates) break;
+      if (c.i < 2 || c.i > path.length - 2) continue;
+      if (gates.some(gg => gg.pi === c.i)) continue;
+      const [x, y] = c.p;
+      gates.push({tx: x, ty: y, pi: c.i, orient: (x % 2 === 1) ? 'h' : 'v', state: 'locked', shake: 0, flash: 0});
     }
   }
   gates.sort((a,b)=>a.pi-b.pi).forEach((gg,i)=>gg.n=i+1);
@@ -1284,36 +1354,35 @@ function answer(i){
   const {q, target, btns} = QUIZ;
   const ok = i===q.ans;
   btns.forEach(b=>b.disabled=true);
-  btns[q.ans]?.classList.add('ok');
-  if(!ok) btns[i].classList.add('bad');
+  btns[i]?.classList.add(ok ? 'ok' : 'bad');
   G.answers.push({soal:q.text, pilihan:q.opts[i], kunci:q.opts[q.ans], benar:ok, sumber:target.kind, pembahasan:q.why});
   const fb = $('fb');
-  const why = q.why ? `<br><span style="font-weight:600;font-size:0.92rem;color:#e2e8f0;margin-top:4px;display:block;">💡 Pembahasan: ${esc(q.why)}</span>` : '';
   const o = target.obj;
   const wx = o.tx*TILE+8, wy = o.ty*TILE+4;
   if(target.kind==='gate'){
     if(ok){
-      fb.className='fb show ok'; fb.innerHTML = `✅ Benar! Gerbang #${o.n} terbuka. +100 skor!${why}`;
+      fb.className='fb show ok'; fb.innerHTML = `✅ Jawaban Tersimpan! Gerbang #${o.n} terbuka (+100 skor). Pembahasan lengkap dapat dilihat di akhir labirin.`;
       o.state='open'; o.flash=1; G.score+=100; SFX.good(); setTimeout(SFX.gate,250);
       burst(wx,wy,['#fbbf24','#4ade80','#60a5fa','#f472b6'],28); floater(wx,wy-6,'+100','#fde68a');
     } else {
-      fb.className='fb show bad'; fb.innerHTML = `❌ Kurang tepat. Kunci jawaban: <b>${esc(q.opts[q.ans])}</b>. Waktu berkurang −10 detik!${why}`;
-      o.shake=0.5; G.timeLeft=Math.max(1,G.timeLeft-10); SFX.bad(); floater(wx,wy-6,'−10 dtk','#fca5a5');
+      fb.className='fb show bad'; fb.innerHTML = `✓ Jawaban Tersimpan (0 skor). Gerbang #${o.n} tetap dibuka agar kamu bisa lanjut! Pembahasan lengkap dapat kamu tinjau di akhir labirin.`;
+      o.state='open'; SFX.bad(); setTimeout(SFX.gate,250);
+      burst(wx,wy,['#f87171','#ef4444'],14); floater(wx,wy-6,'+0 skor','#fca5a5');
     }
   } else {
     if(ok){
-      fb.className='fb show ok'; fb.innerHTML = `✅ Benar! Peti terbuka: +50 skor & bonus +20 detik!${why}`;
+      fb.className='fb show ok'; fb.innerHTML = `✅ Jawaban Tersimpan! Peti terbuka (+50 skor & +20 detik). Pembahasan lengkap ada di akhir labirin.`;
       o.state='open'; G.score+=50; G.timeLeft+=20; SFX.good();
       burst(wx,wy,['#fbbf24','#fde68a','#a78bfa'],24); floater(wx,wy-6,'+20 dtk','#bbf7d0');
     } else {
-      fb.className='fb show bad'; fb.innerHTML = `❌ Kurang tepat. Kunci jawaban: <b>${esc(q.opts[q.ans])}</b>. Peti terkunci.${why}`;
+      fb.className='fb show bad'; fb.innerHTML = `✓ Jawaban Tersimpan (0 skor). Peti terkunci. Pembahasan lengkap dapat kamu tinjau di akhir labirin.`;
       o.state='fail'; SFX.bad();
     }
   }
   updateHUD();
   const gatesOpen = G.gates.filter(gg=>gg.state==='open').length;
   sendProgressUpdate(G.score, gatesOpen);
-  if (target.kind === 'gate' && ok) {
+  if (target.kind === 'gate') {
     const gateIndex = G.gates.indexOf(o);
     if (gateIndex >= 0) broadcastGateOpened(gateIndex);
   }
@@ -1656,13 +1725,12 @@ function drawMinimap(){
 
 /* ================= HUD ================= */
 function updateHUD(){
-  if(IS_HOST){
+  if(!IS_HOST){
     const sc = $('hudScore');
-    if(sc && sc.parentElement) sc.parentElement.innerHTML = '👑 <span>HOST</span>';
-  } else {
-    $('hudScore').textContent = G.score;
+    if(sc) sc.textContent = G.score;
   }
-  $('hintBadge').textContent = G.hints;
+  const hb = $('hintBadge');
+  if(hb) hb.textContent = G.hints;
   const next = G.gates.find(o=>o.state==='locked');
   $('bubbles').innerHTML = G.gates.map(o=>`<div class="bub ${o.state==='open'?'open':(o===next?'next':'')}">${o.state==='open'?'✓':o.n}</div>`).join('') +
     `<div class="bub ${next?'':'next'}" title="Finish">🏁</div>`;
@@ -1746,6 +1814,26 @@ function endLevel(win){
 
   sendProgressUpdate(G.score, gatesOpen);
 
+  if (!IS_HOST && typeof window.showStudentEvaluationModal === 'function') {
+    modalOpen = true;
+    window.showStudentEvaluationModal({
+      studentName: player.name,
+      score: G.score,
+      totalQuestions: G.gates.length,
+      correctCount: okQ,
+      rank: window.myCurrentRank || 1,
+      totalStudents: window.myTotalParticipants || 1,
+      answers: G.answers.map(a => ({
+        question: a.soal,
+        selectedOption: a.pilihan,
+        correctKey: a.kunci,
+        isCorrect: a.benar,
+        explanation: a.pembahasan || ''
+      }))
+    });
+    return;
+  }
+
   const hasNext = win && G.li < LEVELS.length-1;
   $('overlayRoot').innerHTML = `<div class="overlay"><div class="modal">
     <div style="text-align:center;font-size:3rem;margin-bottom:8px">${win?'🏆':'⏰'}</div>
@@ -1757,7 +1845,7 @@ function endLevel(win){
       <div class="stat"><b>${acc}%</b><span>AKURASI</span></div>
       <div class="stat"><b>${G.starsGot}</b><span>BINTANG</span></div>
     </div>
-    ${wrong.length?`<div style="font-weight:800;margin-top:10px">📚 Evaluasi Soal yang Belum Tepat:</div><div class="wrong-list">${wrong.map(a=>`<div class="wrong-item">${esc(a.soal)}<br><span style="color:#f87171">Jawabanmu: ${esc(a.pilihan)}</span> · Kunci: <em>${esc(a.kunci)}</em>${a.pembahasan?`<br><span style="color:#94a3b8;font-size:0.85rem">${esc(a.pembahasan)}</span>`:''}</div>`).join('')}</div>`:''}
+    ${G.answers.length ? `<div style="font-weight:800;margin-top:12px;text-align:left;font-size:0.95rem;color:#facc15">📖 Pembahasan & Kunci Jawaban Lengkap:</div><div class="wrong-list" style="max-height:180px;overflow-y:auto;text-align:left;margin-top:6px">${G.answers.map((a, idx)=>`<div class="wrong-item" style="border-left:4px solid ${a.benar?'#22c55e':'#ef4444'};margin-bottom:8px"><b>#${idx+1}. ${esc(a.soal)}</b><br><span style="color:${a.benar?'#86efac':'#f87171'}">Jawabanmu: ${esc(a.pilihan)} (${a.benar?'BENAR ✓':'KURANG TEPAT ✗'})</span> · Kunci: <b style="color:#fde047">${esc(a.kunci)}</b>${a.pembahasan?`<br><span style="color:#cbd5e1;font-size:0.85rem;display:block;margin-top:2px">💡 Pembahasan: ${esc(a.pembahasan)}</span>`:''}</div>`).join('')}</div>` : ''}
     <div class="row">
       <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn ghost" style="text-decoration:none;">{{ Auth::check() ? '🎮 Katalog Game' : '🏠 Ke Beranda' }}</a>
       <button type="button" class="btn ${hasNext?'ghost':''}" id="again">🔁 Main Lagi</button>
@@ -1772,12 +1860,13 @@ function endLevel(win){
 function openPause(){
   if(!running || modalOpen) return;
   paused = true; modalOpen = true;
+  const exitBtnHtml = IS_HOST ? `<a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn ghost" style="text-decoration:none;">{{ Auth::check() ? '🎮 Katalog Game' : '🏠 Ke Beranda' }}</a>` : '';
   $('overlayRoot').innerHTML = `<div class="overlay"><div class="modal" style="max-width:380px;text-align:center">
     <div class="title" style="font-size:2rem">JEDA GAME</div>
     <p class="sub" style="margin:10px 0 20px;">Permainan dihentikan sementara.</p>
     <div class="row">
-      <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn ghost" style="text-decoration:none;">{{ Auth::check() ? '🎮 Katalog Game' : '🏠 Ke Beranda' }}</a>
-      <button type="button" class="btn green" id="pResume">▶ Lanjut Main</button>
+      ${exitBtnHtml}
+      <button type="button" class="btn green" id="pResume" style="flex:1;">▶ Lanjut Main</button>
     </div>
   </div></div>`;
   $('pResume').onclick = ()=>{ $('overlayRoot').innerHTML=''; paused=false; modalOpen=false; };
@@ -1875,6 +1964,9 @@ function loop(now){
   requestAnimationFrame(loop);
 })();
 </script>
+
+<!-- Student Evaluation & Selesai Modal -->
+@include('partials.game.student-evaluation-modal')
 
 <!-- Host Leaderboard & Controls -->
 @include('game.partials.host-game-controls')

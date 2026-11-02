@@ -16,13 +16,32 @@
         display: flex;
         align-items: center;
         gap: 8px;
+        flex-wrap: nowrap;
         pointer-events: auto;
         font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        max-width: calc(100vw - 28px);
+    }
+    @media (max-width: 640px) {
+        .host-hud-bar {
+            top: 8px;
+            right: 8px;
+            gap: 5px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            max-width: calc(100vw - 16px);
+        }
+        .host-hud-btn, .host-badge-chip {
+            padding: 5px 8px;
+            font-size: 11px;
+            border-radius: 9px;
+        }
     }
     .host-hud-btn {
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        flex-shrink: 0;
+        white-space: nowrap;
         background: rgba(15, 23, 42, 0.92);
         color: #f8fafc;
         border: 1.5px solid rgba(255, 255, 255, 0.16);
@@ -71,6 +90,8 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
+        flex-shrink: 0;
+        white-space: nowrap;
         background: rgba(245, 158, 11, 0.15);
         color: #fde68a;
         border: 1px solid rgba(245, 158, 11, 0.4);

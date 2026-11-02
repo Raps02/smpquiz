@@ -75,8 +75,8 @@
             <button class="btn btn-outline-light rounded-pill px-4" id="btnContinueExploring">
                 <i class="bi bi-controller me-1"></i> Jelajah Taman Lagi
             </button>
-            <a href="{{ route('dashboard') }}" class="btn-playground-primary">
-                <i class="bi bi-house-door-fill"></i> Ke Dashboard
+            <a href="{{ !empty($isHost) ? route('dashboard') : url('/') }}" class="btn-playground-primary">
+                <i class="bi bi-house-door-fill"></i> {{ !empty($isHost) ? 'Ke Dashboard' : 'Selesai & Ke Beranda' }}
             </a>
         </div>
     </div>

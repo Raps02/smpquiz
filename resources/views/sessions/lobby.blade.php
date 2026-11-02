@@ -260,10 +260,13 @@
                 </div>
 
                 <div class="flex items-center gap-2.5 flex-wrap">
-                    <!-- Toggle View: Grid Siswa, Per Kelompok, & Papan Peringkat / Nilai -->
+                    <!-- Toggle View: Grid Siswa, Per Kelompok, Per Arena, & Papan Peringkat / Nilai -->
                     <div id="groupViewToggleWrapper" class="inline-flex items-center p-1 bg-slate-950 rounded-xl border border-slate-800">
                         <button type="button" id="btnViewAllGrid" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ $session->status === 'playing' ? 'text-slate-400 hover:text-white' : 'bg-slate-800 text-white' }} transition-all shadow-xs" title="Tampilkan Semua Siswa">
                             Grid Siswa
+                        </button>
+                        <button type="button" id="btnViewArenas" class="{{ ($session->settings['sub_rooms_enabled'] ?? false) ? '' : 'hidden' }} px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1" title="Tampilkan Kolom Per Sub-Arena">
+                            <span>🏟️ Per Arena</span>
                         </button>
                         <button type="button" id="btnViewGroupColumns" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all" title="Tampilkan Kolom Per Kelompok">
                             Per Kelompok
@@ -284,6 +287,40 @@
                         >
                     </div>
                 </div>
+            </div>
+
+            <!-- BANNER SUDDEN DEATH / GRAND FINAL BATTLE -->
+            <div id="suddenDeathBanner" class="hidden mx-2 mb-4 p-4 rounded-2xl bg-gradient-to-r from-amber-950/80 via-slate-900 to-amber-950/80 border-2 border-amber-500/60 shadow-xl text-amber-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0 animate-pulse">
+                        <i data-lucide="swords" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-black uppercase tracking-wider text-amber-400 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30">
+                                ⚡ Mode Sudden Death / Grand Final
+                            </span>
+                            <span id="suddenDeathStatusBadge" class="text-[11px] font-bold text-slate-300">Skor Seri Terdeteksi</span>
+                        </div>
+                        <p id="suddenDeathDesc" class="text-xs text-slate-300 mt-1 leading-snug">
+                            Peringkat teratas memiliki skor kembar atau juara arena siap diadu. Anda dapat mengadu finalis dalam duel penentu 1 soal!
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="btnTriggerSuddenDeath" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-1.5">
+                        <i data-lucide="flame" class="w-4 h-4 text-slate-950"></i>
+                        <span>Mulai Duel Penentu</span>
+                    </button>
+                    <button type="button" id="btnCancelSuddenDeath" class="hidden px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 transition-all">
+                        Batalkan
+                    </button>
+                </div>
+            </div>
+
+            <!-- CONTAINER KOLOM SUB-ARENA (Sub-Rooms) -->
+            <div id="arenaColumnsContainer" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4 p-2 min-h-[180px] max-h-[460px] overflow-y-auto">
+                <!-- Diisi dinamis oleh JavaScript -->
             </div>
 
             <!-- GRID KARTU SISWA (DILENGKAPI TOMBOL KELUARKAN PEMAIN) -->
@@ -393,14 +430,15 @@
                                 <tr>
                                     <th class="py-2.5 px-4 w-16 text-center">Rank</th>
                                     <th class="py-2.5 px-4">Nama Siswa</th>
-                                    <th class="py-2.5 px-4 w-28 text-center">Kelompok</th>
+                                    <th class="py-2.5 px-4 w-28 text-center">Arena / Tim</th>
+                                    <th class="py-2.5 px-4 w-28 text-center">Waktu Jawab</th>
                                     <th class="py-2.5 px-4 w-32 text-right">Nilai / Skor</th>
                                     <th class="py-2.5 px-4 w-24 text-center">Status</th>
                                 </tr>
                             </thead>
                             <tbody id="lobbyLbTableBody" class="divide-y divide-slate-800/60 font-semibold text-slate-200">
                                 <tr>
-                                    <td colspan="5" class="py-6 text-center text-slate-400 font-bold">
+                                    <td colspan="6" class="py-6 text-center text-slate-400 font-bold">
                                         Memuat data nilai & peringkat siswa...
                                     </td>
                                 </tr>
@@ -438,6 +476,15 @@
                 <span id="groupBtnLabel">Atur Kelompok</span>
                 <span id="groupBtnBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white">
                     4 Tim
+                </span>
+            </button>
+
+            <!-- Tombol Atur Sub-Arena (Otomatis Dihitung dari Murid di Lobi Guru) -->
+            <button type="button" id="btnOpenArenaModal" class="min-h-[46px] px-4 py-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs transition-transform active:scale-95 inline-flex items-center gap-2 border border-emerald-400/30 shadow-md shadow-emerald-900/30">
+                <i data-lucide="layout-grid" class="w-4 h-4 text-emerald-200" aria-hidden="true"></i>
+                <span>Atur Sub-Arena</span>
+                <span id="arenaBtnBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white">
+                    Auto: {{ ($session->settings['sub_rooms_enabled'] ?? false) ? (($session->settings['sub_rooms_count'] ?? 1) . ' Arena') : '1 Arena' }}
                 </span>
             </button>
         </div>
@@ -682,6 +729,91 @@
     </div>
 
     <!-- ============================================================== -->
+    <!-- 6D. MODAL PEMBAGIAN SUB-ARENA (OTOMATIS BERDASARKAN ISI LOBI)   -->
+    <!-- ============================================================== -->
+    <div id="modalArenaDivision" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-slate-800 rounded-3xl p-6 sm:p-7 max-w-lg w-full space-y-5 shadow-2xl relative">
+            <button type="button" id="btnCloseArenaModal" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors">
+                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+            </button>
+
+            <div>
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="text-xs font-black uppercase tracking-wider text-emerald-400">
+                        Atasi Layar Padat
+                    </span>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold" id="arenaModalStudentCount">
+                        {{ $participants->count() }} Murid Terhubung
+                    </span>
+                </div>
+                <h3 class="text-lg sm:text-xl font-black text-white">
+                    Pembagian Sub-Arena (Sub-Rooms)
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">
+                    Semua murid tetap memakai <strong>1 PIN yang sama</strong> dan leaderboard terpadu di proyektor. Arena dipecah otomatis agar karakter siswa tidak bertumpuk di layar game.
+                </p>
+            </div>
+
+            <!-- Rekomendasi Otomatis Box -->
+            <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-slate-300 space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-extrabold text-white flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Hitungan Otomatis Lobi:</span>
+                    </span>
+                    <span id="arenaAutoRecommendationText" class="font-mono font-black text-emerald-400">
+                        {{ App\Http\Controllers\SessionController::calculateAutoArenasCount($participants->count()) }} Arena
+                    </span>
+                </div>
+                <p class="text-[11px] text-slate-400" id="arenaAutoDetailText">
+                    Dihitung otomatis dari {{ $participants->count() }} murid yang ada di lobi saat ini.
+                </p>
+            </div>
+
+            <!-- Pilihan Pembagian Arena -->
+            <div class="space-y-2">
+                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pilih Pembagian Arena:</label>
+                <div class="grid grid-cols-2 gap-2" id="arenaOptionsGrid">
+                    <button type="button" class="btnArenaOption p-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-left transition-all cursor-pointer" data-arena-mode="auto" data-arena-count="0">
+                        <div class="flex items-center justify-between mb-0.5">
+                            <span class="text-xs font-black text-white">⚡ Otomatis</span>
+                            <span class="text-[9px] font-bold text-amber-400 bg-amber-400/20 px-1.5 py-0.2 rounded">Saran</span>
+                        </div>
+                        <span class="text-[10px] text-slate-300 block">Sesuai isi lobi</span>
+                    </button>
+                    <button type="button" class="btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer" data-arena-mode="manual" data-arena-count="1">
+                        <span class="text-xs font-black text-white block mb-0.5">1 Arena</span>
+                        <span class="text-[10px] text-slate-400 block">Semua 1 Layar</span>
+                    </button>
+                    <button type="button" class="btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer" data-arena-mode="manual" data-arena-count="2">
+                        <span class="text-xs font-black text-white block mb-0.5">2 Arena</span>
+                        <span class="text-[10px] text-slate-400 block">&plusmn; 15 Murid / Room</span>
+                    </button>
+                    <button type="button" class="btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer" data-arena-mode="manual" data-arena-count="3">
+                        <span class="text-xs font-black text-white block mb-0.5">3 Arena</span>
+                        <span class="text-[10px] text-slate-400 block">&plusmn; 10 Murid / Room</span>
+                    </button>
+                    <button type="button" class="btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer col-span-2" data-arena-mode="manual" data-arena-count="4">
+                        <span class="text-xs font-black text-white block mb-0.5">4 Arena</span>
+                        <span class="text-[10px] text-slate-400 block">&plusmn; 7-8 Murid / Room (Untuk kelas 35+ siswa)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800">
+                <button type="button" id="btnCancelArenaModal" class="px-4 py-2 rounded-xl border border-slate-700 text-xs font-bold text-slate-400 hover:text-white transition-colors cursor-pointer">
+                    Tutup
+                </button>
+                <button type="button" id="btnApplyArenaDivision" class="px-5 py-2.5 rounded-xl bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-black shadow-md transition-all active:scale-95 inline-flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span>Terapkan Pembagian</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
     <!-- 7. FLOATING TOAST NOTIFICATION CONTAINER                       -->
     <!-- ============================================================== -->
     <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -691,6 +823,9 @@
     <!-- ============================================================== -->
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // Helper Anti-XSS: sanitasi string sebelum disisipkan ke DOM innerHTML
+            const escapeHtml = str => String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
             if (typeof lucide !== 'undefined') lucide.createIcons();
 
             // Variabel Data Sesi
@@ -705,28 +840,57 @@
             const enableChoiceUrl = "{{ route('session.groups.enable_choice', ['room_code' => $session->room_code]) }}";
             const moveParticipantUrl = "{{ route('session.groups.move_participant', ['room_code' => $session->room_code]) }}";
             const resetGroupsUrl = "{{ route('session.groups.reset', ['room_code' => $session->room_code]) }}";
+            const triggerSuddenDeathUrl = "{{ route('session.sudden_death.trigger', ['room_code' => $session->room_code]) }}";
+            const cancelSuddenDeathUrl = "{{ route('session.sudden_death.cancel', ['room_code' => $session->room_code]) }}";
+            const balanceArenasUrl = "{{ route('session.arenas.balance', ['room_code' => $session->room_code]) }}";
 
             // Elemen DOM
             const participantGrid = document.getElementById('participantGrid');
             const groupColumnsGrid = document.getElementById('groupColumnsGrid');
+            const arenaColumnsContainer = document.getElementById('arenaColumnsContainer');
             const lobbyLeaderboardView = document.getElementById('lobbyLeaderboardView');
             const groupViewToggleWrapper = document.getElementById('groupViewToggleWrapper');
             const btnViewAllGrid = document.getElementById('btnViewAllGrid');
+            const btnViewArenas = document.getElementById('btnViewArenas');
             const btnViewGroupColumns = document.getElementById('btnViewGroupColumns');
             const btnViewLeaderboard = document.getElementById('btnViewLeaderboard');
+            const suddenDeathBanner = document.getElementById('suddenDeathBanner');
+            const btnTriggerSuddenDeath = document.getElementById('btnTriggerSuddenDeath');
+            const btnCancelSuddenDeath = document.getElementById('btnCancelSuddenDeath');
+            const suddenDeathStatusBadge = document.getElementById('suddenDeathStatusBadge');
+            const suddenDeathDesc = document.getElementById('suddenDeathDesc');
             const studentCountBadge = document.getElementById('studentCountBadge');
             const liveCountLabel = document.getElementById('liveCountLabel');
             const searchInput = document.getElementById('searchParticipantInput');
+
+            // Elemen Modal Sub-Arena
+            const modalArenaDivision = document.getElementById('modalArenaDivision');
+            const btnOpenArenaModal = document.getElementById('btnOpenArenaModal');
+            const btnCloseArenaModal = document.getElementById('btnCloseArenaModal');
+            const btnCancelArenaModal = document.getElementById('btnCancelArenaModal');
+            const btnApplyArenaDivision = document.getElementById('btnApplyArenaDivision');
+            const arenaBtnBadge = document.getElementById('arenaBtnBadge');
+            const arenaModalStudentCount = document.getElementById('arenaModalStudentCount');
+            const arenaAutoRecommendationText = document.getElementById('arenaAutoRecommendationText');
+            const arenaAutoDetailText = document.getElementById('arenaAutoDetailText');
+            let selectedArenaMode = 'auto';
+            let selectedArenaCount = 0;
+            let autoArenasCount = {{ App\Http\Controllers\SessionController::calculateAutoArenasCount($participants->count()) }};
+            let isAutoArena = @json((bool) ($session->settings['auto_arena'] ?? true));
+            let subRoomsCount = @json((int) ($session->settings['sub_rooms_count'] ?? 1));
+
             let studentCount = {{ $participants->count() }};
             let pendingKickId = null;
             let pendingKickName = '';
 
-            // Group State
+            // Group & Sub-Rooms State
             let currentGroupDivision = @json($session->settings['group_division'] ?? null);
             let selectedGroupCount = currentGroupDivision ? (currentGroupDivision.group_count || 4) : 4;
             let currentViewMode = "{{ $session->status }}" === 'playing' ? 'leaderboard' : 'all';
             let moveTargetParticipantId = null;
             let cachedParticipants = [];
+            let cachedArenas = {};
+            let subRoomsEnabled = @json((bool) ($session->settings['sub_rooms_enabled'] ?? false));
 
             // Setup QRCode.js Fallback
             if (typeof QRCode !== 'undefined' && document.getElementById('qrcodeFallback')) {
@@ -964,6 +1128,87 @@
 
                     cachedParticipants = json.data;
                     currentGroupDivision = json.group_division || null;
+                    if (json.sub_rooms_enabled !== undefined) {
+                        subRoomsEnabled = Boolean(json.sub_rooms_enabled);
+                    }
+                    if (json.sub_rooms_count !== undefined) {
+                        subRoomsCount = parseInt(json.sub_rooms_count) || 1;
+                    }
+                    if (json.auto_arenas_count !== undefined) {
+                        autoArenasCount = parseInt(json.auto_arenas_count) || 1;
+                    }
+                    if (json.auto_arena_enabled !== undefined) {
+                        isAutoArena = Boolean(json.auto_arena_enabled);
+                    }
+                    if (json.arenas) {
+                        cachedArenas = json.arenas;
+                    }
+
+                    // Perbarui badge tombol dan ringkasan modal arena
+                    if (arenaBtnBadge) {
+                        arenaBtnBadge.textContent = isAutoArena 
+                            ? `Auto: ${autoArenasCount} Arena` 
+                            : `${subRoomsCount || 1} Arena`;
+                    }
+                    if (arenaModalStudentCount) {
+                        arenaModalStudentCount.textContent = `${json.data.length} Murid Terhubung`;
+                    }
+                    if (arenaAutoRecommendationText) {
+                        const perArena = Math.ceil(json.data.length / Math.max(1, autoArenasCount));
+                        arenaAutoRecommendationText.textContent = `${autoArenasCount} Arena (±${perArena} Murid / Room)`;
+                    }
+                    if (arenaAutoDetailText) {
+                        arenaAutoDetailText.textContent = `Dihitung otomatis dari ${json.data.length} murid yang ada di lobi saat ini.`;
+                    }
+
+                    // Tampilkan / Sembunyikan Tombol Sub-Arena di view toggler
+                    if (subRoomsEnabled && btnViewArenas) {
+                        btnViewArenas.classList.remove('hidden');
+                    } else if (btnViewArenas) {
+                        btnViewArenas.classList.add('hidden');
+                        if (currentViewMode === 'arenas') {
+                            currentViewMode = 'all';
+                        }
+                    }
+
+                    // Tampilkan / Sembunyikan Banner Sudden Death
+                    if (json.sudden_death && json.sudden_death.is_active && json.sudden_death.status === 'active') {
+                        suddenDeathBanner?.classList.remove('hidden');
+                        if (suddenDeathStatusBadge) {
+                            suddenDeathStatusBadge.textContent = '⚡ DUEL BERLANGSUNG';
+                            suddenDeathStatusBadge.className = 'text-[11px] font-black uppercase text-amber-300 bg-amber-500/30 px-2 py-0.5 rounded border border-amber-400';
+                        }
+                        if (suddenDeathDesc) {
+                            const candNames = (json.data || []).filter(p => (json.sudden_death.candidates || []).includes(p.id)).map(p => escapeHtml(p.student_name)).join(' VS ');
+                            suddenDeathDesc.innerHTML = `Duel penentu 1 soal sedang berlangsung untuk finalis: <strong class="text-white">${candNames || 'Kandidat Seri'}</strong>. Siswa pertama yang menjawab benar keluar sebagai Juara Mutlak!`;
+                        }
+                        btnTriggerSuddenDeath?.classList.add('hidden');
+                        btnCancelSuddenDeath?.classList.remove('hidden');
+                    } else if (json.sudden_death && json.sudden_death.winner_id) {
+                        suddenDeathBanner?.classList.remove('hidden');
+                        if (suddenDeathStatusBadge) {
+                            suddenDeathStatusBadge.textContent = '🏆 JUARA DITEMUKAN';
+                            suddenDeathStatusBadge.className = 'text-[11px] font-black uppercase text-emerald-300 bg-emerald-500/30 px-2 py-0.5 rounded border border-emerald-400';
+                        }
+                        if (suddenDeathDesc) {
+                            suddenDeathDesc.innerHTML = `Selamat kepada <strong class="text-emerald-300 text-sm">${escapeHtml(json.sudden_death.winner_name || 'Pemenang')}</strong> yang telah memenangkan duel penentu Sudden Death!`;
+                        }
+                        btnTriggerSuddenDeath?.classList.add('hidden');
+                        btnCancelSuddenDeath?.classList.remove('hidden');
+                    } else if (json.has_top_tie) {
+                        suddenDeathBanner?.classList.remove('hidden');
+                        if (suddenDeathStatusBadge) {
+                            suddenDeathStatusBadge.textContent = 'Skor Puncak Seri';
+                            suddenDeathStatusBadge.className = 'text-[11px] font-bold text-amber-300';
+                        }
+                        if (suddenDeathDesc) {
+                            suddenDeathDesc.textContent = 'Terdeteksi skor kembar di peringkat teratas. Anda dapat mengadu finalis dalam duel penentu 1 soal!';
+                        }
+                        btnTriggerSuddenDeath?.classList.remove('hidden');
+                        btnCancelSuddenDeath?.classList.add('hidden');
+                    } else {
+                        suddenDeathBanner?.classList.add('hidden');
+                    }
 
                     const currentIds = new Set(Array.from(document.querySelectorAll('.participant-card')).map(c => c.getAttribute('data-id')));
                     const incomingIds = new Set(json.data.map(p => String(p.id)));
@@ -996,9 +1241,14 @@
                         let teamBadge = '';
                         if (p.team && groupPalette[p.team]) {
                             const pal = groupPalette[p.team];
-                            teamBadge = `<button type="button" class="btnOpenMoveModal mt-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${pal.badge} inline-flex items-center gap-1 active:scale-95 transition-transform" data-id="${p.id}" data-name="${p.student_name}" data-team="${p.team}" title="Klik untuk memindahkan kelompok">${pal.label}</button>`;
+                            teamBadge = `<button type="button" class="btnOpenMoveModal mt-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${pal.badge} inline-flex items-center gap-1 active:scale-95 transition-transform" data-id="${p.id}" data-name="${escapeHtml(p.student_name)}" data-team="${p.team}" title="Klik untuk memindahkan kelompok">${pal.label}</button>`;
                         } else if (p.team) {
-                            teamBadge = `<button type="button" class="btnOpenMoveModal mt-1 text-[9px] text-blue-400 font-bold bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20" data-id="${p.id}" data-name="${p.student_name}" data-team="${p.team}">T${p.team}</button>`;
+                            teamBadge = `<button type="button" class="btnOpenMoveModal mt-1 text-[9px] text-blue-400 font-bold bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20" data-id="${p.id}" data-name="${escapeHtml(p.student_name)}" data-team="${p.team}">T${p.team}</button>`;
+                        }
+
+                        let arenaBadge = '';
+                        if (subRoomsEnabled && p.arena_id) {
+                            arenaBadge = `<span class="text-[9px] text-cyan-300 font-extrabold bg-cyan-500/15 px-1.5 py-0.5 rounded border border-cyan-500/30">🏟️ Arena ${p.arena_id}</span>`;
                         }
 
                         if (!currentIds.has(strId)) {
@@ -1008,13 +1258,15 @@
                             newCard.setAttribute('data-name', (p.student_name || '').toLowerCase());
                             newCard.setAttribute('data-team', p.team || '');
 
+                            const safeStudentName = escapeHtml(p.student_name || 'Murid');
+
                             newCard.innerHTML = `
                                 <button 
                                     type="button" 
                                     class="btnKickParticipant absolute top-2 right-2 w-7 h-7 rounded-lg bg-slate-900/90 hover:bg-rose-600 text-slate-400 hover:text-white transition-all opacity-0 group-hover:opacity-100 flex items-center justify-center border border-slate-800 hover:border-rose-500 shadow-sm z-10 active:scale-90"
                                     data-id="${p.id}"
-                                    data-name="${p.student_name}"
-                                    title="Keluarkan ${p.student_name} dari sesi"
+                                    data-name="${safeStudentName}"
+                                    title="Keluarkan ${safeStudentName} dari sesi"
                                 >
                                     <i data-lucide="user-x" class="w-3.5 h-3.5" aria-hidden="true"></i>
                                 </button>
@@ -1022,14 +1274,15 @@
                                     ${avatarMarkup}
                                 </div>
                                 <div class="w-full truncate px-0.5">
-                                    <span class="block text-xs sm:text-sm font-black text-white truncate max-w-full" title="${p.student_name}">
-                                        ${p.student_name}
+                                    <span class="block text-xs sm:text-sm font-black text-white truncate max-w-full" title="${safeStudentName}">
+                                        ${safeStudentName}
                                     </span>
                                     <div class="flex flex-col items-center justify-center gap-0.5 mt-1">
                                         <div class="flex items-center gap-1.5 flex-wrap justify-center">
                                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                                             <span class="text-[10px] text-emerald-400 font-semibold">Siap</span>
                                             ${Number(p.score) > 0 ? `<span class="text-[9px] text-amber-300 font-extrabold bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/30">⭐ ${p.score} Pts</span>` : ''}
+                                            ${arenaBadge}
                                         </div>
                                         <div class="team-badge-slot">${teamBadge}</div>
                                     </div>
@@ -1249,12 +1502,84 @@
                 }
             });
 
+            // ==============================================================
+            // 5C. SUB-ARENA (SUB-ROOMS) UI & LOGIC (OTOMATIS BERDASARKAN LOBI)
+            // ==============================================================
+            function updateArenaModalOptionsUI() {
+                document.querySelectorAll('.btnArenaOption').forEach(btn => {
+                    const mode = btn.getAttribute('data-arena-mode');
+                    const count = parseInt(btn.getAttribute('data-arena-count'));
+                    const isSelected = (selectedArenaMode === 'auto' && mode === 'auto') ||
+                                       (selectedArenaMode === 'manual' && mode === 'manual' && selectedArenaCount === count);
+
+                    if (isSelected) {
+                        btn.className = 'btnArenaOption p-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-left transition-all cursor-pointer shadow-sm' + (count === 4 ? ' col-span-2' : '');
+                    } else {
+                        btn.className = 'btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer' + (count === 4 ? ' col-span-2' : '');
+                    }
+                });
+            }
+
+            btnOpenArenaModal?.addEventListener('click', () => {
+                selectedArenaMode = isAutoArena ? 'auto' : 'manual';
+                selectedArenaCount = isAutoArena ? 0 : subRoomsCount;
+                updateArenaModalOptionsUI();
+                modalArenaDivision?.classList.remove('hidden');
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            });
+
+            btnCloseArenaModal?.addEventListener('click', () => modalArenaDivision?.classList.add('hidden'));
+            btnCancelArenaModal?.addEventListener('click', () => modalArenaDivision?.classList.add('hidden'));
+
+            document.querySelectorAll('.btnArenaOption').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedArenaMode = btn.getAttribute('data-arena-mode');
+                    selectedArenaCount = parseInt(btn.getAttribute('data-arena-count'));
+                    updateArenaModalOptionsUI();
+                });
+            });
+
+            btnApplyArenaDivision?.addEventListener('click', async () => {
+                btnApplyArenaDivision.disabled = true;
+                btnApplyArenaDivision.classList.add('opacity-70');
+
+                try {
+                    const res = await fetch(balanceArenasUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        body: JSON.stringify({
+                            mode: selectedArenaMode,
+                            arenas_count: selectedArenaCount
+                        })
+                    });
+
+                    const json = await res.json();
+                    if (res.ok && json.success) {
+                        modalArenaDivision?.classList.add('hidden');
+                        showToast(json.message, 'success');
+                        await pollParticipants();
+                    } else {
+                        throw new Error(json.message || 'Gagal menerapkan pembagian arena.');
+                    }
+                } catch (err) {
+                    showToast(err.message, 'error');
+                } finally {
+                    btnApplyArenaDivision.disabled = false;
+                    btnApplyArenaDivision.classList.remove('opacity-70');
+                }
+            });
+
             // Update Status Badge & View Switcher
             function renderGroupUIState() {
                 const isActive = currentGroupDivision && currentGroupDivision.is_active;
                 if (isActive) {
                     groupViewToggleWrapper?.classList.remove('hidden');
                     groupViewToggleWrapper?.classList.add('inline-flex');
+                    btnViewGroupColumns?.classList.remove('hidden');
                     if (groupBtnBadge) {
                         groupBtnBadge.classList.remove('hidden');
                         const modeLabel = currentGroupDivision.mode === 'random' ? 'Acak' : 'Pilihan';
@@ -1270,20 +1595,32 @@
                     }
                 }
 
+                if (subRoomsEnabled && btnViewArenas) {
+                    btnViewArenas.classList.remove('hidden');
+                } else if (btnViewArenas) {
+                    btnViewArenas.classList.add('hidden');
+                    if (currentViewMode === 'arenas') {
+                        currentViewMode = 'all';
+                    }
+                }
+
+                // Sembunyikan semua tampilan terlebih dahulu
+                participantGrid?.classList.add('hidden');
+                groupColumnsGrid?.classList.add('hidden');
+                arenaColumnsContainer?.classList.add('hidden');
+                lobbyLeaderboardView?.classList.add('hidden');
+
                 if (currentViewMode === 'leaderboard') {
-                    participantGrid?.classList.add('hidden');
-                    groupColumnsGrid?.classList.add('hidden');
                     lobbyLeaderboardView?.classList.remove('hidden');
                     renderLobbyLeaderboard(cachedParticipants);
+                } else if (currentViewMode === 'arenas') {
+                    arenaColumnsContainer?.classList.remove('hidden');
+                    renderArenaColumns(cachedArenas);
                 } else if (isActive && currentViewMode === 'columns') {
-                    participantGrid?.classList.add('hidden');
-                    lobbyLeaderboardView?.classList.add('hidden');
                     groupColumnsGrid?.classList.remove('hidden');
                     renderGroupColumns();
                 } else {
                     participantGrid?.classList.remove('hidden');
-                    lobbyLeaderboardView?.classList.add('hidden');
-                    groupColumnsGrid?.classList.add('hidden');
                 }
             }
 
@@ -1291,6 +1628,16 @@
             btnViewAllGrid?.addEventListener('click', () => {
                 currentViewMode = 'all';
                 btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-xs transition-all';
+                if (btnViewArenas) btnViewArenas.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
+                if (btnViewGroupColumns) btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
+                if (btnViewLeaderboard) btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
+                renderGroupUIState();
+            });
+
+            btnViewArenas?.addEventListener('click', () => {
+                currentViewMode = 'arenas';
+                btnViewArenas.className = 'px-3 py-1.5 rounded-lg text-xs font-black bg-cyan-600 text-white shadow-xs transition-all flex items-center gap-1';
+                if (btnViewAllGrid) btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
                 if (btnViewGroupColumns) btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
                 if (btnViewLeaderboard) btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
                 renderGroupUIState();
@@ -1299,6 +1646,7 @@
             btnViewGroupColumns?.addEventListener('click', () => {
                 currentViewMode = 'columns';
                 btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-xs transition-all';
+                if (btnViewArenas) btnViewArenas.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
                 if (btnViewAllGrid) btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
                 if (btnViewLeaderboard) btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
                 renderGroupUIState();
@@ -1307,17 +1655,140 @@
             btnViewLeaderboard?.addEventListener('click', () => {
                 currentViewMode = 'leaderboard';
                 btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-slate-950 shadow-xs transition-all flex items-center gap-1';
+                if (btnViewArenas) btnViewArenas.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
                 if (btnViewAllGrid) btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
                 if (btnViewGroupColumns) btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
                 renderGroupUIState();
             });
 
-            const escapeHtml = str => String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            // Sudden Death Button Handlers
+            btnTriggerSuddenDeath?.addEventListener('click', async () => {
+                if (!confirm('Mulai duel penentu Sudden Death (1 Soal) untuk pemegang skor kembar teratas?')) return;
+                try {
+                    const res = await fetch(triggerSuddenDeathUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        }
+                    });
+                    const json = await res.json();
+                    if (res.ok && json.success) {
+                        showToast(json.message, 'success');
+                        await pollParticipants();
+                    } else {
+                        showToast(json.message || 'Gagal memulai Sudden Death', 'error');
+                    }
+                } catch (err) {
+                    showToast('Koneksi bermasalah', 'error');
+                }
+            });
+
+            btnCancelSuddenDeath?.addEventListener('click', async () => {
+                if (!confirm('Batalkan duel penentu Sudden Death?')) return;
+                try {
+                    const res = await fetch(cancelSuddenDeathUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken
+                        }
+                    });
+                    const json = await res.json();
+                    if (res.ok && json.success) {
+                        showToast(json.message, 'info');
+                        await pollParticipants();
+                    } else {
+                        showToast(json.message || 'Gagal membatalkan Sudden Death', 'error');
+                    }
+                } catch (err) {
+                    showToast('Koneksi bermasalah', 'error');
+                }
+            });
+
+            // Render Bento Columns per Sub-Arena
+            function renderArenaColumns(arenas) {
+                if (!arenaColumnsContainer) return;
+                const arenaKeys = Object.keys(arenas || {});
+                if (arenaKeys.length === 0) {
+                    arenaColumnsContainer.innerHTML = `<div class="col-span-full py-8 text-center text-slate-500 text-xs">Belum ada peserta yang terbagi ke sub-arena.</div>`;
+                    return;
+                }
+
+                const arenaColors = {
+                    1: { border: 'border-cyan-500/40', bg: 'bg-cyan-500/10', text: 'text-cyan-400', badge: 'bg-cyan-500/20 text-cyan-300' },
+                    2: { border: 'border-indigo-500/40', bg: 'bg-indigo-500/10', text: 'text-indigo-400', badge: 'bg-indigo-500/20 text-indigo-300' },
+                    3: { border: 'border-emerald-500/40', bg: 'bg-emerald-500/10', text: 'text-emerald-400', badge: 'bg-emerald-500/20 text-emerald-300' },
+                    4: { border: 'border-amber-500/40', bg: 'bg-amber-500/10', text: 'text-amber-400', badge: 'bg-amber-500/20 text-amber-300' },
+                };
+
+                let html = '';
+                arenaKeys.forEach(k => {
+                    const arenaNum = parseInt(k);
+                    const arenaData = arenas[k] || {};
+                    const members = Array.isArray(arenaData) ? arenaData : (arenaData.participants || arenaData.members || []);
+                    const theme = arenaColors[arenaNum] || arenaColors[1];
+
+                    let membersListHtml = '';
+                    if (members.length === 0) {
+                        membersListHtml = `<div class="py-6 text-center text-slate-600 text-xs">Belum ada murid di arena ini</div>`;
+                    } else {
+                        membersListHtml = `<div class="space-y-2 max-h-72 overflow-y-auto pr-1">` + members.map((m, idx) => {
+                            const isLeader = idx === 0 && Number(m.score) > 0;
+                            const rawAv = m.avatar || 'avatar_cowo_1';
+                            const fName = rawAv.endsWith('.png') ? rawAv : (rawAv + '.png');
+                            return `
+                                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900 border ${isLeader ? 'border-amber-400/50 bg-amber-950/20' : 'border-slate-800/80'}">
+                                    <div class="flex items-center gap-2 truncate">
+                                        <span class="w-5 text-center text-xs font-mono font-bold ${isLeader ? 'text-amber-400' : 'text-slate-500'}">#${idx + 1}</span>
+                                        <div class="w-7 h-7 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+                                            <img src="/avatars/${fName}" alt="Avatar" class="w-full h-full object-cover">
+                                        </div>
+                                        <span class="text-xs font-bold text-white truncate max-w-[100px]">${escapeHtml(m.student_name)}</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <span class="text-[10px] font-mono text-slate-400">${Number(m.total_time || 0).toFixed(1)}s</span>
+                                        <span class="text-xs font-black text-amber-400">${Number(m.score || 0)} Pts</span>
+                                        ${isLeader ? '<span title="Pemimpin Arena" class="text-xs">👑</span>' : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('') + `</div>`;
+                    }
+
+                    html += `
+                        <div class="p-4 rounded-3xl bg-slate-950/90 border-2 ${theme.border} flex flex-col justify-between shadow-xl">
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between pb-2.5 border-b border-slate-800/80">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-7 h-7 rounded-lg ${theme.bg} ${theme.text} flex items-center justify-center font-black text-xs">
+                                            ${arenaNum}
+                                        </div>
+                                        <h4 class="text-xs sm:text-sm font-black text-white">Sub-Arena ${arenaNum}</h4>
+                                    </div>
+                                    <span class="text-[11px] font-mono font-black px-2 py-0.5 rounded-full ${theme.badge}">
+                                        ${members.length} Siswa
+                                    </span>
+                                </div>
+                                ${membersListHtml}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                arenaColumnsContainer.innerHTML = html;
+            }
 
             // Render Papan Peringkat / Nilai Siswa (Live Leaderboard)
             function renderLobbyLeaderboard(participants) {
                 if (!participants) return;
-                const sorted = [...participants].sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+                const sorted = [...participants].sort((a, b) => {
+                    const diff = (Number(b.score) || 0) - (Number(a.score) || 0);
+                    if (diff !== 0) return diff;
+                    return (Number(a.total_time) || 0) - (Number(b.total_time) || 0);
+                });
 
                 const p1 = sorted[0];
                 const p2 = sorted[1];
@@ -1341,7 +1812,7 @@
                 if (!tbody) return;
 
                 if (sorted.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">Belum ada siswa yang bergabung di ruangan ini.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">Belum ada siswa yang bergabung di ruangan ini.</td></tr>`;
                     return;
                 }
 
@@ -1351,7 +1822,8 @@
                     const rankClass = rank === 1 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : (rank === 2 ? 'bg-slate-300/20 text-slate-200 border-slate-400/40' : (rank === 3 ? 'bg-orange-500/20 text-orange-300 border-orange-500/40' : 'bg-slate-800 text-slate-400 border-slate-700'));
                     const rawAvatar = s.avatar || 'avatar_cowo_1';
                     const fileName = rawAvatar.endsWith('.png') ? rawAvatar : (rawAvatar + '.png');
-                    const teamBadge = s.team ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">Tim ${s.team}</span>` : '<span class="text-slate-500 text-xs">-</span>';
+                    const teamBadge = s.team ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">Tim ${s.team}</span>` : '';
+                    const arenaBadge = subRoomsEnabled ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">🏟️ Arena ${s.arena_id || 1}</span>` : '';
 
                     return `
                         <tr class="hover:bg-slate-900/60 transition-colors">
@@ -1369,7 +1841,14 @@
                                 </div>
                             </td>
                             <td class="py-3 px-4 text-center">
-                                ${teamBadge}
+                                <div class="flex flex-wrap items-center justify-center gap-1">
+                                    ${arenaBadge}
+                                    ${teamBadge}
+                                    ${!arenaBadge && !teamBadge ? '<span class="text-slate-500 text-xs">-</span>' : ''}
+                                </div>
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                <span class="font-mono font-bold text-xs text-slate-300 bg-slate-900/90 px-2 py-1 rounded-lg border border-slate-800">${Number(s.total_time || 0).toFixed(1)}s</span>
                             </td>
                             <td class="py-3 px-4 text-right">
                                 <span class="font-mono font-black text-amber-400 text-base">${Number(s.score) || 0}</span>
@@ -1413,9 +1892,9 @@
                                         <div class="w-8 h-8 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
                                             <img src="/avatars/${fName}" alt="Avatar" class="w-full h-full object-cover">
                                         </div>
-                                        <span class="text-xs font-bold text-white truncate">${m.student_name}</span>
+                                        <span class="text-xs font-bold text-white truncate">${escapeHtml(m.student_name)}</span>
                                     </div>
-                                    <button type="button" class="btnOpenMoveModal text-[10px] font-black px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-400 hover:text-white transition-colors" data-id="${m.id}" data-name="${m.student_name}" data-team="${i}" title="Pindahkan ke kelompok lain">
+                                    <button type="button" class="btnOpenMoveModal text-[10px] font-black px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-400 hover:text-white transition-colors" data-id="${m.id}" data-name="${escapeHtml(m.student_name)}" data-team="${i}" title="Pindahkan ke kelompok lain">
                                         Pindah
                                     </button>
                                 </div>

@@ -163,6 +163,13 @@ class SettingController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
+        $pivot = $user->subjects()->where('subjects.id', $subject->id)->first()?->pivot;
+
+        if (! $pivot || $pivot->status !== 'pending') {
+            return redirect()->route('settings.index')
+                ->with('error', 'Hanya pengajuan mata pelajaran dengan status pending yang dapat dibatalkan.');
+        }
+
         $user->subjects()->detach($subject->id);
 
         return redirect()->route('settings.index')

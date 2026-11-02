@@ -17,9 +17,7 @@ class ResolveParticipantUser
     public function handle(Request $request, Closure $next): mixed
     {
         if (! Auth::check()) {
-            $participantId = $request->session()->get('participant_id')
-                ?? $request->input('participant_id')
-                ?? $request->header('X-Participant-ID');
+            $participantId = $request->session()->get('participant_id');
 
             if ($participantId) {
                 $participant = SessionParticipant::find($participantId);

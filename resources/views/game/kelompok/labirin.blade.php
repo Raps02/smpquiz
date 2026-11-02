@@ -20,7 +20,7 @@
 @vite(['resources/js/app.js'])
 <script>
   window.MV_CONFIG = {
-    mode: "{{ request('mode', 'reverb') }}",
+    mode: "{{ request('mode', ($roomCode ?? '') === 'DEMO99' ? 'demo' : 'reverb') }}",
     room: "{{ $roomCode }}",
     host: {{ $isHost ? 'true' : 'false' }},
     userId: {{ $currentUser->id ?? (session('participant_id') ?? 0) }},
@@ -29,7 +29,7 @@
     team: {{ (int) request('team', ($player->team ?? 0)) }},
     teams: {{ $teamCount }},
     teamSize: {{ $teamSize }},
-    bots: {{ request()->has('bots') ? (request('bots') == '0' ? 'false' : 'true') : 'true' }},
+    bots: {{ ($roomCode ?? '') === 'DEMO99' ? 'true' : (request('bots') === '1' || request('bots') === 'true' ? 'true' : 'false') }},
     assetBase: "{{ asset('asset-kelompok-games/assets') }}/",
     lobbyUrl: "{{ route('dashboard') }}",
     questions: @json($questions ?? []),
@@ -50,7 +50,7 @@
   };
 </script>
 </head>
-<body>
+<body class="{{ !empty($isHost) ? 'has-host-hud' : '' }}" style="background-color: #0b1220; color: #f8fafc;">
 <script src="{{ asset('asset-kelompok-games/shared/engine.js') }}"></script>
 <script>
 /* =========================================================
@@ -62,7 +62,8 @@
      atau waktu habis (suara terbanyak).
    - Menang: semua anggota sampai FINISH paling cepat.
    ========================================================= */
-const CW = 11, CH = 7, N_GATES = 4, TIME = 420, QUIZ_TIME = 35, COOLDOWN = 8;
+const qCount = (window.MV_CONFIG && Array.isArray(window.MV_CONFIG.questions) && window.MV_CONFIG.questions.length > 0) ? window.MV_CONFIG.questions.length : 4;
+const CW = Math.max(11, 7 + Math.ceil(qCount * 0.8)), CH = Math.max(7, 5 + Math.ceil(qCount * 0.5)), N_GATES = qCount, TIME = Math.max(420, qCount * 60), QUIZ_TIME = 35, COOLDOWN = 8;
 let L = null;   // data labirin (sama di semua klien karena seed sama)
 let focusTeam = 0;
 
@@ -100,7 +101,7 @@ function buildLayout(seed) {
   for (let k = 0; k < N_GATES; k++) {
     const target = Math.floor((k + 1) / (N_GATES + 1) * path.length);
     let best = null, bd = 1e9;
-    for (const cc of conns) { if (cc.i < 5 || cc.i > path.length - 3 || gates.some(o => Math.abs(o.pi - cc.i) < 5)) continue; const d = Math.abs(cc.i - target); if (d < bd) { bd = d; best = cc; } }
+    for (const cc of conns) { if (cc.i < 2 || cc.i > path.length - 2 || gates.some(o => Math.abs(o.pi - cc.i) < 2)) continue; const d = Math.abs(cc.i - target); if (d < bd) { bd = d; best = cc; } }
     if (best) gates.push({x: best.p[0], y: best.p[1], pi: best.i, o: best.p[0] % 2 === 1 ? 'h' : 'v'});
   }
   gates.sort((a, b) => a.pi - b.pi);
@@ -113,12 +114,12 @@ function buildLayout(seed) {
     const cand = [];
     for (let y = 1; y < H; y += 2) for (let x = 1; x < W; x += 2) {
       if (reach.dist[y][x] < 0 || used.has(x + ',' + y)) continue;
-      const d = fromGate.dist[y][x]; if (d < 3) continue;
+      const d = fromGate.dist[y][x]; if (d < 2) continue;
       cand.push({x, y, d, off: onPath.has(x + ',' + y) ? 1 : 0});
     }
     cand.sort((a, b) => a.off - b.off || a.d - b.d);
-    const p1 = cand[0];
-    const p2 = cand.find(cc => cc !== p1 && Math.abs(cc.x - p1.x) + Math.abs(cc.y - p1.y) >= 6) || cand[1];
+    const p1 = cand[0] || {x: 1, y: 1};
+    const p2 = cand.find(cc => cc !== p1 && Math.abs(cc.x - p1.x) + Math.abs(cc.y - p1.y) >= 3) || cand[1] || p1;
     gt.plates = [p1, p2].filter(Boolean).map(p => [p.x, p.y]);
     gt.plates.forEach(p => used.add(p + ''));
   });
@@ -273,7 +274,7 @@ MV.start({
   },
   onEvent(e) {
     if (e.type === 'qres' && e.team === MV.myTeam()) {
-      MV.quiz.reveal(e.ans, e.ok, e.ok ? `✅ Kompak & benar! Gerbang #${e.gate} terbuka.${e.why ? '<br>' + MV.esc(e.why) : ''}` : `❌ Jawaban kelompok: ${'ABCD'[e.pick]}. Yang benar: <b>${'ABCD'[e.ans]}</b>. Coba lagi ${COOLDOWN} detik lagi dengan soal baru.${e.why ? '<br>' + MV.esc(e.why) : ''}`);
+      MV.quiz.reveal(e.ans, e.ok, e.ok ? `✅ Jawaban Tersimpan! Gerbang #${e.gate} terbuka (+100 skor). Kunci & pembahasan lengkap dapat dilihat di akhir permainan.` : `✓ Jawaban Tersimpan (+0 skor). Gerbang #${e.gate} dibuka agar kelompok bisa lanjut. Kunci & pembahasan lengkap dapat dilihat di akhir permainan.`);
     }
   },
   onKey(k) { if (MV.spectator && /^[1-6]$/.test(k)) focusTeam = MV.clamp(+k - 1, 0, MV.cfg.teams - 1); },
@@ -351,16 +352,19 @@ function resolveQuiz(t) {
   const votes = Object.entries(ts.quiz.votes);
   const pick = votes.length ? mode(votes.map(v => v[1])) : -1;
   const ok = pick === q.ans;
-  votes.forEach(([id, i]) => MV.stat(id, i === q.ans, i === q.ans ? null : {q: q.text, a: q.opts[q.ans], why: q.why}));
-  MV.teamAvatars(t).forEach(a => { if (ts.quiz.votes[a.id] === undefined) MV.stat(a.id, false, {q: q.text, a: q.opts[q.ans], why: q.why}); });
+  votes.forEach(([id, i]) => MV.stat(id, i === q.ans, {q: q.text, a: q.opts[q.ans], chosen: q.opts[i] || 'Waktu Habis', why: q.why}));
+  MV.teamAvatars(t).forEach(a => { if (ts.quiz.votes[a.id] === undefined) MV.stat(a.id, false, {q: q.text, a: q.opts[q.ans], chosen: 'Tidak voting', why: q.why}); });
   const gate = ts.gate + 1;
   MV.emit({type: 'qres', team: t, ans: q.ans, pick, ok, gate, why: q.why});
   ts.quiz = null;
+  const gt = L.gates[ts.gate];
+  ts.gate++; ts.ready = false; ts.press = [0, 0];
   if (ok) {
-    const gt = L.gates[ts.gate];
-    ts.gate++; ts.ready = false; ts.press = [0, 0]; ts.score += 100;
+    ts.score += 100;
     MV.emit({type: 'fx', team: t, x: gt.x * 16 + 8, y: gt.y * 16, n: 30, text: '+100', sfx: 'open'});
-  } else { ts.cool = COOLDOWN; }
+  } else {
+    MV.emit({type: 'fx', team: t, x: gt.x * 16 + 8, y: gt.y * 16, n: 12, cols: ['#f87171', '#ef4444'], text: '+0', sfx: 'hit'});
+  }
   MV.pushState();
 }
 function finish() {

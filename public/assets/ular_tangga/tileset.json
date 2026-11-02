@@ -1,0 +1,58 @@
+{
+  "image": "tileset.png",
+  "tileWidth": 64,
+  "tileHeight": 64,
+  "columns": 4,
+  "rows": 2,
+  "tileCount": 8,
+  "tiles": [
+    {
+      "id": 0,
+      "name": "grass_light",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 1,
+      "name": "grass_dark",
+      "x": 64,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "name": "start",
+      "x": 128,
+      "y": 0
+    },
+    {
+      "id": 3,
+      "name": "finish",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "id": 4,
+      "name": "ladder_base",
+      "x": 0,
+      "y": 64
+    },
+    {
+      "id": 5,
+      "name": "snake_head",
+      "x": 64,
+      "y": 64
+    },
+    {
+      "id": 6,
+      "name": "highlight",
+      "x": 128,
+      "y": 64
+    },
+    {
+      "id": 7,
+      "name": "stone",
+      "x": 192,
+      "y": 64
+    }
+  ]
+}

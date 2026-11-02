@@ -454,7 +454,8 @@
                             @forelse($participants as $idx => $participant)
                                 @php
                                     $rank = $idx + 1;
-                                    $isPassed = $participant->score >= 75;
+                                    $grade = $participant->normalized_score ?? $participant->score;
+                                    $isPassed = $grade >= 75;
                                 @endphp
                                 <tr class="hover:bg-slate-50/80 transition-colors">
                                     <td class="px-6 py-4 font-mono">
@@ -478,8 +479,11 @@
                                             @endif
                                         </div>
                                     </td>
-                                    <td class="px-6 py-4 font-mono font-black {{ $isPassed ? 'text-brand-emerald' : 'text-rose-600' }} text-base">
-                                        {{ $participant->score }}
+                                    <td class="px-6 py-4 font-mono">
+                                        <div class="flex items-baseline gap-1.5">
+                                            <span class="font-black text-base {{ $isPassed ? 'text-brand-emerald' : 'text-rose-600' }}">{{ $grade }}</span>
+                                            <span class="text-[10px] text-slate-400 font-medium">({{ $participant->score }} Pts)</span>
+                                        </div>
                                     </td>
                                     <td class="px-6 py-4 text-right">
                                         @if($isPassed)

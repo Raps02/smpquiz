@@ -1,0 +1,68 @@
+/*
+ * Gaya untuk Tebak Gambar RPG. Semua selector di bawah .gp.
+ * Warna memakai CSS variable dengan fallback: arahkan --primary, --surface, --text ke variabel tema QuizMaster-mu.
+ */
+.gp {
+  --gp-primary: var(--primary, #2d6cdf);
+  --gp-surface: var(--surface, #ffffff);
+  --gp-text: var(--text, #1f2937);
+  --gp-danger: var(--danger, #d64545);
+  --gp-ok: var(--success, #2e9d5b);
+  --gp-muted: #6b7280;
+  position: relative; max-width: 700px; margin: 0 auto; padding: 12px;
+  color: var(--gp-text); background: var(--gp-surface); border-radius: 12px; font-family: inherit;
+}
+.gp [hidden] { display: none !important; }
+
+.gp-hint { font-size: .85rem; color: var(--gp-muted); margin: 0 0 8px; }
+.gp-wrap { position: relative; background: #eef1f6; border-radius: 10px; padding: 8px; }
+.gp-map { display: block; margin: 0 auto; border-radius: 6px; outline: none; image-rendering: pixelated; }
+.gp-map:focus-visible { box-shadow: 0 0 0 3px var(--gp-primary); }
+
+.gp-ov { position: absolute; inset: 0; background: rgba(0,0,0,.45); border-radius: 10px; display: flex; padding: 8px; overflow-y: auto; }
+.gp-ov[hidden] { display: none; }
+.gp-card { margin: auto; background: var(--gp-surface); border-radius: 12px; padding: 12px 16px; width: 100%; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.gp-who { font-weight: 700; }
+.gp-say { font-size: .85rem; color: var(--gp-muted); margin-bottom: 6px; }
+.gp-pz { display: block; width: 320px; max-width: 100%; aspect-ratio: 8 / 5; height: auto; margin: 0 auto 8px; border-radius: 6px; image-rendering: auto; }
+.gp-pinfo { font-size: .85rem; color: var(--gp-muted); margin-bottom: 6px; }
+.gp-row { display: flex; gap: 8px; }
+.gp-row input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #c8ccd4; border-radius: 8px; font: inherit; }
+.gp-row button, .gp-leave { padding: 8px 12px; border: 1px solid #c8ccd4; border-radius: 8px; background: var(--gp-surface); color: var(--gp-text); font: inherit; cursor: pointer; }
+.gp-row button:disabled { opacity: .5; cursor: not-allowed; }
+.gp-msg { font-size: .85rem; margin: 6px 0 0; min-height: 20px; }
+.gp-bad { color: var(--gp-danger); }
+.gp-good { color: var(--gp-ok); font-weight: 600; }
+.gp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.gp-foot .gp-msg { margin: 0; }
+.gp-leave { flex: none; }
+
+.gp-hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.gp-metric { background: #f3f4f6; border-radius: 8px; padding: 8px 10px; }
+.gp-metric-label { font-size: .75rem; color: var(--gp-muted); }
+.gp-metric-val { font-size: 1.4rem; font-weight: 700; }
+.gp-end { margin-top: 10px; padding: 12px; text-align: center; font-weight: 700; border: 2px solid var(--gp-primary); border-radius: 10px; }
+
+.gp-dpad { display: none; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(2, 44px); gap: 4px; justify-content: center; margin-top: 8px; }
+.gp-dir { border: 1px solid #c8ccd4; border-radius: 8px; background: var(--gp-surface); color: var(--gp-text); font-size: 1rem; touch-action: none; }
+.gp-dir-up { grid-column: 2; grid-row: 1; } .gp-dir-left { grid-column: 1; grid-row: 2; }
+.gp-dir-down { grid-column: 2; grid-row: 2; } .gp-dir-right { grid-column: 3; grid-row: 2; }
+@media (pointer: coarse) { .gp-dpad { display: grid; } }
+
+.gp-lobby { text-align: center; padding: 18px 8px; border: 2px dashed var(--gp-primary); border-radius: 10px; }
+.gp-lobby-title { font-weight: 700; font-size: 1.1rem; }
+.gp-lobby-code { font-size: 2.4rem; font-weight: 800; letter-spacing: .3em; margin: 8px 0; color: var(--gp-primary); }
+.gp-lobby-hint { font-size: .85rem; color: var(--gp-muted); }
+
+.gp-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); padding: 10px 16px; background: #111827; color: #fff; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
+.gp-toast-show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---- area, misi, kamera ---- */
+.gp-wrap { overflow: hidden; }
+.gp-area { position: absolute; top: 14px; left: 50%; transform: translate(-50%, -8px); padding: 4px 14px; background: rgba(17,24,39,.78); color: #fff; font-weight: 700; font-size: .95rem; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; }
+.gp-area-show { opacity: 1; transform: translate(-50%, 0); }
+.gp-quest { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: .85rem; }
+.gp-quest-title { font-weight: 700; color: var(--gp-muted); }
+.gp-chip { padding: 2px 10px; border-radius: 999px; background: #f3f4f6; border: 1px solid #e5e7eb; }
+.gp-chip-here { border-color: var(--gp-primary); font-weight: 700; }
+.gp-chip-done { opacity: .55; text-decoration: line-through; }

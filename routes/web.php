@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GameController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\QuizController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SessionController;
@@ -74,10 +75,18 @@ Route::get('/game/{room_code}/play', [StudentGameController::class, 'play'])->na
 Route::get('/game/preview/{game}', [StudentGameController::class, 'preview'])->name('game.preview');
 Route::post('/game/kelompok/hasil', [StudentGameController::class, 'saveKelompokHasil'])->name('game.kelompok.hasil');
 Route::post('/game/{room_code}/submit-task', [StudentGameController::class, 'submitTask'])->middleware('throttle:game-actions')->name('game.submit_task');
-Route::get('/game/{room_code}/sync-progress', [StudentGameController::class, 'syncProgress'])->name('game.sync_progress');
-Route::post('/game/{room_code}/trigger-sabotage', [StudentGameController::class, 'triggerSabotage'])->middleware('throttle:game-actions')->name('game.trigger_sabotage');
-Route::post('/game/{room_code}/resolve-sabotage', [StudentGameController::class, 'resolveSabotage'])->middleware('throttle:game-actions')->name('game.resolve_sabotage');
-Route::post('/game/{room_code}/emergency-meeting', [StudentGameController::class, 'callEmergencyMeeting'])->middleware('throttle:game-actions')->name('game.emergency_meeting');
+Route::match(['get', 'post'], '/game/{room_code}/sync-progress', [StudentGameController::class, 'syncProgress'])->name('game.sync_progress');
+Route::match(['get', 'post'], '/game/{room_code}/progress', [StudentGameController::class, 'syncProgress']);
+Route::get('/api/room/{room_code}/status', [StudentGameController::class, 'checkStatus']);
+Route::match(['get', 'post'], '/api/room/{room_code}/progress', [StudentGameController::class, 'syncProgress']);
+Route::match(['get', 'post'], '/game/{room_code}/tebak-angka/state', [StudentGameController::class, 'tebakAngkaState'])->name('game.tebak_angka.state');
+Route::post('/game/{room_code}/tebak-angka/guess', [StudentGameController::class, 'tebakAngkaGuess'])->middleware('throttle:game-actions')->name('game.tebak_angka.guess');
+Route::post('/game/{room_code}/tebak-angka/answer', [StudentGameController::class, 'tebakAngkaAnswer'])->middleware('throttle:game-actions')->name('game.tebak_angka.answer');
+Route::match(['get', 'post'], '/game/{room_code}/tebak-gambar/state', [StudentGameController::class, 'tebakGambarState'])->name('game.tebak_gambar.state');
+Route::post('/game/{room_code}/tebak-gambar/move', [StudentGameController::class, 'tebakGambarMove'])->name('game.tebak_gambar.move');
+Route::post('/game/{room_code}/tebak-gambar/guess', [StudentGameController::class, 'tebakGambarGuess'])->middleware('throttle:game-actions')->name('game.tebak_gambar.guess');
+Route::post('/game/{room_code}/tebak-gambar/leave', [StudentGameController::class, 'tebakGambarLeave'])->name('game.tebak_gambar.leave');
+Route::get('/game/{room_code}/tebak-gambar/tile/{npc}/{index}', [StudentGameController::class, 'tebakGambarTile'])->name('game.tebak_gambar.tile');
 
 // 4. Panel Dashboard & Modul Pengajar (Wajib Login)
 Route::middleware('auth')->group(function () {
@@ -86,11 +95,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/games', [GameController::class, 'index'])->name('games.index');
 
     Route::get('/games/arena', function () {
-        return view('games.arena');
+        return redirect()->route('games.index');
     })->name('games.arena');
 
     Route::get('/games/play', function () {
-        return view('games.arena');
+        return redirect()->route('games.index');
     })->name('games.play');
 
     Route::get('/quiz', [QuizController::class, 'index'])->name('quiz.index');
@@ -130,6 +139,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/session/{room_code}/groups/enable-choice', [SessionController::class, 'enableGroupChoice'])->name('session.groups.enable_choice');
     Route::post('/session/{room_code}/groups/move-participant', [SessionController::class, 'moveParticipantGroup'])->name('session.groups.move_participant');
     Route::post('/session/{room_code}/groups/reset', [SessionController::class, 'resetGroups'])->name('session.groups.reset');
+    Route::post('/session/{room_code}/arenas/balance', [SessionController::class, 'balanceArenas'])->name('session.arenas.balance');
+    Route::post('/session/{room_code}/sudden-death/trigger', [SessionController::class, 'triggerSuddenDeath'])->name('session.sudden_death.trigger');
+    Route::post('/session/{room_code}/sudden-death/cancel', [SessionController::class, 'cancelSuddenDeath'])->name('session.sudden_death.cancel');
+    Route::post('/session/{room_code}/quiz-control', [SessionController::class, 'controlQuiz'])->name('session.quiz_control');
+
+    // 6. Notifikasi Pengguna (Realtime & Database Persisten)
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.mark_all_read');
 
     Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 });

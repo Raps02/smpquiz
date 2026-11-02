@@ -1,0 +1,85 @@
+/*
+ * Gaya minimal untuk game tebak angka + kuis. Semua selector di bawah .gq.
+ * Warna memakai CSS variable dengan fallback: arahkan --primary, --accent, --surface,
+ * --text ke variabel tema QuizMaster-mu supaya otomatis mengikuti tema yang sudah ada.
+ */
+.gq {
+  --gq-primary: var(--primary, #2d6cdf);
+  --gq-accent: var(--accent, #f2b632);
+  --gq-danger: var(--danger, #d64545);
+  --gq-ok: var(--success, #2e9d5b);
+  --gq-surface: var(--surface, #ffffff);
+  --gq-text: var(--text, #1f2937);
+  --gq-muted: #6b7280;
+  position: relative;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px;
+  color: var(--gq-text);
+  background: var(--gq-surface);
+  border-radius: 12px;
+  font-family: inherit;
+}
+.gq [hidden] { display: none !important; }
+
+.gq-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.gq-status { font-weight: 700; font-size: 1.1rem; }
+.gq-turn-me { color: var(--gq-primary); }
+.gq-next { font-size: .9rem; color: var(--gq-muted); }
+.gq-scores, .gq-board-info { font-size: .85rem; color: var(--gq-muted); margin: 6px 0; }
+
+.gq-question {
+  margin: 12px 0;
+  padding: 12px;
+  border: 2px solid var(--gq-primary);
+  border-radius: 10px;
+}
+.gq-q-title { font-size: .8rem; font-weight: 700; color: var(--gq-primary); text-transform: uppercase; letter-spacing: .03em; }
+.gq-q-body { font-size: 1.05rem; font-weight: 600; margin: 6px 0 10px; }
+.gq-q-bar { height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+.gq-q-fill { height: 100%; width: 100%; background: var(--gq-primary); transition: width .2s linear; }
+.gq-q-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gq-q-option {
+  padding: 10px; border: 2px solid #d1d5db; border-radius: 8px;
+  background: var(--gq-surface); color: var(--gq-text); font: inherit; cursor: pointer;
+}
+.gq-q-option:hover:not(:disabled) { border-color: var(--gq-primary); }
+.gq-q-option:disabled { cursor: default; opacity: .85; }
+.gq-q-option.gq-right { border-color: var(--gq-ok); background: #e8f6ee; }
+.gq-q-option.gq-wrong { border-color: var(--gq-danger); background: #fdeaea; }
+.gq-q-note { margin-top: 8px; font-size: .9rem; font-weight: 600; }
+
+.gq-review { margin: 8px 0; padding: 8px 10px; background: #f3f4f6; border-radius: 8px; font-size: .85rem; }
+
+.gq-board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 10px 0; }
+.gq-cell {
+  aspect-ratio: 1; padding: 0; border: 2px solid transparent; border-radius: 6px;
+  font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+}
+.gq-live { background: var(--gq-accent); color: #3b2a00; border-color: #c99410; }
+.gq-live:disabled { cursor: not-allowed; opacity: .75; }
+.gq-live:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.05); }
+.gq-out { background: #4b5563; color: transparent; position: relative; cursor: not-allowed; }
+.gq-out::after { content: '✕'; color: var(--gq-danger); position: absolute; inset: 0; display: grid; place-items: center; font-size: 1rem; }
+
+.gq-history { margin: 8px 0 0; padding-left: 20px; font-size: .85rem; color: var(--gq-muted); }
+
+.gq-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px);
+  padding: 10px 16px; background: #111827; color: #fff; border-radius: 8px;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50;
+}
+.gq-toast-show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---- adegan 3D (guess-quiz-3d.js) ---- */
+.gq3d {
+  max-width: 680px; margin: 0 auto 10px; aspect-ratio: 16 / 10;
+  border-radius: 12px; overflow: hidden; background: #cfd8e3;
+}
+.gq3d-canvas { width: 100%; height: 100%; display: block; }
+
+/* ---- ruang tunggu ---- */
+.gq-lobby { text-align: center; padding: 18px 8px; margin-bottom: 8px; border: 2px dashed var(--gq-primary); border-radius: 10px; }
+.gq-lobby-title { font-weight: 700; font-size: 1.1rem; }
+.gq-lobby-code { font-size: 2.4rem; font-weight: 800; letter-spacing: .3em; margin: 8px 0; color: var(--gq-primary); }
+.gq-lobby-hint { font-size: .85rem; color: var(--gq-muted); }

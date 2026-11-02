@@ -5,6 +5,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Notifications\AppNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -35,6 +36,17 @@ class AuthController extends Controller
 
         // Otomatis login akun yang baru dibuat
         Auth::login($user);
+
+        try {
+            $user->notify(new AppNotification(
+                title: 'Selamat Datang di Portal Kuis!',
+                message: 'Akun pengajar Anda berhasil dibuat. Selamat menggunakan sistem kuis interaktif SMP Islam Parung.',
+                type: 'success',
+                icon: 'sparkles'
+            ));
+        } catch (\Throwable $e) {
+            // Abaikan jika tabel notifikasi belum di-migrate
+        }
 
         return redirect()->route('dashboard')->with('success', 'Akun pengajar berhasil dibuat. Selamat datang di Portal Kuis!');
     }

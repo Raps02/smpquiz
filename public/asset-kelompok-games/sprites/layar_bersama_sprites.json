@@ -1,0 +1,169 @@
+{
+  "image": "layar_bersama_sprites.png",
+  "cellWidth": 64,
+  "cellHeight": 64,
+  "columns": 8,
+  "rows": 4,
+  "frames": [
+    {
+      "name": "jawab_a_segitiga",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "name": "jawab_b_belah_ketupat",
+      "x": 64,
+      "y": 0
+    },
+    {
+      "name": "jawab_c_lingkaran",
+      "x": 128,
+      "y": 0
+    },
+    {
+      "name": "jawab_d_persegi",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "name": "jawab_benar",
+      "x": 256,
+      "y": 0
+    },
+    {
+      "name": "jawab_salah",
+      "x": 320,
+      "y": 0
+    },
+    {
+      "name": "buzzer",
+      "x": 384,
+      "y": 0
+    },
+    {
+      "name": "stopwatch",
+      "x": 448,
+      "y": 0
+    },
+    {
+      "name": "medali_1",
+      "x": 0,
+      "y": 64
+    },
+    {
+      "name": "medali_2",
+      "x": 64,
+      "y": 64
+    },
+    {
+      "name": "medali_3",
+      "x": 128,
+      "y": 64
+    },
+    {
+      "name": "medali_4",
+      "x": 192,
+      "y": 64
+    },
+    {
+      "name": "mahkota",
+      "x": 256,
+      "y": 64
+    },
+    {
+      "name": "piala",
+      "x": 320,
+      "y": 64
+    },
+    {
+      "name": "bintang",
+      "x": 384,
+      "y": 64
+    },
+    {
+      "name": "petir",
+      "x": 448,
+      "y": 64
+    },
+    {
+      "name": "tim_garuda_merah",
+      "x": 0,
+      "y": 128
+    },
+    {
+      "name": "tim_rajawali_biru",
+      "x": 64,
+      "y": 128
+    },
+    {
+      "name": "tim_cendrawasih_kuning",
+      "x": 128,
+      "y": 128
+    },
+    {
+      "name": "tim_komodo_hijau",
+      "x": 192,
+      "y": 128
+    },
+    {
+      "name": "tim_garuda_merah_dim",
+      "x": 256,
+      "y": 128
+    },
+    {
+      "name": "tim_rajawali_biru_dim",
+      "x": 320,
+      "y": 128
+    },
+    {
+      "name": "tim_cendrawasih_kuning_dim",
+      "x": 384,
+      "y": 128
+    },
+    {
+      "name": "tim_komodo_hijau_dim",
+      "x": 448,
+      "y": 128
+    },
+    {
+      "name": "lencana_juara",
+      "x": 0,
+      "y": 192
+    },
+    {
+      "name": "lencana_streak",
+      "x": 64,
+      "y": 192
+    },
+    {
+      "name": "lencana_cepat",
+      "x": 128,
+      "y": 192
+    },
+    {
+      "name": "lencana_tim",
+      "x": 192,
+      "y": 192
+    },
+    {
+      "name": "api",
+      "x": 256,
+      "y": 192
+    },
+    {
+      "name": "jam_pasir",
+      "x": 320,
+      "y": 192
+    },
+    {
+      "name": "kunci",
+      "x": 384,
+      "y": 192
+    },
+    {
+      "name": "centang_emas",
+      "x": 448,
+      "y": 192
+    }
+  ]
+}

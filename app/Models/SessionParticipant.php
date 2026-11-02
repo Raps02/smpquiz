@@ -18,12 +18,18 @@ class SessionParticipant extends Model implements AuthenticatableContract
         'student_name',
         'avatar',
         'score',
+        'total_time',
         'team',
+        'arena_id',
+        'answers',
     ];
 
     protected $casts = [
         'score' => 'integer',
+        'total_time' => 'float',
         'team' => 'integer',
+        'arena_id' => 'integer',
+        'answers' => 'array',
     ];
 
     public function getNameAttribute(): ?string

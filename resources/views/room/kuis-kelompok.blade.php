@@ -12,6 +12,12 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Canvas Confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
   <!-- Google Fonts: Inter, Fredoka, Baloo 2, Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,12 +43,18 @@
 
     /* Tirai Panggung Teater */
     .stage-curtain-left {
-      background: linear-gradient(90deg, #7f1d1d 0%, #991b1b 60%, #b91c1c 85%, rgba(153, 27, 27, 0) 100%);
-      box-shadow: inset -10px 0 25px rgba(0, 0, 0, 0.7);
+      background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.30) 0px, rgba(0,0,0,0.30) 6px, rgba(255,255,255,0.07) 6px, rgba(255,255,255,0.07) 13px, rgba(0,0,0,0) 13px, rgba(0,0,0,0) 22px),
+        linear-gradient(90deg, #5f1010 0%, #8f1a1a 55%, #b91c1c 85%, rgba(153, 27, 27, 0) 100%);
+      box-shadow: inset -12px 0 24px rgba(0, 0, 0, 0.65), 5px 0 16px rgba(0, 0, 0, 0.5);
+      border-right: 3px solid rgba(251, 191, 36, 0.55);
     }
     .stage-curtain-right {
-      background: linear-gradient(-90deg, #7f1d1d 0%, #991b1b 60%, #b91c1c 85%, rgba(153, 27, 27, 0) 100%);
-      box-shadow: inset 10px 0 25px rgba(0, 0, 0, 0.7);
+      background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.30) 0px, rgba(0,0,0,0.30) 6px, rgba(255,255,255,0.07) 6px, rgba(255,255,255,0.07) 13px, rgba(0,0,0,0) 13px, rgba(0,0,0,0) 22px),
+        linear-gradient(-90deg, #5f1010 0%, #8f1a1a 55%, #b91c1c 85%, rgba(153, 27, 27, 0) 100%);
+      box-shadow: inset 12px 0 24px rgba(0, 0, 0, 0.65), -5px 0 16px rgba(0, 0, 0, 0.5);
+      border-left: 3px solid rgba(251, 191, 36, 0.55);
     }
     .stage-curtain-top {
       background: repeating-linear-gradient(90deg, #991b1b, #991b1b 30px, #7f1d1d 30px, #7f1d1d 60px);
@@ -223,10 +235,6 @@
       <a href="{{ route('dashboard') }}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
         Dashboard
       </a>
-      @else
-      <a href="{{ url('/') }}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
-        Keluar
-      </a>
       @endif
     </div>
   </header>
@@ -283,7 +291,7 @@
         <!-- Big Classroom Timer Clocks -->
         <div class="relative flex items-center justify-center">
           <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-900 border-4 border-amber-400 flex flex-col items-center justify-center shadow-[0_0_24px_rgba(245,158,11,0.6)]">
-            <span id="hostTimerText" class="text-2xl sm:text-3xl font-black font-fun text-white leading-none">20</span>
+            <span id="hostTimerText" class="text-2xl sm:text-3xl font-black font-fun text-white leading-none">10</span>
             <span class="text-[8px] uppercase tracking-wider text-amber-300 font-extrabold">Detik</span>
           </div>
         </div>
@@ -335,22 +343,41 @@
             <div id="avatar-1" class="student-body relative flex flex-col items-center student-thinking mb-[-4px] z-10 transition-all">
               <div id="emotion-1" class="text-sm sm:text-lg absolute -top-5 filter drop-shadow">🤔</div>
               <svg class="w-16 h-20 sm:w-22 sm:h-26 drop-shadow-2xl" viewBox="0 0 100 120" fill="none">
-                <path d="M22 45 C15 15, 55 5, 80 18 C88 28, 86 52, 78 55 C70 30, 32 30, 22 45 Z" fill="#451a03"/>
-                <rect x="44" y="68" width="12" height="12" fill="#fbcfe8"/>
-                <ellipse cx="50" cy="48" rx="26" ry="28" fill="#ffdcc2"/>
-                <circle cx="23" cy="50" r="5" fill="#fabe96"/>
-                <circle cx="77" cy="50" r="5" fill="#fabe96"/>
-                <rect x="29" y="42" width="18" height="13" rx="4" fill="rgba(255,255,255,0.4)" stroke="#1e293b" stroke-width="2.5"/>
-                <rect x="53" y="42" width="18" height="13" rx="4" fill="rgba(255,255,255,0.4)" stroke="#1e293b" stroke-width="2.5"/>
-                <line x1="47" y1="48" x2="53" y2="48" stroke="#1e293b" stroke-width="2.5"/>
-                <circle cx="38" cy="48" r="2.8" fill="#0f172a"/>
-                <circle cx="62" cy="48" r="2.8" fill="#0f172a"/>
-                <path d="M32 39 Q38 37 44 39" stroke="#451a03" stroke-width="2" stroke-linecap="round"/>
-                <path d="M56 39 Q62 37 68 39" stroke="#451a03" stroke-width="2" stroke-linecap="round"/>
-                <path id="mouth-1" d="M44 64 Q50 68 56 64" stroke="#854d0e" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-                <path d="M20 120 L28 80 L72 80 L80 120 Z" fill="#ffffff"/>
-                <polygon points="50,90 44,115 50,120 56,115" fill="#dc2626"/>
-                <rect x="46" y="85" width="8" height="6" rx="1.5" fill="#b91c1c"/>
+
+        <path d="M5 120 C5 99 17 90 34 85 L50 92 L66 85 C83 90 95 99 95 120 Z" fill="#ffffff"/>
+        <path d="M66 85 C83 90 95 99 95 120 L76 120 C76 104 73 94 66 85 Z" fill="#e2e8f0"/>
+        <path d="M5 120 C5 99 17 90 34 85" stroke="#cbd5e1" stroke-width="1.2" fill="none"/>
+        <polygon points="34,85 50,96 38,104 27,92" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="66,85 50,96 62,104 73,92" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="46,94 54,94 53,100 47,100" fill="#dc2626"/>
+        <polygon points="47,100 53,100 56,117 50,121 44,117" fill="#dc2626"/>
+        <polygon points="50,100 53,100 56,117 50,121" fill="#9a1b1b" opacity=".55"/>
+        <rect x="69" y="106" width="11" height="9" rx="1.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="71" y="108.5" width="7" height="1.6" fill="#ef4444"/><rect x="71" y="111.5" width="7" height="1.6" fill="#94a3b8"/>
+        <rect x="43" y="68" width="14" height="22" rx="4" fill="#ffdcc2"/>
+        <path d="M43 76 Q50 84 57 76 L57 82 Q50 88 43 82 Z" fill="#dbbda7" opacity=".7"/>
+        <circle cx="24.5" cy="52" r="5" fill="#ffdcc2"/><circle cx="24.5" cy="52" r="2.2" fill="#dbbda7"/>
+        <circle cx="75.5" cy="52" r="5" fill="#ffdcc2"/><circle cx="75.5" cy="52" r="2.2" fill="#dbbda7"/><ellipse cx="50" cy="48" rx="25.5" ry="27.5" fill="#ffdcc2"/>
+           <path d="M30 66 Q50 80 70 66 Q66 76 50 77 Q34 76 30 66 Z" fill="#dbbda7" opacity=".35"/>
+        <circle cx="33" cy="59.5" r="4.6" fill="#fb7185" opacity=".26"/>
+        <circle cx="67" cy="59.5" r="4.6" fill="#fb7185" opacity=".26"/>
+        <ellipse cx="38" cy="50.5" rx="5" ry="5.6" fill="#ffffff"/>
+        <ellipse cx="62" cy="50.5" rx="5" ry="5.6" fill="#ffffff"/>
+        <circle cx="38.6" cy="51.3" r="3.5" fill="#1f2937"/>
+        <circle cx="62.6" cy="51.3" r="3.5" fill="#1f2937"/>
+        <circle cx="39.9" cy="49.8" r="1.25" fill="#ffffff"/>
+        <circle cx="63.9" cy="49.8" r="1.25" fill="#ffffff"/>
+        <path d="M32.5 42.5 Q38 40 43.5 42.5" stroke="#2b1608" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M56.5 42.5 Q62 40 67.5 42.5" stroke="#2b1608" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M50 56.5 Q52.6 60.5 49.2 61.1" stroke="#b89e8c" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+        <path id="mouth-1" d="M43 64.5 Q50 70.5 57 64.5" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <path d="M24 47 C19 17 37 9 52 10 C70 10 83 22 77 47 C74 35 66 29 56 27.5 C44 30 32 31 24 47 Z" fill="#2b1608"/>
+          <path d="M34 20 Q47 14.5 62 18" stroke="#75685e" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".55"/>
+          <rect x="28.5" y="43.5" width="19" height="14.5" rx="5" fill="#bae6fd" fill-opacity=".22" stroke="#1e293b" stroke-width="2.3"/>
+          <rect x="52.5" y="43.5" width="19" height="14.5" rx="5" fill="#bae6fd" fill-opacity=".22" stroke="#1e293b" stroke-width="2.3"/>
+          <path d="M47.5 49 Q50 47 52.5 49" stroke="#1e293b" stroke-width="2.2" fill="none"/>
+          <path d="M28.5 48 L24 47 M71.5 48 L76 47" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+          <path d="M31 46 L36 46" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
               </svg>
               <div id="statusBadge-1" class="absolute bottom-5 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-[10px] font-black shadow-md hidden">✓</div>
             </div>
@@ -373,20 +400,43 @@
             <div id="avatar-2" class="student-body relative flex flex-col items-center student-thinking mb-[-4px] z-10 transition-all">
               <div id="emotion-2" class="text-sm sm:text-lg absolute -top-5 filter drop-shadow">🤔</div>
               <svg class="w-16 h-20 sm:w-22 sm:h-26 drop-shadow-2xl" viewBox="0 0 100 120" fill="none">
-                <circle cx="15" cy="38" r="14" fill="#1e1b18"/>
-                <circle cx="85" cy="38" r="14" fill="#1e1b18"/>
-                <circle cx="21" cy="46" r="5" fill="#3b82f6"/>
-                <circle cx="79" cy="46" r="5" fill="#3b82f6"/>
-                <path d="M22 45 C18 14, 82 14, 78 45 Z" fill="#1e1b18"/>
-                <rect x="44" y="68" width="12" height="12" fill="#ffdcc2"/>
-                <ellipse cx="50" cy="50" rx="26" ry="28" fill="#fde2d0"/>
-                <ellipse cx="38" cy="48" rx="3.5" ry="4.5" fill="#1e293b"/>
-                <ellipse cx="62" cy="48" rx="3.5" ry="4.5" fill="#1e293b"/>
-                <path id="mouth-2" d="M45 64 Q50 68 55 64" stroke="#be123c" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-                <path d="M20 120 L28 80 L72 80 L80 120 Z" fill="#ffffff"/>
-                <polygon points="42,88 58,88 50,96" fill="#2563eb"/>
-                <polygon points="40,94 50,96 44,110" fill="#1d4ed8"/>
-                <polygon points="60,94 50,96 56,110" fill="#1d4ed8"/>
+
+          <circle cx="15" cy="38" r="13.5" fill="#1c1917"/>
+          <circle cx="85" cy="38" r="13.5" fill="#1c1917"/>
+          <path d="M9 33 Q13 26 20 27" stroke="#6b6a68" stroke-width="2" stroke-linecap="round" fill="none" opacity=".55"/>
+          <path d="M80 27 Q87 26 91 33" stroke="#6b6a68" stroke-width="2" stroke-linecap="round" fill="none" opacity=".55"/>
+        <path d="M5 120 C5 99 17 90 34 85 L50 92 L66 85 C83 90 95 99 95 120 Z" fill="#ffffff"/>
+        <path d="M66 85 C83 90 95 99 95 120 L76 120 C76 104 73 94 66 85 Z" fill="#e2e8f0"/>
+        <path d="M5 120 C5 99 17 90 34 85" stroke="#cbd5e1" stroke-width="1.2" fill="none"/>
+        <polygon points="34,85 50,96 38,104 27,92" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="66,85 50,96 62,104 73,92" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="46,94 54,94 53,100 47,100" fill="#2563eb"/>
+        <polygon points="47,100 53,100 56,117 50,121 44,117" fill="#2563eb"/>
+        <polygon points="50,100 53,100 56,117 50,121" fill="#1a45a5" opacity=".55"/>
+        <rect x="69" y="106" width="11" height="9" rx="1.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="71" y="108.5" width="7" height="1.6" fill="#ef4444"/><rect x="71" y="111.5" width="7" height="1.6" fill="#94a3b8"/>
+        <rect x="43" y="68" width="14" height="22" rx="4" fill="#f6c9a0"/>
+        <path d="M43 76 Q50 84 57 76 L57 82 Q50 88 43 82 Z" fill="#d4ad8a" opacity=".7"/>
+        <circle cx="24.5" cy="52" r="5" fill="#f6c9a0"/><circle cx="24.5" cy="52" r="2.2" fill="#d4ad8a"/>
+        <circle cx="75.5" cy="52" r="5" fill="#f6c9a0"/><circle cx="75.5" cy="52" r="2.2" fill="#d4ad8a"/><ellipse cx="50" cy="48" rx="25.5" ry="27.5" fill="#f6c9a0"/>
+           <path d="M30 66 Q50 80 70 66 Q66 76 50 77 Q34 76 30 66 Z" fill="#d4ad8a" opacity=".35"/>
+        <circle cx="33" cy="59.5" r="4.6" fill="#fb7185" opacity=".26"/>
+        <circle cx="67" cy="59.5" r="4.6" fill="#fb7185" opacity=".26"/>
+        <ellipse cx="38" cy="50.5" rx="5" ry="5.6" fill="#ffffff"/>
+        <ellipse cx="62" cy="50.5" rx="5" ry="5.6" fill="#ffffff"/>
+        <circle cx="38.6" cy="51.3" r="3.5" fill="#1f2937"/>
+        <circle cx="62.6" cy="51.3" r="3.5" fill="#1f2937"/>
+        <circle cx="39.9" cy="49.8" r="1.25" fill="#ffffff"/>
+        <circle cx="63.9" cy="49.8" r="1.25" fill="#ffffff"/>
+        <path d="M32.5 42.5 Q38 40 43.5 42.5" stroke="#1c1917" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M56.5 42.5 Q62 40 67.5 42.5" stroke="#1c1917" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M50 56.5 Q52.6 60.5 49.2 61.1" stroke="#b19173" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+        <path id="mouth-2" d="M43 64.5 Q50 70.5 57 64.5" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <circle cx="21" cy="46" r="4.8" fill="#2563eb" stroke="#1a45a5" stroke-width="1.2"/>
+          <circle cx="79" cy="46" r="4.8" fill="#2563eb" stroke="#1a45a5" stroke-width="1.2"/>
+          <path d="M24 48 C19 13 81 13 76 48 C71 36 63 30 50 31 C37 30 29 36 24 48 Z" fill="#1c1917"/>
+          <path d="M34 27 Q48 21.5 64 27" stroke="#6b6a68" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".55"/>
+          <path d="M42 31 Q50 38 58 31" stroke="#1c1917" stroke-width="5" stroke-linecap="round" fill="none"/>
               </svg>
               <div id="statusBadge-2" class="absolute bottom-5 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-[10px] font-black shadow-md hidden">✓</div>
             </div>
@@ -409,15 +459,37 @@
             <div id="avatar-3" class="student-body relative flex flex-col items-center student-thinking mb-[-4px] z-10 transition-all">
               <div id="emotion-3" class="text-sm sm:text-lg absolute -top-5 filter drop-shadow">🤔</div>
               <svg class="w-16 h-20 sm:w-22 sm:h-26 drop-shadow-2xl" viewBox="0 0 100 120" fill="none">
-                <path d="M22 38 C18 14, 82 14, 78 38 Z" fill="#292524"/>
-                <rect x="21" y="32" width="58" height="9" rx="2" fill="#eab308" stroke="#ca8a04" stroke-width="1"/>
-                <rect x="44" y="68" width="12" height="12" fill="#f7cfb0"/>
-                <ellipse cx="50" cy="52" rx="26" ry="28" fill="#f7cfb0"/>
-                <circle cx="38" cy="50" r="3" fill="#1c1917"/>
-                <circle cx="62" cy="50" r="3" fill="#1c1917"/>
-                <path id="mouth-3" d="M44 65 Q50 71 56 65" stroke="#854d0e" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-                <path d="M20 120 L28 80 L72 80 L80 120 Z" fill="#ffffff"/>
-                <polygon points="50,90 44,115 50,120 56,115" fill="#eab308"/>
+
+        <path d="M5 120 C5 99 17 90 34 85 L50 92 L66 85 C83 90 95 99 95 120 Z" fill="#ffffff"/>
+        <path d="M66 85 C83 90 95 99 95 120 L76 120 C76 104 73 94 66 85 Z" fill="#e2e8f0"/>
+        <path d="M5 120 C5 99 17 90 34 85" stroke="#cbd5e1" stroke-width="1.2" fill="none"/>
+        <polygon points="34,85 50,96 38,104 27,92" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="66,85 50,96 62,104 73,92" fill="#eef2f7" stroke="#cbd5e1" stroke-width="1.2" stroke-linejoin="round"/>
+        <polygon points="46,94 54,94 53,100 47,100" fill="#eab308"/>
+        <polygon points="47,100 53,100 56,117 50,121 44,117" fill="#eab308"/>
+        <polygon points="50,100 53,100 56,117 50,121" fill="#a47d06" opacity=".55"/>
+        <rect x="69" y="106" width="11" height="9" rx="1.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <rect x="71" y="108.5" width="7" height="1.6" fill="#ef4444"/><rect x="71" y="111.5" width="7" height="1.6" fill="#94a3b8"/>
+        <rect x="43" y="68" width="14" height="22" rx="4" fill="#e8b384"/>
+        <path d="M43 76 Q50 84 57 76 L57 82 Q50 88 43 82 Z" fill="#c89a72" opacity=".7"/>
+        <circle cx="24.5" cy="52" r="5" fill="#e8b384"/><circle cx="24.5" cy="52" r="2.2" fill="#c89a72"/>
+        <circle cx="75.5" cy="52" r="5" fill="#e8b384"/><circle cx="75.5" cy="52" r="2.2" fill="#c89a72"/><ellipse cx="50" cy="48" rx="25.5" ry="27.5" fill="#e8b384"/>
+           <path d="M30 66 Q50 80 70 66 Q66 76 50 77 Q34 76 30 66 Z" fill="#c89a72" opacity=".35"/>
+        <circle cx="33" cy="59.5" r="4.6" fill="#fb7185" opacity=".26"/>
+        <circle cx="67" cy="59.5" r="4.6" fill="#fb7185" opacity=".26"/>
+        <ellipse cx="38" cy="50.5" rx="5" ry="5.6" fill="#ffffff"/>
+        <ellipse cx="62" cy="50.5" rx="5" ry="5.6" fill="#ffffff"/>
+        <circle cx="38.6" cy="51.3" r="3.5" fill="#1f2937"/>
+        <circle cx="62.6" cy="51.3" r="3.5" fill="#1f2937"/>
+        <circle cx="39.9" cy="49.8" r="1.25" fill="#ffffff"/>
+        <circle cx="63.9" cy="49.8" r="1.25" fill="#ffffff"/>
+        <path d="M32.5 42.5 Q38 40 43.5 42.5" stroke="#3b2314" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M56.5 42.5 Q62 40 67.5 42.5" stroke="#3b2314" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M50 56.5 Q52.6 60.5 49.2 61.1" stroke="#a7815f" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+        <path id="mouth-3" d="M43 64.5 Q50 70.5 57 64.5" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <path d="M24 44 C19 14 81 14 76 44 C72 35 64 31 50 31 C36 31 28 35 24 44 Z" fill="#3b2314"/>
+          <path d="M24 37 Q50 27 76 37 L76 45 Q50 35 24 45 Z" fill="#eab308" stroke="#a47d06" stroke-width="1.3" stroke-linejoin="round"/>
+          <path d="M28 36 Q50 28 72 36" stroke="#ffffff" stroke-width="1.4" fill="none" opacity=".45"/>
               </svg>
               <div id="statusBadge-3" class="absolute bottom-5 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-[10px] font-black shadow-md hidden">✓</div>
             </div>
@@ -440,14 +512,30 @@
             <div id="avatar-4" class="student-body relative flex flex-col items-center student-thinking mb-[-4px] z-10 transition-all">
               <div id="emotion-4" class="text-sm sm:text-lg absolute -top-5 filter drop-shadow">🤔</div>
               <svg class="w-16 h-20 sm:w-22 sm:h-26 drop-shadow-2xl" viewBox="0 0 100 120" fill="none">
-                <path d="M22 50 C20 18, 80 18, 78 50 C78 90, 68 98, 50 98 C32 98, 22 90, 22 50 Z" fill="#047857"/>
-                <ellipse cx="50" cy="50" rx="20" ry="24" fill="#ffdcc2"/>
-                <path d="M30 42 Q50 34 70 42" stroke="#065f46" stroke-width="2" fill="none"/>
-                <ellipse cx="42" cy="49" rx="2.8" ry="3.8" fill="#0f172a"/>
-                <ellipse cx="58" cy="49" rx="2.8" ry="3.8" fill="#0f172a"/>
-                <path id="mouth-4" d="M46 62 Q50 66 54 62" stroke="#065f46" stroke-width="2.5" stroke-linecap="round" fill="none"/>
-                <path d="M18 120 L26 90 L74 90 L82 120 Z" fill="#ffffff"/>
-                <circle cx="50" cy="94" r="3.5" fill="#10b981" stroke="#059669" stroke-width="1"/>
+
+        <path d="M5 120 C5 99 17 90 34 85 L50 92 L66 85 C83 90 95 99 95 120 Z" fill="#ffffff"/>
+        <path d="M66 85 C83 90 95 99 95 120 L76 120 C76 104 73 94 66 85 Z" fill="#e2e8f0"/>
+        <path d="M5 120 C5 99 17 90 34 85" stroke="#cbd5e1" stroke-width="1.2" fill="none"/>
+        <path d="M50 13 C27 13 17 33 18 52 C18 64 21 72 20 84 C19 95 27 105 39 109 L50 112 L61 109 C73 105 81 95 80 84 C79 72 82 64 82 52 C83 33 73 13 50 13 Z" fill="#059669"/>
+        <path d="M62 14 C78 22 83 40 82 52 C82 64 79 72 80 84 C81 95 73 105 61 109 L50 112 C58 96 60 70 62 14 Z" fill="#047857" opacity=".55"/>
+        <path d="M30 88 Q50 100 70 88" stroke="#047857" stroke-width="1.6" fill="none" opacity=".7"/>
+        <path d="M28 98 Q50 108 72 98" stroke="#34d399" stroke-width="1.2" fill="none" opacity=".45"/>
+        <circle cx="61" cy="94" r="3.2" fill="#10b981" stroke="#ffffff" stroke-width="1.2"/><ellipse cx="50" cy="49" rx="20.5" ry="24" fill="#ffdcc2"/>
+           <ellipse cx="50" cy="49" rx="20.5" ry="24" fill="none" stroke="#047857" stroke-width="2.6" opacity=".55"/>
+           <path d="M30.5 36 Q50 24 69.5 36 L69.5 41 Q50 31 30.5 41 Z" fill="#059669"/>
+           <path d="M30.5 36 Q50 24 69.5 36" stroke="#34d399" stroke-width="1.2" fill="none" opacity=".5"/>
+        <circle cx="37" cy="59" r="4.6" fill="#fb7185" opacity=".26"/>
+        <circle cx="63" cy="59" r="4.6" fill="#fb7185" opacity=".26"/>
+        <ellipse cx="42" cy="50" rx="5" ry="5.6" fill="#ffffff"/>
+        <ellipse cx="58" cy="50" rx="5" ry="5.6" fill="#ffffff"/>
+        <circle cx="42.6" cy="50.8" r="3.5" fill="#1f2937"/>
+        <circle cx="58.6" cy="50.8" r="3.5" fill="#1f2937"/>
+        <circle cx="43.9" cy="49.3" r="1.25" fill="#ffffff"/>
+        <circle cx="59.9" cy="49.3" r="1.25" fill="#ffffff"/>
+        <path d="M36.5 42 Q42 39.5 47.5 42" stroke="#3b2314" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M52.5 42 Q58 39.5 63.5 42" stroke="#3b2314" stroke-width="2.3" stroke-linecap="round" fill="none"/>
+        <path d="M50 56 Q52.6 60 49.2 60.6" stroke="#b89e8c" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+        <path id="mouth-4" d="M45 64 Q50 69 55 64" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round" fill="none"/>
               </svg>
               <div id="statusBadge-4" class="absolute bottom-5 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-[10px] font-black shadow-md hidden">✓</div>
             </div>
@@ -509,7 +597,7 @@
             <div id="playerScoreDisplay" class="text-xs font-medium text-slate-300">Skor Regu: <span class="font-bold text-white">0 Poin</span></div>
           </div>
           <div class="w-11 h-11 rounded-full bg-slate-900 border-2 border-amber-400 flex items-center justify-center shadow-[0_0_12px_rgba(251,191,36,0.3)]">
-            <span id="playerTimerText" class="font-black font-fun text-sm text-amber-300">20</span>
+            <span id="playerTimerText" class="font-black font-fun text-sm text-amber-300">10</span>
           </div>
         </div>
 
@@ -540,6 +628,18 @@
         <span id="playerResultTitle" class="text-sm font-black uppercase tracking-wide"></span>
         <span id="playerResultSubtitle" class="text-xs font-semibold"></span>
         <p id="playerResultExplanation" class="text-[10px] text-slate-300 mt-1 italic"></p>
+      </div>
+
+      <!-- Turn / Spectator Banner -->
+      <div id="playerTurnBanner" class="my-2.5 py-2.5 px-4 rounded-2xl border-2 text-center flex items-center justify-between gap-3 shadow-md bg-amber-500/20 border-amber-400">
+        <div class="flex items-center gap-2.5 text-left">
+          <span id="playerTurnIcon" class="w-8 h-8 rounded-xl bg-amber-500/30 text-amber-300 border border-amber-400 flex items-center justify-center font-bold text-base shrink-0">🎯</span>
+          <div>
+            <div id="playerTurnTitle" class="text-xs font-black uppercase tracking-wide text-amber-300">GILIRAN KAMU MENJAWAB!</div>
+            <div id="playerTurnSubtitle" class="text-[11px] text-slate-300">Kamu adalah perwakilan kelompok untuk soal ini.</div>
+          </div>
+        </div>
+        <span id="playerTurnBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 uppercase shrink-0">AKTIF</span>
       </div>
 
       <!-- 4 Kahoot Style ABCD Tactile Buttons (HANYA ABCD DAN SOAL SAJA) -->
@@ -821,14 +921,140 @@
     };
 
     let currentQIdx = 0;
-    let timerValue = 20;
+    let timerValue = 10;
     let timerInterval = null;
+    let autoNextTimeout = null;
     let isQuestionActive = false;
     let isRevealed = false;
 
     /* Synchronizer */
     const channel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('cerdas_cermat_' + ROOM_CODE) : null;
     let echoChannel = null;
+    const studentAnswers = [];
+    let presenceTeamMembers = { 1: [], 2: [], 3: [], 4: [] };
+
+    function syncPresenceMembers(members) {
+      presenceTeamMembers = { 1: [], 2: [], 3: [], 4: [] };
+      members.forEach(m => {
+        const t = Number(m.team) || 1;
+        if (presenceTeamMembers[t]) {
+          presenceTeamMembers[t].push(m);
+        }
+      });
+      for (let t = 1; t <= 4; t++) {
+        presenceTeamMembers[t].sort((a,b) => String(a.id || a.name).localeCompare(String(b.id || b.name)));
+      }
+      updateTurnStatusUI();
+    }
+
+    function getActiveTeamResponder(teamId) {
+      const roster = (presenceTeamMembers[teamId] && presenceTeamMembers[teamId].length > 0)
+        ? presenceTeamMembers[teamId].map(m => m.name)
+        : [PLAYER_NAME];
+      const turnIdx = currentQIdx % roster.length;
+      return roster[turnIdx] || PLAYER_NAME;
+    }
+
+    function isCurrentPlayerTurn() {
+      if (IS_HOST) return false;
+      const activeResponder = getActiveTeamResponder(PLAYER_TEAM);
+      return String(activeResponder).toLowerCase() === String(PLAYER_NAME).toLowerCase();
+    }
+
+    function updateTurnStatusUI() {
+      if (IS_HOST) return;
+      const isMyTurn = isCurrentPlayerTurn();
+      const activeResponder = getActiveTeamResponder(PLAYER_TEAM);
+
+      const banner = document.getElementById('playerTurnBanner');
+      const icon = document.getElementById('playerTurnIcon');
+      const title = document.getElementById('playerTurnTitle');
+      const subtitle = document.getElementById('playerTurnSubtitle');
+      const badge = document.getElementById('playerTurnBadge');
+
+      if (banner && title && subtitle && badge) {
+        if (isMyTurn) {
+          banner.className = 'my-2.5 py-2.5 px-4 rounded-2xl border-2 text-center flex items-center justify-between gap-3 shadow-md bg-amber-500/20 border-amber-400 animate-pulse';
+          icon.textContent = '🎯';
+          icon.className = 'w-8 h-8 rounded-xl bg-amber-500/30 text-amber-300 border border-amber-400 flex items-center justify-center font-bold text-base shrink-0';
+          title.className = 'text-xs font-black uppercase tracking-wide text-amber-300';
+          title.textContent = 'GILIRAN KAMU MENJAWAB!';
+          subtitle.textContent = `Kamu adalah perwakilan ${teams[PLAYER_TEAM]?.name || 'kelompokmu'} untuk soal ini.`;
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 uppercase shrink-0';
+          badge.textContent = 'AKTIF';
+        } else {
+          banner.className = 'my-2.5 py-2.5 px-4 rounded-2xl border-2 text-center flex items-center justify-between gap-3 shadow-md bg-slate-800/80 border-slate-700';
+          icon.textContent = '👀';
+          icon.className = 'w-8 h-8 rounded-xl bg-slate-700 text-slate-300 border border-slate-600 flex items-center justify-center font-bold text-base shrink-0';
+          title.className = 'text-xs font-black uppercase tracking-wide text-slate-300';
+          title.textContent = 'MODE PENONTON (MENUNGGU GILIRAN)';
+          subtitle.textContent = `Giliran ${activeResponder} yang sedang memilih jawaban perwakilan kelompokmu.`;
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-700 text-slate-300 uppercase shrink-0';
+          badge.textContent = 'MENONTON';
+        }
+      }
+
+      const lockedBanner = document.getElementById('playerLockedBanner');
+      const isAlreadyLocked = lockedBanner && !lockedBanner.classList.contains('hidden');
+
+      document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
+        b.disabled = !isMyTurn || isAlreadyLocked;
+        if (!isMyTurn) {
+          b.classList.add('opacity-40', 'cursor-not-allowed');
+        } else if (!isAlreadyLocked) {
+          b.classList.remove('opacity-40', 'cursor-not-allowed');
+        }
+      });
+    }
+
+    const onSessionEnd = () => {
+      if (!IS_HOST) {
+        if (typeof window.showSessionClosedModal === 'function') {
+          window.showSessionClosedModal(3);
+        } else {
+          window.location.href = "{{ url('/') }}";
+        }
+      }
+    };
+
+    function showStudentEndGame() {
+      if (typeof window.showStudentEvaluationModal === 'function') {
+        const answeredItems = studentAnswers.filter(Boolean);
+        const correctCount = answeredItems.filter(a => a.isCorrect).length;
+        const totalCount = QUIZ_LIST.length;
+        const myScore = correctCount * 100;
+
+        const teamList = [teams[1], teams[2], teams[3], teams[4]].filter(Boolean);
+        teamList.sort((a,b) => b.score - a.score);
+        const myTeamRankIdx = teamList.findIndex(t => t.id === PLAYER_TEAM);
+        const rank = myTeamRankIdx >= 0 ? (myTeamRankIdx + 1) : 1;
+
+        window.showStudentEvaluationModal({
+          studentName: `${PLAYER_NAME} (${teams[PLAYER_TEAM]?.name || 'Regu'})`,
+          score: myScore,
+          totalQuestions: totalCount,
+          correctCount: correctCount,
+          rank: rank,
+          totalStudents: 4,
+          answers: answeredItems
+        });
+      }
+    }
+
+    function sendHostControl(action, payload = {}) {
+      if (channel) channel.postMessage({ type: action.toUpperCase(), payload: payload });
+      if (IS_HOST && ROOM_CODE !== 'DEMO99') {
+        fetch(`/session/${ROOM_CODE}/quiz-control`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': CSRF_TOKEN,
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({ action: action, payload: payload })
+        }).catch(() => {});
+      }
+    }
 
     if (channel) {
       channel.onmessage = (event) => {
@@ -837,26 +1063,74 @@
         else if (type === 'NEXT_QUESTION') loadQuestion(payload.questionIndex, false);
         else if (type === 'REVEAL_ANSWER') revealAnswer(false);
         else if (type === 'RESET_QUESTION') loadQuestion(currentQIdx, false);
+        else if (type === 'QUIZ_FINISHED') { if (!IS_HOST) showStudentEndGame(); }
       };
     }
 
     if (window.Echo) {
       try {
         echoChannel = window.Echo.join('game.' + ROOM_CODE);
+        echoChannel.here(members => syncPresenceMembers(members));
+        echoChannel.joining(member => {
+          const t = Number(member.team) || 1;
+          if (presenceTeamMembers[t] && !presenceTeamMembers[t].some(m => m.name === member.name)) {
+            presenceTeamMembers[t].push(member);
+            presenceTeamMembers[t].sort((a,b) => String(a.id || a.name).localeCompare(String(b.id || b.name)));
+          }
+          updateTurnStatusUI();
+        });
+        echoChannel.leaving(member => {
+          const t = Number(member.team) || 1;
+          if (presenceTeamMembers[t]) {
+            presenceTeamMembers[t] = presenceTeamMembers[t].filter(m => m.name !== member.name);
+          }
+          updateTurnStatusUI();
+        });
+        // Whisper hanya untuk submit jawaban dari siswa ke host
         echoChannel.listenForWhisper('submit_answer', data => handleIncomingAnswer(data));
-        echoChannel.listenForWhisper('next_question', data => loadQuestion(data.questionIndex, false));
-        echoChannel.listenForWhisper('reveal_answer', () => revealAnswer(false));
-        echoChannel.listenForWhisper('reset_question', () => loadQuestion(currentQIdx, false));
+        // Kontrol kuis resmi diterima dari Event Server yang terotentikasi (Host Only)
+        echoChannel.listen('.QuizControlEvent', data => {
+          if (!data || !data.action) return;
+          if (data.action === 'next_question' && data.payload) {
+            loadQuestion(data.payload.questionIndex, false);
+          } else if (data.action === 'reveal_answer') {
+            revealAnswer(false);
+          } else if (data.action === 'reset_question') {
+            loadQuestion(currentQIdx, false);
+          } else if (data.action === 'quiz_finished') {
+            if (!IS_HOST) showStudentEndGame();
+          }
+        });
+        echoChannel.listenForWhisper('game-ended', onSessionEnd);
+        echoChannel.listen('.GameSessionFinished', onSessionEnd);
       } catch (err) {}
     }
 
     function loadQuestion(index, broadcast = true) {
-      currentQIdx = index % QUIZ_LIST.length;
+      if (autoNextTimeout) {
+        clearTimeout(autoNextTimeout);
+        autoNextTimeout = null;
+      }
+
+      if (index >= QUIZ_LIST.length) {
+        if (IS_HOST) {
+          const hostCounter = document.getElementById('hostQuestionCounter');
+          if (hostCounter) hostCounter.textContent = `🎉 Seluruh Soal Telah Selesai!`;
+        } else {
+          showStudentEndGame();
+        }
+        if (broadcast && IS_HOST) {
+          sendHostControl('quiz_finished', {});
+        }
+        return;
+      }
+
+      currentQIdx = index;
       const q = QUIZ_LIST[currentQIdx];
 
       isQuestionActive = true;
       isRevealed = false;
-      timerValue = q.duration || 20;
+      timerValue = q.duration || 10;
 
       for (let id = 1; id <= 4; id++) {
         teams[id].answeredOption = null;
@@ -937,6 +1211,8 @@
           b.disabled = false;
           b.classList.remove('opacity-40', 'scale-95', 'ring-4', 'ring-emerald-400');
         });
+
+        updateTurnStatusUI();
       }
 
       if (timerInterval) clearInterval(timerInterval);
@@ -956,14 +1232,13 @@
         }
       }, 1000);
 
-      if (broadcast) {
-        if (channel) channel.postMessage({ type: 'NEXT_QUESTION', payload: { questionIndex: currentQIdx } });
-        if (echoChannel) echoChannel.whisper('next_question', { questionIndex: currentQIdx });
+      if (broadcast && IS_HOST) {
+        sendHostControl('next_question', { questionIndex: currentQIdx });
       }
     }
 
     function handleStudentSelectOption(optionIndex) {
-      if (!isQuestionActive) return;
+      if (!isQuestionActive || !isCurrentPlayerTurn()) return;
       sound.init();
       sound.playLock();
 
@@ -989,12 +1264,28 @@
       if (channel) channel.postMessage({ type: 'SUBMIT_ANSWER', payload: payload });
       if (echoChannel) echoChannel.whisper('submit_answer', payload);
 
-      const isCorrect = (optionIndex === QUIZ_LIST[currentQIdx].answer);
       if (ROOM_CODE !== 'DEMO99') {
+        const duration = (QUIZ_LIST[currentQIdx] && QUIZ_LIST[currentQIdx].duration) ? QUIZ_LIST[currentQIdx].duration : 10;
+        const timeSpent = Math.max(0.5, Math.round((duration - timerValue) * 10) / 10);
         fetch(`/game/${ROOM_CODE}/submit-task`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF_TOKEN },
-          body: JSON.stringify({ task_id: `q_${currentQIdx}`, is_correct: isCorrect, points: 100 })
+          body: JSON.stringify({
+            task_id: `q_${currentQIdx}`,
+            option_index: optionIndex,
+            time_taken: timeSpent
+          })
+        }).then(res => res.json()).then(data => {
+          if (data && data.success) {
+            const isCorrect = data.is_correct ?? false;
+            studentAnswers[currentQIdx] = {
+              question: QUIZ_LIST[currentQIdx].question,
+              selectedOption: QUIZ_LIST[currentQIdx].options[optionIndex] || '',
+              correctKey: (data.correct_index !== null && data.correct_index !== undefined && QUIZ_LIST[currentQIdx].options[data.correct_index]) ? QUIZ_LIST[currentQIdx].options[data.correct_index] : '',
+              isCorrect: isCorrect,
+              explanation: data.explanation || ''
+            };
+          }
         }).catch(() => {});
       }
     }
@@ -1023,6 +1314,18 @@
         const answeredCount = Object.values(teams).filter(t => t.answeredOption !== null).length;
         const hostBadge = document.getElementById('hostAnsweredBadge');
         if (hostBadge) hostBadge.textContent = `${answeredCount} / 4 Regu`;
+
+        if (!IS_HOST && payload.teamId === PLAYER_TEAM) {
+          const lockedBanner = document.getElementById('playerLockedBanner');
+          const chosenText = document.getElementById('playerChosenOption');
+          if (lockedBanner) lockedBanner.classList.remove('hidden');
+          if (chosenText) chosenText.textContent = `${payload.studentName || 'Perwakilan'}: Pilihan ${String.fromCharCode(65 + payload.optionIndex)}. Terkunci!`;
+          document.querySelectorAll('#playerButtonsGrid button').forEach((b, idx) => {
+            b.disabled = true;
+            if (idx !== payload.optionIndex) b.classList.add('opacity-40', 'scale-95');
+            else b.classList.add('ring-4', 'ring-emerald-400');
+          });
+        }
 
         if (answeredCount === 4) {
           clearInterval(timerInterval);
@@ -1127,10 +1430,29 @@
         }
       }
 
-      if (broadcast) {
-        if (channel) channel.postMessage({ type: 'REVEAL_ANSWER', payload: {} });
-        if (echoChannel) echoChannel.whisper('reveal_answer', {});
+      if (broadcast && IS_HOST) {
+        sendHostControl('reveal_answer', {});
       }
+
+      // Otomatis pindah ke soal berikutnya setelah pembahasan jawaban (3 detik)
+      if (autoNextTimeout) clearTimeout(autoNextTimeout);
+      autoNextTimeout = setTimeout(() => {
+        if (currentQIdx + 1 < QUIZ_LIST.length) {
+          if (IS_HOST) {
+            loadQuestion(currentQIdx + 1, true);
+          } else if (ROOM_CODE === 'DEMO99') {
+            loadQuestion(currentQIdx + 1, false);
+          }
+        } else {
+          if (IS_HOST) {
+            sendHostControl('quiz_finished', {});
+            const hostCounter = document.getElementById('hostQuestionCounter');
+            if (hostCounter) hostCounter.textContent = `🎉 Seluruh Soal Telah Selesai!`;
+          } else {
+            showStudentEndGame();
+          }
+        }
+      }, 3000);
     }
 
     document.querySelectorAll('#playerButtonsGrid button').forEach(button => {
@@ -1146,9 +1468,8 @@
     const hostResetBtn = document.getElementById('hostResetBtn');
     if (hostResetBtn) hostResetBtn.addEventListener('click', () => {
       sound.init();
-      loadQuestion(currentQIdx, true);
-      if (channel) channel.postMessage({ type: 'RESET_QUESTION', payload: {} });
-      if (echoChannel) echoChannel.whisper('reset_question', {});
+      loadQuestion(currentQIdx, false);
+      if (IS_HOST) sendHostControl('reset_question', {});
     });
 
     const nextQuestionBtn = document.getElementById('nextQuestionBtn');
@@ -1168,6 +1489,8 @@
       loadQuestion(0, false);
     });
   </script>
+  <!-- Student Evaluation & Selesai Modal -->
+  @include('partials.game.student-evaluation-modal')
 </body>
 </html>
 
