@@ -209,14 +209,23 @@ class ReportController extends Controller
         return response()->stream(function () use ($participants, $session) {
             $handle = fopen('php://output', 'w');
 
+            $sanitizeCsvCell = static function (mixed $value): string {
+                $str = (string) $value;
+                if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                    return "'".$str;
+                }
+
+                return $str;
+            };
+
             // UTF-8 BOM untuk Microsoft Excel
             fwrite($handle, "\xEF\xBB\xBF");
 
             // Header informasi kuis
             fputcsv($handle, ['LAPORAN HASIL EVALUASI KUIS SISWA - SMP ISLAM PARUNG']);
             if ($session) {
-                fputcsv($handle, ['Materi Kuis', $session->quiz_title]);
-                fputcsv($handle, ['Kode PIN Sesi', $session->room_code]);
+                fputcsv($handle, ['Materi Kuis', $sanitizeCsvCell($session->quiz_title)]);
+                fputcsv($handle, ['Kode PIN Sesi', $sanitizeCsvCell($session->room_code)]);
                 fputcsv($handle, ['Status Sesi', strtoupper($session->status)]);
                 fputcsv($handle, ['Tanggal Sesi', $session->created_at ? $session->created_at->format('d M Y H:i') : '-']);
             } else {
@@ -249,7 +258,7 @@ class ReportController extends Controller
                 $statusKkm = $scaledScore >= 75 ? 'TUNTAS' : 'REMEDIAL';
                 fputcsv($handle, [
                     $index + 1,
-                    $participant->student_name,
+                    $sanitizeCsvCell($participant->student_name),
                     $participant->score,
                     $scaledScore,
                     $statusKkm,

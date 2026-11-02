@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Lobi Proyektor: PIN {{ $session->room_code }} - SMP Islam Parung</title>
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
+    @include('partials.prevent-back-cache')
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -85,7 +86,7 @@
     <!-- ========================================== -->
     <header class="flex flex-wrap items-center justify-between gap-4 relative z-20 pb-4 border-b border-slate-900/90">
         <div class="flex items-center gap-3 sm:gap-4">
-            <a href="{{ route('dashboard') }}" class="min-h-[46px] min-w-[46px] flex items-center justify-center rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-all shadow-sm active:scale-95" title="Kembali ke Dashboard">
+            <a href="{{ route('game.leave', ['room_code' => $session->room_code]) }}" onclick="event.preventDefault(); window.location.replace(this.href);" class="min-h-[46px] min-w-[46px] flex items-center justify-center rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-all shadow-sm active:scale-95" title="Kembali ke Dashboard">
                 <i data-lucide="arrow-left" class="w-5 h-5" aria-hidden="true"></i>
             </a>
             <div>

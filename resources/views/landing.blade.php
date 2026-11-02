@@ -6,6 +6,7 @@
     <title>Portal Kuis Interaktif - SMP Islam Parung</title>
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
     <link rel="shortcut icon" href="{{ asset('iconlogo.png') }}">
+    @include('partials.prevent-back-cache')
     
     <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -159,10 +160,15 @@
                                     </p>
                                 </div>
                             </div>
-                            <a href="{{ $activeSession->status === 'playing' ? route('game.play', ['room_code' => $activeSession->room_code]) : route('game.waiting', ['room_code' => $activeSession->room_code]) }}" class="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-emerald hover:bg-emerald-600 text-white text-xs font-black transition-all shadow-md active:scale-95">
-                                <span>Lanjut Main</span>
-                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                            </a>
+                            <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                                <a href="{{ $activeSession->status === 'playing' ? route('game.play', ['room_code' => $activeSession->room_code]) : route('game.waiting', ['room_code' => $activeSession->room_code]) }}" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-emerald hover:bg-emerald-600 text-white text-xs font-black transition-all shadow-md active:scale-95">
+                                    <span>Lanjut Main</span>
+                                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                                </a>
+                                <a href="{{ route('game.leave', ['room_code' => $activeSession->room_code]) }}" class="inline-flex items-center justify-center px-3 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-extrabold transition-all shadow-xs active:scale-95" title="Keluar dari Sesi">
+                                    <span>Keluar</span>
+                                </a>
+                            </div>
                         </div>
                     @endif
 

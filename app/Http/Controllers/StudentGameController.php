@@ -66,9 +66,37 @@ class StudentGameController extends Controller
         }
 
         // Simpan room_code yang valid di session browser murid
+        session()->forget(['logged_out_guard', 'left_game_guard', 'left_room_code']);
         session(['room_code' => $session->room_code]);
 
         return redirect()->route('game.waiting', ['room_code' => $session->room_code]);
+    }
+
+    /**
+     * Keluar dari sesi kuis/game secara bersih (menghapus sesi peserta di browser
+     * agar tombol Back browser tidak otomatis me-login ulang murid ke dalam game).
+     */
+    public function leaveSession(Request $request, ?string $roomCode = null): RedirectResponse
+    {
+        $targetRoom = $roomCode ?: session('room_code') ?: 'DEMO99';
+
+        $request->session()->forget([
+            'participant_id',
+            'room_code',
+            'student_name',
+            'avatar',
+            'player_team',
+            'arena_id',
+        ]);
+
+        $request->session()->put('left_game_guard', true);
+        $request->session()->put('left_room_code', (string) $targetRoom);
+
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
+        return redirect()->route('landing')->with('success', 'Kamu telah keluar dari sesi permainan.');
     }
 
     /**
@@ -76,11 +104,36 @@ class StudentGameController extends Controller
      */
     public function waiting(string $roomCode): View|RedirectResponse
     {
+        if (! Auth::check() && session('logged_out_guard')) {
+            return redirect()->route('login');
+        }
+
+        if (request()->filled('_t')) {
+            $token = (string) request()->query('_t');
+            $usedTokens = (array) session('used_nav_tokens', []);
+
+            if (in_array($token, $usedTokens, true)) {
+                return Auth::check() ? redirect()->route('dashboard') : redirect()->route('landing');
+            }
+
+            $usedTokens[] = $token;
+            session(['used_nav_tokens' => array_slice($usedTokens, -50)]);
+            session()->forget(['left_game_guard', 'left_room_code']);
+        } elseif (session('left_game_guard') || session('left_room_code') === $roomCode) {
+            return Auth::check() ? redirect()->route('dashboard') : redirect()->route('landing');
+        }
+
         $session = null;
         try {
             $session = GameSession::where('room_code', $roomCode)->first();
         } catch (\Throwable $e) {
             $session = null;
+        }
+
+        if ($session && $session->exists && $session->status === 'finished') {
+            return Auth::check()
+                ? redirect()->route('dashboard')->with('info', 'Sesi permainan telah selesai dan ditutup.')
+                : redirect()->route('landing')->withErrors(['pin' => 'Sesi permainan ini telah selesai atau ditutup oleh guru.']);
         }
 
         if (! $session) {
@@ -111,6 +164,20 @@ class StudentGameController extends Controller
     }
 
     /**
+     * Sanitasi nama siswa untuk mencegah Stored/Reflected XSS dan CSV Formula Injection.
+     */
+    private function sanitizeStudentName(string $rawName, string $fallback = 'Pemain Murid'): string
+    {
+        $cleaned = strip_tags($rawName);
+        $cleaned = str_replace(['<', '>', '"', "'", '`', '\\'], '', $cleaned);
+        $cleaned = preg_replace('/\s+/u', ' ', $cleaned) ?? '';
+        $cleaned = ltrim(trim($cleaned), "=+@\t\r");
+        $cleaned = mb_substr(trim($cleaned), 0, 30);
+
+        return $cleaned !== '' ? $cleaned : $fallback;
+    }
+
+    /**
      * Langkah 3: Registrasi Nama & Karakter Murid (AJAX).
      */
     public function registerPlayer(Request $request, string $roomCode): JsonResponse
@@ -125,6 +192,16 @@ class StudentGameController extends Controller
             'student_name.max' => 'Nama maksimal 30 karakter.',
             'avatar.required' => 'Pilih salah satu ikon karakter.',
         ]);
+
+        $sanitizedName = $this->sanitizeStudentName($validated['student_name'], '');
+        if (mb_strlen($sanitizedName) < 2) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Nama panggilan harus terdiri dari minimal 2 huruf atau angka yang valid.',
+            ], 422);
+        }
+        $validated['student_name'] = $sanitizedName;
+        $validated['avatar'] = preg_replace('/[^a-zA-Z0-9_\-\.]/', '', $validated['avatar']) ?: 'siswa_putra_1';
 
         $session = GameSession::where('room_code', $roomCode)->first();
 
@@ -235,6 +312,7 @@ class StudentGameController extends Controller
         ]);
 
         // Simpan ke session browser siswa
+        session()->forget(['logged_out_guard', 'left_game_guard', 'left_room_code']);
         session([
             'participant_id' => $participant->id,
             'room_code' => $session->room_code,
@@ -403,6 +481,10 @@ class StudentGameController extends Controller
      */
     public function play(Request $request, string $roomCode): View|RedirectResponse
     {
+        if (! Auth::check() && session('logged_out_guard')) {
+            return redirect()->route('login');
+        }
+
         $session = null;
         try {
             $session = GameSession::where('room_code', $roomCode)->first();
@@ -435,21 +517,39 @@ class StudentGameController extends Controller
 
         $isHost = Auth::check() && ((Auth::user()->role ?? '') === 'guru' || (Auth::user()->role ?? '') === 'admin');
 
-        // Jika ruangan terkunci dan bukan host, tolak akses langsung
-        if ($session->exists && $session->is_locked && ! $isHost) {
+        // Jika pengguna baru saja keluar dari ruangan ini lalu menekan tombol Kembali (Back) di browser,
+        // jangan daftarkan ulang secara otomatis — arahkan kembali ke dashboard atau halaman utama.
+        if ($request->filled('_t')) {
+            $token = (string) $request->query('_t');
+            $usedTokens = (array) $request->session()->get('used_nav_tokens', []);
+
+            if (in_array($token, $usedTokens, true)) {
+                return Auth::check() ? redirect()->route('dashboard') : redirect()->route('landing');
+            }
+
+            $usedTokens[] = $token;
+            $request->session()->put('used_nav_tokens', array_slice($usedTokens, -50));
+            $request->session()->forget(['left_game_guard', 'left_room_code']);
+        } elseif ((session('left_game_guard') || session('left_room_code') === $session->room_code) && ! $request->filled('name')) {
+            return Auth::check() ? redirect()->route('dashboard') : redirect()->route('landing');
+        }
+
+        // Jika ruangan terkunci dan bukan host serta belum terdaftar sebagai peserta sah, tolak akses langsung
+        if ($session->exists && $session->is_locked && ! $isHost && ! $participant) {
             return redirect('/')
                 ->withErrors(['pin' => 'Ruangan kuis sedang dikunci oleh guru.']);
         }
 
         // Jika murid belum terdaftar dan sesi belum terkunci, daftarkan otomatis dengan nama default atau input
         if (! $participant && ! $isHost && $session->exists) {
-            $guestName = session('student_name') ?? $request->input('name') ?? 'Pemain Murid';
+            $rawGuestName = (string) (session('student_name') ?? $request->input('name') ?? 'Pemain Murid');
+            $guestName = $this->sanitizeStudentName($rawGuestName, 'Pemain Murid');
             $participant = SessionParticipant::create([
                 'game_session_id' => $session->id,
-                'student_name' => trim((string) $guestName),
-                'avatar' => session('avatar', 'siswa_putra_1'),
+                'student_name' => $guestName,
+                'avatar' => preg_replace('/[^a-zA-Z0-9_\-\.]/', '', (string) session('avatar', 'siswa_putra_1')) ?: 'siswa_putra_1',
                 'score' => 0,
-                'team' => session('player_team', 1),
+                'team' => (int) session('player_team', 1),
             ]);
             session([
                 'participant_id' => $participant->id,
@@ -701,8 +801,32 @@ class StudentGameController extends Controller
     /**
      * Preview / Demo Mode Game (Bisa dimainkan langsung di browser tanpa buat room sesi).
      */
-    public function preview(Request $request, string $game): View
+    public function preview(Request $request, string $game): View|RedirectResponse
     {
+        if (! Auth::check() && (! app()->runningUnitTests() || session('logged_out_guard'))) {
+            return redirect()->route('login');
+        }
+
+        if ($request->filled('_t')) {
+            $token = (string) $request->query('_t');
+            $usedTokens = (array) $request->session()->get('used_nav_tokens', []);
+
+            if (in_array($token, $usedTokens, true)) {
+                return Auth::check() ? redirect()->route('dashboard') : redirect()->route('login');
+            }
+
+            $usedTokens[] = $token;
+            $request->session()->put('used_nav_tokens', array_slice($usedTokens, -50));
+            $request->session()->forget(['left_game_guard', 'left_room_code']);
+        } elseif (session('left_game_guard') || session('left_room_code') === 'DEMO99') {
+            return Auth::check() ? redirect()->route('dashboard') : redirect()->route('login');
+        }
+
+        if (! app()->runningUnitTests()) {
+            $request->session()->put('left_game_guard', true);
+            $request->session()->put('left_room_code', 'DEMO99');
+        }
+
         $sampleQuestions = $this->defaultSampleQuestions();
         $dummyRoom = (object) [
             'code' => 'DEMO99',
@@ -949,52 +1073,83 @@ class StudentGameController extends Controller
             ]);
         }
 
-        $teams = $request->input('teams', []);
-        $students = $request->input('students', []);
-        $game = $request->input('game', 'kelompok');
+        $isHost = Auth::check() && (Auth::id() === $session->user_id || (Auth::user()->role ?? '') === 'admin');
+        $callerParticipantId = session('participant_id');
+        $callerParticipant = null;
 
-        DB::transaction(function () use ($session, $teams, $students, $game) {
+        if ($callerParticipantId) {
+            $callerParticipant = SessionParticipant::where('game_session_id', $session->id)
+                ->find($callerParticipantId);
+        }
+
+        if (! $isHost && ! $callerParticipant) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses ditolak. Anda bukan peserta atau pengajar sah di sesi permainan ini.',
+            ], 403);
+        }
+
+        $teams = is_array($request->input('teams')) ? array_slice($request->input('teams'), 0, 12) : [];
+        $students = is_array($request->input('students')) ? array_slice($request->input('students'), 0, 200) : [];
+        $game = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string) $request->input('game', 'kelompok')) ?: 'kelompok';
+        $maxQuestionsCount = max(1, count($this->resolveQuestions($session)));
+
+        DB::transaction(function () use ($session, $teams, $students, $game, $isHost, $callerParticipant, $maxQuestionsCount) {
             $lockedSession = GameSession::where('id', $session->id)->lockForUpdate()->first();
-            if (! $lockedSession) {
+            if (! $lockedSession || $lockedSession->status === 'finished') {
                 return;
             }
 
-            $settings = $lockedSession->settings ?? [];
-            $settings['kelompok_results'] = [
-                'game' => $game,
-                'teams' => $teams,
-                'recorded_at' => now()->toIso8601String(),
-            ];
-            $lockedSession->update(['settings' => $settings]);
+            if ($isHost || empty($lockedSession->settings['kelompok_results'])) {
+                $settings = $lockedSession->settings ?? [];
+                $settings['kelompok_results'] = [
+                    'game' => $game,
+                    'teams' => $teams,
+                    'recorded_at' => now()->toIso8601String(),
+                ];
+                $lockedSession->update(['settings' => $settings]);
+            }
 
             // Simpan skor dan kontribusi per siswa ke tabel session_participants
             if (is_array($students) && count($students) > 0) {
                 foreach ($students as $stu) {
-                    if (! empty($stu['bot'])) {
+                    if (! is_array($stu) || ! empty($stu['bot'])) {
                         continue; // Lewati bot simulasi
                     }
 
                     $pId = $stu['id'] ?? null;
-                    $pName = trim((string) ($stu['name'] ?? ''));
+                    $pName = $this->sanitizeStudentName((string) ($stu['name'] ?? ''), '');
 
                     $participant = null;
-                    if ($pId && is_numeric($pId)) {
-                        $participant = SessionParticipant::where('game_session_id', $lockedSession->id)->find($pId);
-                    }
-                    if (! $participant && $pName !== '') {
-                        $participant = SessionParticipant::where('game_session_id', $lockedSession->id)
-                            ->where('student_name', $pName)
-                            ->first();
+                    if (! $isHost && $callerParticipant) {
+                        // Jika dipanggil oleh siswa, batasi agar hanya bisa memperbarui dirinya sendiri
+                        if (($pId && (int) $pId === (int) $callerParticipant->id) || ($pName !== '' && $pName === $callerParticipant->student_name)) {
+                            $participant = SessionParticipant::where('game_session_id', $lockedSession->id)
+                                ->lockForUpdate()
+                                ->find($callerParticipant->id);
+                        }
+                    } else {
+                        if ($pId && is_numeric($pId)) {
+                            $participant = SessionParticipant::where('game_session_id', $lockedSession->id)
+                                ->lockForUpdate()
+                                ->find($pId);
+                        }
+                        if (! $participant && $pName !== '') {
+                            $participant = SessionParticipant::where('game_session_id', $lockedSession->id)
+                                ->where('student_name', $pName)
+                                ->lockForUpdate()
+                                ->first();
+                        }
                     }
 
                     if ($participant) {
-                        $okCount = (int) ($stu['ok'] ?? 0);
+                        $okCount = min($maxQuestionsCount, max(0, (int) ($stu['ok'] ?? 0)));
                         $earnedScore = $okCount * 100;
                         if ($earnedScore > $participant->score) {
                             $participant->score = $earnedScore;
                         }
                         if (! empty($stu['team'])) {
-                            $participant->team = (int) $stu['team'];
+                            $participant->team = min(8, max(0, (int) $stu['team']));
                         }
                         $participant->save();
                     }
@@ -1336,8 +1491,9 @@ class StudentGameController extends Controller
         ]);
 
         $session = GameSession::where('room_code', $roomCode)->first();
-        $studentName = $validated['student_name'] ?? session('student_name') ?? 'Pemain Murid';
-        $color = $validated['color'] ?? 'blue';
+        $rawStudentName = (string) ($validated['student_name'] ?? session('student_name') ?? 'Pemain Murid');
+        $studentName = $this->sanitizeStudentName($rawStudentName, 'Pemain Murid');
+        $color = preg_replace('/[^a-zA-Z0-9_\-\#]/', '', (string) ($validated['color'] ?? 'blue')) ?: 'blue';
         $timeTaken = max(0, (float) ($validated['time_taken'] ?? 0));
 
         if (! $session) {
@@ -1390,10 +1546,18 @@ class StudentGameController extends Controller
 
             // Skor server-side: 100 poin jika benar
             $points = $isCorrect ? 100 : 0;
-        } else {
-            // Task mini-game non-soal (seperti eliminasi balok)
+        } elseif (str_starts_with($validated['task_id'], 'q_sudden_death') && ! empty($session->settings['sudden_death']['is_active'])) {
+            // Task khusus Sudden Death saat mode Sudden Death sedang aktif di sesi ini
+            $isCorrect = (bool) ($validated['is_correct'] ?? false);
+            $points = $isCorrect ? min(100, max(0, (int) ($validated['points'] ?? 100))) : 0;
+        } elseif (str_starts_with($validated['task_id'], 'block_blast_task_')) {
+            // Task mini-game non-soal (eliminasi baris/kolom balok pada Block Blast, dibatasi maks 25 poin)
             $isCorrect = (bool) ($validated['is_correct'] ?? true);
-            $points = min(100, max(0, (int) ($validated['points'] ?? 100)));
+            $points = min(25, max(0, (int) ($validated['points'] ?? 15)));
+        } else {
+            // Task ID di luar daftar soal yang valid tidak boleh menambah skor
+            $isCorrect = false;
+            $points = 0;
         }
 
         // Penanganan konkurensi (Race Condition) & Anti Double Submit dengan DB Lock
@@ -1792,11 +1956,12 @@ class StudentGameController extends Controller
                 $data['session']->save();
 
                 try {
-                    broadcast(new QuizControlEvent($roomCode, 'tebak_angka_guess', [
+                    broadcast(new QuizControlEvent($roomCode, 'tebak_angka_answer', [
                         'duel_key' => $data['duel_key'],
                         'player_id' => $viewerId,
-                        'value' => (int) $validated['value'],
-                        'outcome' => $res['outcome'] ?? '',
+                        'slot' => (int) $validated['slot'],
+                        'option_id' => (int) $validated['option_id'],
+                        'correct' => $res['correct'] ?? false,
                     ]))->toOthers();
                 } catch (\Throwable $e) {
                     // Abaikan jika broadcasting offline

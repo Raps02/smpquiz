@@ -214,6 +214,8 @@ class SessionController extends Controller
             'questions_data' => $questionsData,
         ]);
 
+        $request->session()->forget(['left_game_guard', 'left_room_code']);
+
         if ($currentUser) {
             try {
                 $currentUser->notify(new AppNotification(
@@ -235,11 +237,32 @@ class SessionController extends Controller
     /**
      * Halaman Lobi Layar Proyektor Guru.
      */
-    public function lobby(string $roomCode): View
+    public function lobby(string $roomCode): View|RedirectResponse
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
         $this->authorizeSessionHost($session);
+
+        if ($session->status === 'finished') {
+            return redirect()->route('dashboard')
+                ->with('info', 'Sesi permainan (PIN: '.$session->room_code.') telah selesai dan ditutup.');
+        }
+
+        if (request()->filled('_t')) {
+            $token = (string) request()->query('_t');
+            $usedTokens = (array) session('used_nav_tokens', []);
+
+            if (in_array($token, $usedTokens, true)) {
+                return redirect()->route('dashboard');
+            }
+
+            $usedTokens[] = $token;
+            session(['used_nav_tokens' => array_slice($usedTokens, -50)]);
+            session()->forget(['left_game_guard', 'left_room_code']);
+        } elseif (session('left_game_guard') || session('left_room_code') === $session->room_code) {
+            return redirect()->route('dashboard')
+                ->with('info', 'Sesi permainan (PIN: '.$session->room_code.') telah ditinggalkan.');
+        }
 
         $user = Auth::user();
 
@@ -491,6 +514,7 @@ class SessionController extends Controller
         }
 
         $session->update(['status' => 'playing']);
+        session()->forget(['left_game_guard', 'left_room_code']);
 
         return redirect()->route('game.play', ['room_code' => $session->room_code])
             ->with('info', 'Permainan kuis resmi dimulai!');
@@ -506,6 +530,10 @@ class SessionController extends Controller
         $this->authorizeSessionHost($session);
 
         $session->update(['status' => 'finished']);
+        session([
+            'left_game_guard' => true,
+            'left_room_code' => $roomCode,
+        ]);
 
         try {
             broadcast(new GameSessionFinished($roomCode));

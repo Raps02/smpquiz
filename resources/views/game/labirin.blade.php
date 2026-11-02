@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>🧩 Labirin Kuis - {{ $room->title ?? $room->quiz_title ?? 'Labirin SMP' }} | QuizMaster</title>
+@include('partials.prevent-back-cache')
 @include('partials.broadcasting-config')
 @vite(['resources/js/app.js'])
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1384,7 +1385,27 @@ function answer(i){
   sendProgressUpdate(G.score, gatesOpen);
   if (target.kind === 'gate') {
     const gateIndex = G.gates.indexOf(o);
-    if (gateIndex >= 0) broadcastGateOpened(gateIndex);
+    if (gateIndex >= 0) {
+      broadcastGateOpened(gateIndex);
+      if (!IS_HOST && CFG.roomCode && CFG.roomCode !== 'DEMO99') {
+        fetch(`/game/${encodeURIComponent(CFG.roomCode)}/submit-task`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+          },
+          body: JSON.stringify({
+            task_id: `q_${gateIndex}`,
+            student_name: player?.name || CFG.playerName,
+            option_index: i,
+            is_correct: ok,
+            points: ok ? 100 : 0,
+            time_taken: 10
+          })
+        }).catch(() => {});
+      }
+    }
   }
 
   $('qRow').classList.remove('hidden');

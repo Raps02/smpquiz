@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Masuk Portal Guru - SMP Islam Parung</title>
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
+    @include('partials.prevent-back-cache')
     
     <!-- Google Fonts: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

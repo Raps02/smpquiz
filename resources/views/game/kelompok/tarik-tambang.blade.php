@@ -15,6 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>🪢 Battle Kuis Tarik Tambang - {{ $roomTitle }} (Tug of War) - PIN: {{ $roomCode }} | QuizMaster SMP</title>
+    @include('partials.prevent-back-cache')
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -77,14 +78,20 @@
 
         .hud-top {
             position: absolute;
-            top: {{ !empty($isHost) ? '62px' : '10px' }};
+            top: {{ !empty($isHost) ? '62px' : '14px' }};
             left: 50%;
             transform: translateX(-50%);
             z-index: 10;
             width: 96%;
-            max-width: 1180px;
+            max-width: 1080px;
             padding: 8px 16px;
             pointer-events: auto;
+        }
+
+        @media (max-width: 1366px) {
+            .hud-top {
+                top: 58px;
+            }
         }
 
         .tug-meter-container {

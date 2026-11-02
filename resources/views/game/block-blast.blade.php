@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>🧩 Block Blast (Tactile 3D) - {{ $room->title ?? $room->quiz_title ?? 'Kuis Edukasi SMP' }}</title>
+  @include('partials.prevent-back-cache')
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Plus Jakarta Sans -->
@@ -209,7 +210,7 @@
   <canvas id="particleCanvas"></canvas>
 
   <!-- Top Bar: Scores & Header -->
-  <header class="w-full max-w-sm flex flex-col gap-1.5 pt-1 z-10 flex-shrink-0">
+  <header class="w-full max-w-sm flex flex-col gap-1.5 {{ !empty($isHost) ? 'pt-11 sm:pt-1' : 'pt-1' }} z-10 flex-shrink-0">
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-2">
         <!-- Embossed 3D Jewel Logo Icon -->

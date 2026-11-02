@@ -20,10 +20,21 @@ class ResolveParticipantUser
             $participantId = $request->session()->get('participant_id');
 
             if ($participantId) {
-                $participant = SessionParticipant::find($participantId);
+                $participant = SessionParticipant::with('session')->find($participantId);
 
                 if ($participant) {
-                    $request->setUserResolver(fn () => $participant);
+                    if ($participant->session && $participant->session->status !== 'finished') {
+                        $request->setUserResolver(fn () => $participant);
+                    } else {
+                        $request->session()->forget([
+                            'participant_id',
+                            'room_code',
+                            'student_name',
+                            'avatar',
+                            'player_team',
+                            'arena_id',
+                        ]);
+                    }
                 }
             }
         }

@@ -1114,6 +1114,7 @@
                 this.updateScoreHud();
                 this.updatePillsHud();
                 this.triggerEmote('bintang');
+                this.submitStationTaskToBackend(station.index, selectedIdx, true);
                 this.syncProgressToBackend();
 
                 setTimeout(() => {
@@ -1139,6 +1140,7 @@
 
                 this.updateScoreHud();
                 this.updatePillsHud();
+                this.submitStationTaskToBackend(station.index, selectedIdx, false);
                 this.syncProgressToBackend();
 
                 setTimeout(() => {
@@ -1194,6 +1196,7 @@
             station.isSolved = true;
             this.updateScoreHud();
             this.updatePillsHud();
+            this.submitStationTaskToBackend(station.index, null, false);
             this.syncProgressToBackend();
 
             setTimeout(() => {
@@ -1253,6 +1256,26 @@
             if (victoryDesc) victoryDesc.textContent = 'Bapak/Ibu Guru telah mengakhiri sesi permainan ini. Berikut ringkasan statistik perolehan nilaimu:';
 
             this.triggerVictory(true);
+        }
+
+        submitStationTaskToBackend(stationIdx, selectedIdx, isCorrect) {
+            if (!ROOM_DATA.code || ROOM_DATA.code === 'DEMO99') return;
+            fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/submit-task`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN
+                },
+                body: JSON.stringify({
+                    task_id: `station_${stationIdx}`,
+                    student_name: CURRENT_PLAYER_NAME,
+                    option_index: selectedIdx,
+                    is_correct: isCorrect,
+                    points: isCorrect ? 100 : 0,
+                    time_taken: 10
+                })
+            }).catch(() => {});
         }
 
         syncProgressToBackend() {

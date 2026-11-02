@@ -1,3 +1,8 @@
+@php
+    $sidebarUser = Auth::user() ?? ($user ?? null);
+    $sidebarUserName = $sidebarUser?->name ?? 'Pengajar';
+    $sidebarUserRole = $sidebarUser?->role ?? 'guru';
+@endphp
 <!-- Backdrop Gelap Mobile (Ketuk di luar untuk menutup) -->
 <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden md:hidden transition-opacity duration-300 opacity-0" aria-hidden="true"></div>
 
@@ -104,7 +109,7 @@
             <span>Riwayat Sesi</span>
         </a>
 
-        @if((Auth::user()->role ?? ($user->role ?? '')) === 'admin')
+        @if($sidebarUserRole === 'admin')
             <div class="pt-4 px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center justify-between">
                 <span>Panel Admin</span>
                 <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-extrabold tracking-widest">AKSES KHUSUS</span>
@@ -144,9 +149,9 @@
     <div class="p-4 border-t border-slate-800/80 bg-slate-950/40">
         <div class="flex items-center justify-between gap-3 p-2 rounded-xl bg-slate-800/40 border border-slate-800">
             <div class="flex items-center gap-2.5 min-w-0">
-                <img src="{{ $user->avatar_url ?? ('https://ui-avatars.com/api/?name=' . urlencode($user->name ?? 'Pengajar') . '&background=047857&color=ffffff&bold=true&size=64') }}" alt="{{ $user->name ?? 'Pengajar' }}" class="w-8 h-8 rounded-lg object-cover ring-1 ring-slate-700 shrink-0">
+                <img src="{{ $sidebarUser?->avatar_url ?? ('https://ui-avatars.com/api/?name=' . urlencode($sidebarUserName) . '&background=047857&color=ffffff&bold=true&size=64') }}" alt="{{ $sidebarUserName }}" class="w-8 h-8 rounded-lg object-cover ring-1 ring-slate-700 shrink-0">
                 <div class="truncate">
-                    <p class="text-xs font-bold text-slate-200 truncate">{{ $user->name ?? 'Pengajar' }}</p>
+                    <p class="text-xs font-bold text-slate-200 truncate">{{ $sidebarUserName }}</p>
                     <p class="text-[10px] text-emerald-400 font-medium">Sistem Siap</p>
                 </div>
             </div>

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ruang Tunggu Kuis - SMP Islam Parung</title>
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
+    @include('partials.prevent-back-cache')
     
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -62,6 +63,10 @@
             <div class="px-3 py-1 bg-white border border-slate-200 rounded-full text-xs font-mono font-bold text-slate-700 shadow-sm">
                 PIN: {{ $session->room_code }}
             </div>
+            <a href="{{ route('game.leave', ['room_code' => $session->room_code]) }}" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-full text-xs font-bold text-rose-600 transition flex items-center gap-1 shadow-sm" title="Keluar dari Ruang Tunggu">
+                <i class="bx bx-log-out"></i>
+                <span>Keluar</span>
+            </a>
         </div>
     </header>
 

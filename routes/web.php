@@ -32,12 +32,16 @@ Route::get('/', function () {
 
     if ($roomCode) {
         $activeSession = GameSession::where('room_code', $roomCode)->first();
-        if ($activeSession && $activeSession->status === 'finished') {
+        if (! $activeSession || $activeSession->status === 'finished') {
             $activeSession = null;
-        } elseif ($activeSession && $participantId) {
+            session()->forget(['participant_id', 'room_code', 'student_name', 'avatar', 'player_team', 'arena_id']);
+        } elseif ($participantId) {
             $activeParticipant = SessionParticipant::where('game_session_id', $activeSession->id)
                 ->where('id', $participantId)
                 ->first();
+            if (! $activeParticipant) {
+                session()->forget(['participant_id', 'room_code', 'student_name', 'avatar', 'player_team', 'arena_id']);
+            }
         }
     }
 
@@ -67,13 +71,14 @@ Route::get('/login', function () {
 // Murid hanya butuh scan barcode atau salin kode kuis PIN
 Route::match(['get', 'post'], '/join', [StudentGameController::class, 'join'])->middleware('throttle:game-join')->name('join');
 Route::match(['get', 'post'], '/game/join', [StudentGameController::class, 'join'])->middleware('throttle:game-join')->name('game.join');
+Route::match(['get', 'post'], '/game/leave/{room_code?}', [StudentGameController::class, 'leaveSession'])->name('game.leave');
 Route::get('/game/{room_code}/waiting', [StudentGameController::class, 'waiting'])->name('game.waiting');
-Route::post('/game/{room_code}/register-player', [StudentGameController::class, 'registerPlayer'])->name('game.register_player');
-Route::post('/game/{room_code}/choose-group', [StudentGameController::class, 'chooseGroup'])->name('game.choose_group');
+Route::post('/game/{room_code}/register-player', [StudentGameController::class, 'registerPlayer'])->middleware('throttle:game-actions')->name('game.register_player');
+Route::post('/game/{room_code}/choose-group', [StudentGameController::class, 'chooseGroup'])->middleware('throttle:game-actions')->name('game.choose_group');
 Route::get('/game/{room_code}/status', [StudentGameController::class, 'checkStatus'])->name('game.status');
 Route::get('/game/{room_code}/play', [StudentGameController::class, 'play'])->name('game.play');
 Route::get('/game/preview/{game}', [StudentGameController::class, 'preview'])->name('game.preview');
-Route::post('/game/kelompok/hasil', [StudentGameController::class, 'saveKelompokHasil'])->name('game.kelompok.hasil');
+Route::post('/game/kelompok/hasil', [StudentGameController::class, 'saveKelompokHasil'])->middleware('throttle:game-actions')->name('game.kelompok.hasil');
 Route::post('/game/{room_code}/submit-task', [StudentGameController::class, 'submitTask'])->middleware('throttle:game-actions')->name('game.submit_task');
 Route::match(['get', 'post'], '/game/{room_code}/sync-progress', [StudentGameController::class, 'syncProgress'])->name('game.sync_progress');
 Route::match(['get', 'post'], '/game/{room_code}/progress', [StudentGameController::class, 'syncProgress']);
@@ -148,9 +153,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.mark_all_read');
-
-    Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 });
+
+Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 
 // 6. Panel Administrator (CRUD Mata Pelajaran & Kelola Akun)
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {

@@ -254,6 +254,10 @@
 </style>
 
 <!-- Floating HUD Buttons (Host) -->
+@php
+    $isDemoPreviewHost = ($currentRoomCode === 'DEMO99');
+    $hostLobbyTargetUrl = $isDemoPreviewHost ? route('game.leave', ['room_code' => 'DEMO99']) : route('session.lobby', ['room_code' => $currentRoomCode]);
+@endphp
 <div class="host-hud-bar" id="hostGameHudBar">
     <span class="host-badge-chip">
         👑 Host / Guru
@@ -261,11 +265,11 @@
 
     <button type="button" class="host-hud-btn primary" id="btnHostOpenLeaderboard" title="Lihat Papan Peringkat & Nilai Siswa">
         <span>🏆 Papan Peringkat</span>
-        <span id="hostPlayerCountBadge" style="background:rgba(0,0,0,0.3);padding:1px 6px;border-radius:99px;font-size:10.5px;">...</span>
+        <span id="hostPlayerCountBadge" style="background:rgba(0,0,0,0.3);padding:1px 6px;border-radius:99px;font-size:10.5px;">{{ $isDemoPreviewHost ? 'Preview' : '...' }}</span>
     </button>
 
-    <a href="{{ route('session.lobby', ['room_code' => $currentRoomCode]) }}" class="host-hud-btn lobby" id="btnHostBackToLobby" title="Kembali ke Layar Lobi Proyektor">
-        <span>🏛️ Ke Lobi</span>
+    <a href="{{ $hostLobbyTargetUrl }}" class="host-hud-btn lobby" id="btnHostBackToLobby" title="{{ $isDemoPreviewHost ? 'Kembali ke Katalog Game' : 'Kembali ke Layar Lobi Proyektor' }}">
+        <span>{{ $isDemoPreviewHost ? '🎮 Katalog Game' : '🏛️ Ke Lobi' }}</span>
     </a>
 </div>
 
@@ -345,8 +349,8 @@
                 <button type="button" class="host-hud-btn" id="btnHostRefreshLb" style="font-size:11.5px;">
                     🔄 Segarkan
                 </button>
-                <a href="{{ route('session.lobby', ['room_code' => $currentRoomCode]) }}" class="host-hud-btn lobby" style="font-size:11.5px;">
-                    🏛️ Ke Lobi Proyektor
+                <a href="{{ $hostLobbyTargetUrl }}" class="host-hud-btn lobby" style="font-size:11.5px;">
+                    {{ $isDemoPreviewHost ? '🎮 Katalog Game' : '🏛️ Ke Lobi Proyektor' }}
                 </a>
             </div>
         </div>
@@ -356,6 +360,7 @@
 <script>
     (function () {
         const ROOM_CODE = "{{ $currentRoomCode }}";
+        const IS_DEMO_PREVIEW = {{ $isDemoPreviewHost ? 'true' : 'false' }};
         const btnOpen = document.getElementById('btnHostOpenLeaderboard');
         const btnClose = document.getElementById('btnHostCloseLb');
         const modal = document.getElementById('hostLeaderboardModal');
@@ -367,7 +372,7 @@
             if (!modal) return;
             modal.classList.add('active');
             fetchLeaderboard();
-            if (!pollTimer) {
+            if (!pollTimer && !IS_DEMO_PREVIEW) {
                 pollTimer = setInterval(fetchLeaderboard, 4000);
             }
         }
@@ -382,6 +387,14 @@
         }
 
         async function fetchLeaderboard() {
+            if (IS_DEMO_PREVIEW) {
+                if (countBadge) countBadge.textContent = 'Preview';
+                const tbody = document.getElementById('hostLbTableBody');
+                if (tbody) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:#94a3b8;">Mode Simulasi Preview Aktif — Buat sesi kelas (PIN) untuk merekam papan peringkat siswa secara langsung.</td></tr>';
+                }
+                return;
+            }
             try {
                 const res = await fetch(`/session/${ROOM_CODE}/participants`, {
                     headers: { 'Accept': 'application/json' }

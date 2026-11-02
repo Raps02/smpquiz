@@ -6,8 +6,11 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Notifications\AppNotification;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -36,6 +39,8 @@ class AuthController extends Controller
 
         // Otomatis login akun yang baru dibuat
         Auth::login($user);
+        $request->session()->regenerate();
+        $request->session()->forget(['logged_out_guard', 'left_game_guard', 'left_room_code']);
 
         try {
             $user->notify(new AppNotification(
@@ -79,6 +84,7 @@ class AuthController extends Controller
 
             // Mencegah kerentanan Session Fixation
             $request->session()->regenerate();
+            $request->session()->forget(['logged_out_guard', 'left_game_guard', 'left_room_code']);
 
             return redirect()->intended('dashboard');
         }
@@ -92,13 +98,41 @@ class AuthController extends Controller
     }
 
     // --- PROSES LOGOUT ---
-    public function logout(Request $request)
+    public function logout(Request $request): RedirectResponse
     {
-        Auth::logout();
+        $user = Auth::user();
 
+        Auth::guard('web')->logout();
+
+        if ($user instanceof User) {
+            try {
+                $user->setRememberToken(null);
+                $user->save();
+
+                if (config('session.driver') === 'database') {
+                    DB::table(config('session.table', 'sessions'))
+                        ->where('user_id', $user->id)
+                        ->delete();
+                }
+            } catch (\Throwable $e) {
+                // Abaikan jika gagal membersihkan sesi DB
+            }
+        }
+
+        $request->session()->flush();
         $request->session()->invalidate();
         $request->session()->regenerateToken(); // Hapus token CSRF lama
+        $request->session()->put('logged_out_guard', true);
 
-        return redirect()->route('login')->with('success', 'Anda telah berhasil keluar dari sistem.');
+        $response = redirect()->route('login')
+            ->with('success', 'Anda telah berhasil keluar dari sistem.')
+            ->withCookie(Cookie::forget(Auth::guard('web')->getRecallerName()));
+
+        $response->headers->set('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0');
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', 'Sat, 01 Jan 2000 00:00:00 GMT');
+        $response->headers->set('Clear-Site-Data', '"cache"');
+
+        return $response;
     }
 }

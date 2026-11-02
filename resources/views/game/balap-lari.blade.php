@@ -55,11 +55,15 @@
     <!-- Tombol Kembali Standar -->
     @include('game.partials.game-back-button')
 
+    @if(!empty($isHost))
+        @include('game.partials.host-game-controls')
+    @endif
+
     <!-- Canvas Game Engine -->
     <canvas id="runnerCanvas"></canvas>
 
     <!-- Top HUD Bar -->
-    <div class="fixed top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl pointer-events-none flex items-center justify-between gap-2">
+    <div class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex items-center justify-between gap-2">
         <!-- Runner Identity & Score -->
         <div class="hud-glass px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg pointer-events-auto">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-600 flex items-center justify-center font-black text-slate-950 text-base shadow">
@@ -825,7 +829,7 @@
                     <span class="w-7 h-7 rounded-lg bg-white/10 text-amber-300 font-black flex items-center justify-center shrink-0">${letters[idx]}</span>
                     <span class="flex-1">${opt.teks}</span>
                 `;
-                btn.onclick = () => submitQuizAnswer(opt, btn, q);
+                btn.onclick = () => submitQuizAnswer(opt, btn, q, idx);
                 optionsList.appendChild(btn);
             });
 
@@ -843,14 +847,40 @@
             }, 1000);
         }
 
-        function submitQuizAnswer(selectedOpt, btnEl, q) {
+        function syncTaskToServer(questionIdx, chosenIdx, isCorrect) {
+            if (!ROOM_CODE || ROOM_CODE === 'DEMO99') return;
+            fetch(`/game/${encodeURIComponent(ROOM_CODE)}/submit-task`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN
+                },
+                body: JSON.stringify({
+                    task_id: `q_${questionIdx}`,
+                    student_name: PLAYER_NAME,
+                    option_index: chosenIdx >= 0 ? chosenIdx : null,
+                    is_correct: isCorrect,
+                    points: isCorrect ? 100 : 0,
+                    time_taken: Math.max(1, 20 - quizTimeRemaining)
+                })
+            }).catch(() => {});
+        }
+
+        function submitQuizAnswer(selectedOpt, btnEl, q, chosenIdx = 0) {
             clearInterval(quizTimerInterval);
             const isCorrect = !!selectedOpt.benar;
+            if (currentStation) {
+                syncTaskToServer(currentStation.index, chosenIdx, isCorrect);
+            }
             handleEvaluationResult(isCorrect, btnEl, q);
         }
 
         function handleAnswerTimeout(q) {
             // Waktu habis -> lolosin tanpa nilai (+0 poin)
+            if (currentStation) {
+                syncTaskToServer(currentStation.index, -1, false);
+            }
             handleEvaluationResult(false, null, q, true);
         }
 

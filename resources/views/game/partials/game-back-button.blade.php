@@ -8,6 +8,15 @@
         font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     }
 
+    .qm-game-exit-hud.is-inline {
+        position: static;
+        top: auto;
+        left: auto;
+        z-index: 20;
+        display: inline-flex;
+        align-items: center;
+    }
+
     .qm-btn-game-exit {
         display: inline-flex;
         align-items: center;
@@ -183,7 +192,7 @@
     }
 </style>
 
-<div class="qm-game-exit-hud" id="qmGameExitHud">
+<div class="qm-game-exit-hud {{ !empty($inlineHud) ? 'is-inline' : '' }}" id="qmGameExitHud" data-inline="{{ !empty($inlineHud) ? '1' : '0' }}">
     <button type="button" class="qm-btn-game-exit" id="qmBtnOpenExitModal" title="{{ !empty($isHost) ? 'Kembali ke Monitor Guru' : 'Keluar Game ke Dashboard' }}">
         <i class="bi {{ !empty($isHost) ? 'bi-display text-primary' : 'bi-door-open-fill text-danger' }}"></i>
         <span>{{ !empty($isHost) ? 'Ke Monitor Guru' : 'Kembali / Keluar' }}</span>
@@ -204,12 +213,16 @@
             <button type="button" class="qm-btn-cancel" id="qmBtnCancelExit">
                 Lanjut Main
             </button>
-            @if(!empty($isHost) && (!empty($room?->code) || !empty($room?->room_code)))
-                <a href="{{ route('game.teacher-monitor', $room->code ?? $room->room_code) }}" class="qm-btn-confirm" id="qmBtnConfirmExit" style="background:#4F46E5;">
+            @php
+                $exitRoomCode = $room->code ?? $room->room_code ?? ($room_code ?? 'DEMO99');
+                $isRealHostSession = !empty($isHost) && !empty($exitRoomCode) && $exitRoomCode !== 'DEMO99';
+            @endphp
+            @if($isRealHostSession)
+                <a href="{{ route('game.teacher-monitor', $exitRoomCode) }}" class="qm-btn-confirm" id="qmBtnConfirmExit" style="background:#4F46E5;">
                     <i class="bi bi-display"></i> Ke Monitor Guru
                 </a>
             @else
-                <a href="{{ route('dashboard') }}" class="qm-btn-confirm" id="qmBtnConfirmExit">
+                <a href="{{ route('game.leave', ['room_code' => $exitRoomCode ?: 'DEMO99']) }}" class="qm-btn-confirm" id="qmBtnConfirmExit">
                     <i class="bi bi-box-arrow-right"></i> Ya, Keluar
                 </a>
             @endif
@@ -217,6 +230,7 @@
     </div>
 </div>
 
+@include('partials.prevent-back-cache')
 <script>
     (function () {
         function initExitModal() {
@@ -224,11 +238,21 @@
             var modal = document.getElementById('qmExitModalBackdrop');
             var btnOpen = document.getElementById('qmBtnOpenExitModal');
             var btnCancel = document.getElementById('qmBtnCancelExit');
+            var btnConfirm = document.getElementById('qmBtnConfirmExit');
 
             if (!modal || !btnOpen) return;
 
-            // Pastikan elemen berada langsung di bawah body agar tidak terpotong styling container game
-            if (hud && hud.parentElement !== document.body) {
+            if (btnConfirm) {
+                btnConfirm.addEventListener('click', function (e) {
+                    if (this.href) {
+                        e.preventDefault();
+                        window.location.replace(this.href);
+                    }
+                });
+            }
+
+            // Pastikan elemen berada langsung di bawah body agar tidak terpotong styling container game (kecuali mode inline di dalam header)
+            if (hud && hud.getAttribute('data-inline') !== '1' && hud.parentElement !== document.body) {
                 document.body.appendChild(hud);
             }
             if (modal && modal.parentElement !== document.body) {

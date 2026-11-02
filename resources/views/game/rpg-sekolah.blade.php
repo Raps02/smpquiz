@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>🏫 Petualangan Sekolah 2D (School Quest RPG) - {{ $room->title ?? $room->quiz_title ?? 'SMP' }} | QuizMaster</title>
+    @include('partials.prevent-back-cache')
     @include('partials.broadcasting-config')
     @vite(['resources/js/app.js'])
 
@@ -146,7 +147,7 @@
     <canvas id="rpgCanvas"></canvas>
 
     <!-- 2. Modern Floating HUD -->
-    <div id="gameHud" class="fixed inset-0 pointer-events-none z-10 p-3 sm:p-4 flex flex-col justify-between">
+    <div id="gameHud" class="fixed inset-0 pointer-events-none z-10 p-3 sm:p-4 {{ !empty($isHost) ? 'pt-14 md:pt-4' : '' }} flex flex-col justify-between">
         
         <!-- Top Bar: Profil Siswa, Lokasi Ruangan, Utility & Status Kuis (Tertata Rapi Tanpa Tumpang Tindih) -->
         <div class="flex items-start justify-between gap-3 w-full">

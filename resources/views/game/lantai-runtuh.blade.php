@@ -59,11 +59,15 @@
     <!-- Tombol Kembali Standar -->
     @include('game.partials.game-back-button')
 
+    @if(!empty($isHost))
+        @include('game.partials.host-game-controls')
+    @endif
+
     <!-- Canvas Arena Lantai Runtuh -->
     <canvas id="arenaCanvas"></canvas>
 
     <!-- Top HUD Bar: Countdown & Info Ronde -->
-    <div class="fixed top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl pointer-events-none flex flex-col items-center gap-2">
+    <div class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex flex-col items-center gap-2">
         <div class="w-full flex items-center justify-between gap-2">
             <!-- Player Status & Round Info -->
             <div class="hud-glass px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg pointer-events-auto">
@@ -566,6 +570,25 @@
             state.collapsedZones = [0, 1, 2, 3].filter(i => i !== correctZoneIdx);
 
             const isPlayerInCorrectZone = (state.player.zone === correctZoneIdx);
+
+            if (ROOM_CODE && ROOM_CODE !== 'DEMO99') {
+                fetch(`/game/${encodeURIComponent(ROOM_CODE)}/submit-task`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': CSRF_TOKEN
+                    },
+                    body: JSON.stringify({
+                        task_id: `q_${state.roundIdx}`,
+                        student_name: PLAYER_NAME,
+                        option_index: state.player.zone >= 0 ? state.player.zone : null,
+                        is_correct: isPlayerInCorrectZone,
+                        points: isPlayerInCorrectZone ? 100 : 0,
+                        time_taken: 15
+                    })
+                }).catch(() => {});
+            }
 
             // Catat jawaban untuk review pedagogis lengkap di akhir game
             const chosenZone = state.player.zone >= 0 ? ZONES[state.player.zone].code : 'Tengah';

@@ -6,6 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') - Portal Kuis SMP Islam Parung</title>
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
+    @include('partials.prevent-back-cache')
 
     @include('partials.broadcasting-config')
     @vite(['resources/js/app.js'])

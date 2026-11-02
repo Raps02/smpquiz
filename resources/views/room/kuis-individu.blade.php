@@ -6,6 +6,7 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>Arena Kuis Individu: Top 5 On Stage - PIN {{ $room_code ?? 'DEMO99' }} - SMP Islam Parung</title>
   <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
+  @include('partials.prevent-back-cache')
   @include('partials.broadcasting-config')
   @vite(['resources/js/app.js'])
 
@@ -219,8 +220,12 @@
         <span>🏛️ Ke Lobi</span>
       </a>
       @endif
-      <a href="{{ route('dashboard') }}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
+      <a href="{{ route('game.leave', ['room_code' => $room_code ?? 'DEMO99']) }}" onclick="event.preventDefault(); window.location.replace(this.href);" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
         Dashboard
+      </a>
+      @else
+      <a href="{{ route('game.leave', ['room_code' => $room_code ?? 'DEMO99']) }}" onclick="event.preventDefault(); window.location.replace(this.href);" class="px-2.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-500 border border-rose-500 text-white text-xs font-bold transition">
+        Keluar
       </a>
       @endif
     </div>

@@ -30,6 +30,20 @@ class SecurityHeaders
         // Proteksi dasar filter XSS browser legacy
         $response->headers->set('X-XSS-Protection', '1; mode=block');
 
+        // Cegah browser & reverse-proxy (hosting) menyimpan cache halaman dinamis / sesi login
+        // sehingga klik tombol Kembali (Back button / bfcache) setelah keluar tidak me-restore sesi.
+        $contentType = (string) $response->headers->get('Content-Type', '');
+        $isStaticMedia = str_starts_with($contentType, 'image/')
+            || str_starts_with($contentType, 'audio/')
+            || str_starts_with($contentType, 'video/')
+            || str_starts_with($contentType, 'font/');
+
+        if (! $isStaticMedia && ! $response->headers->has('Content-Disposition')) {
+            $response->headers->set('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0');
+            $response->headers->set('Pragma', 'no-cache');
+            $response->headers->set('Expires', 'Sat, 01 Jan 2000 00:00:00 GMT');
+        }
+
         return $response;
     }
 }

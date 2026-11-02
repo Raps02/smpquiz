@@ -14,6 +14,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>🧩 Kepingan Kata - {{ $roomTitle }} | QuizMaster</title>
+@include('partials.prevent-back-cache')
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ asset('asset-kelompok-games/shared/style.css') }}">
 <style>
@@ -232,7 +233,7 @@
     teamSize: {{ $teamSize }},
     bots: {{ ($roomCode ?? '') === 'DEMO99' ? 'true' : (request('bots') === '1' || request('bots') === 'true' ? 'true' : 'false') }},
     assetBase: "{{ asset('asset-kelompok-games/assets') }}/",
-    lobbyUrl: "{{ route('dashboard') }}",
+    lobbyUrl: "{{ route('game.leave', ['room_code' => $roomCode ?: 'DEMO99']) }}",
     questions: @json($questions ?? []),
     onFinish: function(hasil) {
       const csrfMeta = document.querySelector('meta[name=csrf-token]');

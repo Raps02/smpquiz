@@ -105,8 +105,12 @@
     <!-- Tombol Navigasi Standard -->
     @include('game.partials.game-back-button')
 
+    @if(!empty($isHost))
+        @include('game.partials.host-game-controls')
+    @endif
+
     <!-- Top Navigation HUD -->
-    <header class="w-full max-w-5xl mx-auto px-4 pt-3 flex items-center justify-between gap-3 z-20">
+    <header class="w-full max-w-4xl mx-auto px-4 pt-14 xl:pt-3 flex items-center justify-between gap-3 z-20">
         <!-- Player Info -->
         <div class="hud-glass px-3.5 py-1.5 rounded-2xl flex items-center gap-2.5 shadow-md">
             <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center font-black text-slate-950 text-sm shadow">
@@ -260,9 +264,9 @@
                 <a href="{{ route('game.preview', 'tebak_angka') }}" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
                     Main Lagi
                 </a>
-                <button type="button" onclick="window.history.back()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition shadow-md">
+                <a href="{{ route('game.leave', ['room_code' => $room->code ?? $room->room_code ?? 'DEMO99']) }}" onclick="event.preventDefault(); window.location.replace(this.href);" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition shadow-md inline-flex items-center justify-center">
                     Selesai & Keluar
-                </button>
+                </a>
             </div>
         </div>
     </div>

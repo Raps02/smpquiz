@@ -31,7 +31,7 @@
     teamSize: {{ $teamSize }},
     bots: {{ ($roomCode ?? '') === 'DEMO99' ? 'true' : (request('bots') === '1' || request('bots') === 'true' ? 'true' : 'false') }},
     assetBase: "{{ asset('asset-kelompok-games/assets') }}/",
-    lobbyUrl: "{{ route('dashboard') }}",
+    lobbyUrl: "{{ route('game.leave', ['room_code' => $roomCode ?: 'DEMO99']) }}",
     questions: @json($questions ?? []),
     onFinish: function(hasil) {
       const csrfMeta = document.querySelector('meta[name=csrf-token]');

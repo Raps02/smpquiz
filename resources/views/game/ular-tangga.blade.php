@@ -163,11 +163,12 @@
             }
         }
 
-        @media (max-width: 640px) {
+        @media (max-width: 1279px) {
             header.top-hud-header {
-                padding-left: 12px !important;
-                padding-right: 12px !important;
+                padding-left: 16px !important;
+                padding-right: 16px !important;
                 margin-top: 52px;
+                justify-content: center;
                 flex-wrap: wrap;
             }
         }
@@ -184,8 +185,8 @@
     @endif
 
     <!-- Top Navigation HUD -->
-    <header class="top-hud-header w-full max-w-[1560px] px-4 pt-2.5 pb-1 z-20 flex items-center justify-between gap-3 pointer-events-none" style="padding-left: 175px; @if(!empty($isHost)) padding-right: 390px; @endif">
-        <div class="flex items-center gap-2.5 pointer-events-auto">
+    <header class="top-hud-header w-full max-w-[1560px] px-4 pt-2.5 pb-1 z-20 flex items-center justify-between gap-3 pointer-events-none" style="padding-left: 185px; @if(!empty($isHost)) padding-right: 430px; @endif">
+        <div class="flex items-center gap-2.5 pointer-events-auto flex-wrap">
             <!-- Profil Murid -->
             <div class="glass-panel px-3 py-1.5 rounded-2xl flex items-center gap-2.5 shadow-lg border border-slate-700/70">
                 <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center font-black text-white text-sm shadow">
@@ -207,25 +208,15 @@
             </div>
 
             <!-- Progres Task Soal -->
-            <div class="glass-panel px-3 py-1.5 rounded-2xl hidden sm:flex items-center gap-2.5 shadow-lg border border-slate-700/70">
+            <div class="glass-panel px-3 py-1.5 rounded-2xl flex items-center gap-2.5 shadow-lg border border-slate-700/70">
                 <div class="text-center">
                     <div class="text-[9px] uppercase font-bold text-slate-400">Target Soal</div>
                     <div id="hudTaskProgressText" class="text-xs font-black text-sky-300 font-mono">0 / 0 Soal</div>
                 </div>
-                <div class="w-20 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                <div class="w-16 sm:w-20 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
                     <div id="hudTaskProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
                 </div>
             </div>
-
-            <!-- Tombol Suara & Aturan: Diletakkan bersama profil murid agar tidak nabrak menu Host di kanan -->
-            <button id="toggleSoundBtn" class="glass-panel px-2.5 py-1.5 rounded-xl hover:bg-slate-800 active:scale-95 transition text-xs font-bold text-slate-300 flex items-center gap-1.5 border border-slate-700/70">
-                <span id="soundIcon">🔊</span>
-                <span class="hidden md:inline text-[11px]">Suara</span>
-            </button>
-            <button id="openRulesBtn" class="glass-panel px-2.5 py-1.5 rounded-xl hover:bg-slate-800 active:scale-95 transition text-xs font-bold text-amber-300 flex items-center gap-1.5 border border-slate-700/70">
-                <span>📖</span>
-                <span class="hidden md:inline text-[11px]">Aturan</span>
-            </button>
         </div>
     </header>
 
@@ -239,15 +230,24 @@
 
         <!-- Panel Interaksi: Dadu & Papan Kontrol -->
         <aside class="game-sidebar">
-            <!-- Header Status Giliran -->
-            <div class="flex items-center justify-between pb-2 border-b border-slate-700/70">
-                <div class="flex items-center gap-2">
-                    <span id="turnDotIndicator" class="w-3.5 h-3.5 rounded-full bg-emerald-400 glow-active inline-block"></span>
-                    <span id="turnPlayerName" class="font-extrabold text-sm text-white">{{ $pName }}</span>
+            <!-- Header Status Giliran & Kontrol Audio/Aturan -->
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-700/70">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="turnDotIndicator" class="w-3 h-3 rounded-full bg-emerald-400 glow-active inline-block shrink-0"></span>
+                    <span id="turnPlayerName" class="font-extrabold text-sm text-white truncate">{{ $pName }}</span>
                 </div>
-                <span id="gameRoundBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">
-                    Langkah: #<span id="stepCounter">0</span>
-                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="toggleSoundBtn" type="button" title="Suara Efek" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-[11px] font-bold text-slate-200 flex items-center gap-1 border border-slate-700">
+                        <span id="soundIcon">🔊</span>
+                    </button>
+                    <button id="openRulesBtn" type="button" title="Aturan Main" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-[11px] font-bold text-amber-300 flex items-center gap-1 border border-slate-700">
+                        <span>📖</span>
+                        <span>Aturan</span>
+                    </button>
+                    <span id="gameRoundBadge" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+                        #<span id="stepCounter">0</span>
+                    </span>
+                </div>
             </div>
 
             <!-- Area Lempar Dadu -->

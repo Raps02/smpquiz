@@ -125,10 +125,19 @@
     </style>
 </head>
 <body class="flex flex-col min-h-screen">
+    @if(!empty($isHost))
+        <style>
+            #hostGameHudBar {
+                top: 66px !important;
+            }
+        </style>
+        @include('game.partials.host-game-controls')
+    @endif
+
     <!-- Top HUD Bar -->
     <header class="hud-glass sticky top-0 z-40 px-3 sm:px-6 py-2.5 flex items-center justify-between border-b border-white/10 shadow-lg">
         <div class="flex items-center gap-2 sm:gap-3">
-            @include('game.partials.game-back-button')
+            @include('game.partials.game-back-button', ['inlineHud' => true])
 
             <div class="flex flex-col">
                 <div class="flex items-center gap-2">

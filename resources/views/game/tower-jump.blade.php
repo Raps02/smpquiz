@@ -49,11 +49,15 @@
     <!-- Tombol Kembali Standar -->
     @include('game.partials.game-back-button')
 
+    @if(!empty($isHost))
+        @include('game.partials.host-game-controls')
+    @endif
+
     <!-- Canvas Game Engine -->
     <canvas id="towerCanvas"></canvas>
 
     <!-- Top HUD Bar: Score, Height & Book Progress -->
-    <div class="fixed top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl pointer-events-none flex items-center justify-between gap-2">
+    <div class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex items-center justify-between gap-2">
         <!-- Player & Score Badge -->
         <div class="hud-glass px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg pointer-events-auto">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-400 to-sky-500 flex items-center justify-center font-black text-slate-950 text-base shadow">
@@ -927,7 +931,7 @@
                     <span class="w-7 h-7 rounded-lg bg-white/10 text-amber-300 font-black flex items-center justify-center shrink-0">${letters[idx]}</span>
                     <span class="flex-1">${opt.teks}</span>
                 `;
-                btn.onclick = () => submitAnswer(opt, btn, q);
+                btn.onclick = () => submitAnswer(opt, btn, q, idx);
                 optionsList.appendChild(btn);
             });
 
@@ -940,14 +944,40 @@
                 document.getElementById('modalTimer').textContent = timeLeft;
                 if (timeLeft <= 0) {
                     clearInterval(timerInterval);
+                    if (activeBook) {
+                        syncTowerTask(activeBook.index, -1, false);
+                    }
                     evaluateResult(false, null, q, true);
                 }
             }, 1000);
         }
 
-        function submitAnswer(opt, btn, q) {
+        function syncTowerTask(questionIdx, chosenIdx, isCorrect) {
+            if (!ROOM_CODE || ROOM_CODE === 'DEMO99') return;
+            fetch(`/game/${encodeURIComponent(ROOM_CODE)}/submit-task`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN
+                },
+                body: JSON.stringify({
+                    task_id: `q_${questionIdx}`,
+                    student_name: PLAYER_NAME,
+                    option_index: chosenIdx >= 0 ? chosenIdx : null,
+                    is_correct: isCorrect,
+                    points: isCorrect ? 100 : 0,
+                    time_taken: Math.max(1, 20 - timeLeft)
+                })
+            }).catch(() => {});
+        }
+
+        function submitAnswer(opt, btn, q, chosenIdx = 0) {
             clearInterval(timerInterval);
             const isCorrect = !!opt.benar;
+            if (activeBook) {
+                syncTowerTask(activeBook.index, chosenIdx, isCorrect);
+            }
             evaluateResult(isCorrect, btn, q);
         }
 

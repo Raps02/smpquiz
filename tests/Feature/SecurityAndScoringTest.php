@@ -425,4 +425,269 @@ class SecurityAndScoringTest extends TestCase
             'subject_id' => $pendingSubject->id,
         ]);
     }
+
+    public function test_logout_invalidates_session_clears_remember_token_and_prevents_cached_back_navigation(): void
+    {
+        $this->teacher1->setRememberToken('initial_remember_token_12345');
+        $this->teacher1->save();
+
+        // 1. Guru mengakses dashboard & lobi sesi: pastikan header anti-cache terkirim
+        $dashResponse = $this->actingAs($this->teacher1)->get(route('dashboard'));
+        $dashResponse->assertStatus(200);
+        $this->assertStringContainsString('no-store', (string) $dashResponse->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-cache', (string) $dashResponse->headers->get('Cache-Control'));
+
+        // 2. Guru melakukan logout
+        $logoutResponse = $this->actingAs($this->teacher1)->post(route('logout'));
+        $logoutResponse->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Pastikan remember_token lama di database sudah dihapus/dirotasi
+        $this->teacher1->refresh();
+        $this->assertEmpty($this->teacher1->remember_token);
+        $this->assertNotSame('initial_remember_token_12345', $this->teacher1->getRememberToken());
+
+        // 3. Simulasikan klik tombol Back / akses kembali rute terproteksi setelah logout
+        $backDash = $this->get(route('dashboard'));
+        $backDash->assertRedirect(route('login'));
+
+        $backLobby = $this->get(route('session.lobby', ['room_code' => $this->session->room_code]));
+        $backLobby->assertRedirect(route('login'));
+    }
+
+    public function test_student_leave_session_clears_participant_and_blocks_back_button_auto_rejoin(): void
+    {
+        $this->session->update(['status' => 'playing']);
+
+        $participant = SessionParticipant::create([
+            'game_session_id' => $this->session->id,
+            'student_name' => 'Rina Permata',
+            'avatar' => 'avatar_cewe_1',
+            'score' => 100,
+        ]);
+
+        // Siswa keluar dari sesi permainan
+        $leaveResponse = $this->withSession([
+            'participant_id' => $participant->id,
+            'room_code' => $this->session->room_code,
+            'student_name' => $participant->student_name,
+        ])->get(route('game.leave', ['room_code' => $this->session->room_code]));
+
+        $leaveResponse->assertRedirect(route('landing'));
+        $leaveResponse->assertSessionMissing('participant_id');
+        $leaveResponse->assertSessionMissing('room_code');
+        $leaveResponse->assertSessionHas('left_room_code', $this->session->room_code);
+
+        // Jika siswa menekan tombol Back di browser ke /game/{room_code}/play, tidak boleh otomatis login ulang
+        $backPlayResponse = $this->withSession([
+            'left_room_code' => $this->session->room_code,
+        ])->get(route('game.play', ['room_code' => $this->session->room_code]));
+
+        $backPlayResponse->assertRedirect(route('landing'));
+        $this->assertEquals(1, SessionParticipant::where('game_session_id', $this->session->id)->count());
+    }
+
+    public function test_locked_session_allows_registered_participants_to_play_while_blocking_strangers(): void
+    {
+        $participant = SessionParticipant::create([
+            'game_session_id' => $this->session->id,
+            'student_name' => 'Dedi Kurniawan',
+            'avatar' => 'avatar_cowo_1',
+            'score' => 0,
+        ]);
+
+        $this->session->update([
+            'status' => 'playing',
+            'is_locked' => true,
+        ]);
+
+        // Peserta yang sudah terdaftar di lobi tetap bisa masuk ke halaman bermain saat ruangan dikunci
+        $registeredPlay = $this->withSession([
+            'participant_id' => $participant->id,
+            'room_code' => $this->session->room_code,
+        ])->get(route('game.play', ['room_code' => $this->session->room_code]));
+        $registeredPlay->assertStatus(200);
+
+        // Pengunjung baru yang belum terdaftar ditolak karena ruangan terkunci
+        $this->flushSession();
+        $strangerPlay = $this->get(route('game.play', ['room_code' => $this->session->room_code]));
+        $strangerPlay->assertRedirect('/');
+        $strangerPlay->assertSessionHasErrors('pin');
+    }
+
+    public function test_save_kelompok_hasil_requires_membership_and_caps_score_tampering(): void
+    {
+        $studentA = SessionParticipant::create([
+            'game_session_id' => $this->session->id,
+            'student_name' => 'Siswa A',
+            'score' => 0,
+            'team' => 1,
+        ]);
+
+        $studentB = SessionParticipant::create([
+            'game_session_id' => $this->session->id,
+            'student_name' => 'Siswa B',
+            'score' => 0,
+            'team' => 2,
+        ]);
+
+        // 1. Pihak luar tanpa sesi ditolak (403)
+        $unauthRes = $this->postJson(route('game.kelompok.hasil'), [
+            'room' => $this->session->room_code,
+            'students' => [
+                ['id' => $studentA->id, 'name' => 'Siswa A', 'ok' => 99999],
+            ],
+        ]);
+        $unauthRes->assertStatus(403);
+        $this->assertEquals(0, $studentA->fresh()->score);
+
+        // 2. Siswa A hanya boleh mengupdate dirinya sendiri dan jumlah 'ok' dibatasi jumlah soal sesi (2 soal = maks 200 poin)
+        $studentRes = $this->withSession([
+            'participant_id' => $studentA->id,
+            'room_code' => $this->session->room_code,
+        ])->postJson(route('game.kelompok.hasil'), [
+            'room' => $this->session->room_code,
+            'students' => [
+                ['id' => $studentA->id, 'name' => 'Siswa A', 'ok' => 99999],
+                ['id' => $studentB->id, 'name' => 'Siswa B', 'ok' => 99999],
+            ],
+        ]);
+        $studentRes->assertStatus(200);
+        $this->assertEquals(200, $studentA->fresh()->score);
+        $this->assertEquals(0, $studentB->fresh()->score);
+    }
+
+    public function test_submit_task_rejects_unknown_non_question_task_id_from_farming_points(): void
+    {
+        $participant = SessionParticipant::create([
+            'game_session_id' => $this->session->id,
+            'student_name' => 'Siswa Jujur',
+            'score' => 0,
+        ]);
+
+        $response = $this->withSession([
+            'participant_id' => $participant->id,
+            'room_code' => $this->session->room_code,
+        ])->postJson("/game/{$this->session->room_code}/submit-task", [
+            'task_id' => 'arbitrary_fake_task_999',
+            'is_correct' => true,
+            'points' => 100,
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson(['points' => 0, 'is_correct' => false]);
+        $this->assertEquals(0, $participant->fresh()->score);
+    }
+
+    public function test_register_player_sanitizes_xss_and_formula_injection_in_student_name(): void
+    {
+        $response = $this->postJson(route('game.register_player', $this->session->room_code), [
+            'student_name' => '=+<script>Budi</script>',
+            'avatar' => 'siswa_putra_1',
+        ]);
+
+        $response->assertStatus(200);
+        $participant = SessionParticipant::where('game_session_id', $this->session->id)->first();
+        $this->assertNotNull($participant);
+        $this->assertEquals('Budi', $participant->student_name);
+    }
+
+    public function test_report_export_prevents_csv_formula_injection(): void
+    {
+        SessionParticipant::create([
+            'game_session_id' => $this->session->id,
+            'student_name' => '=CMD|\' /C calc\'!A0',
+            'score' => 100,
+        ]);
+
+        $response = $this->actingAs($this->teacher1)->get(route('reports.export', [
+            'session_id' => $this->session->id,
+        ]));
+
+        $response->assertStatus(200);
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString("'=CMD|' /C calc'!A0", $csv);
+    }
+
+    public function test_after_logout_back_button_cannot_access_games_demo_games_or_session_rooms(): void
+    {
+        $logoutResponse = $this->actingAs($this->teacher1)->post(route('logout'));
+        $logoutResponse->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Kembali ke /games harus diarahkan ke /masuk
+        $this->get(route('games.index'))->assertRedirect(route('login'));
+
+        // Kembali ke demo games (/game/preview/...) setelah logout harus diarahkan ke /masuk
+        $this->get(route('game.preview', ['game' => 'ular_tangga']))->assertRedirect(route('login'));
+
+        // Kembali ke lobi sesi (/session/{room_code}/lobby) harus diarahkan ke /masuk
+        $this->get(route('session.lobby', ['room_code' => $this->session->room_code]))->assertRedirect(route('login'));
+
+        // Kembali ke ruang main (/game/{room_code}/play) atau waiting (/game/{room_code}/waiting) harus diarahkan ke /masuk
+        $this->get(route('game.play', ['room_code' => $this->session->room_code]))->assertRedirect(route('login'));
+        $this->get(route('game.waiting', ['room_code' => $this->session->room_code]))->assertRedirect(route('login'));
+    }
+
+    public function test_after_leaving_or_closing_session_and_demo_game_back_button_redirects_to_dashboard(): void
+    {
+        // 1. Guru keluar dari demo game (DEMO99) lalu menekan Back ke /game/preview/ular_tangga
+        $leaveDemo = $this->actingAs($this->teacher1)->get(route('game.leave', ['room_code' => 'DEMO99']));
+        $leaveDemo->assertRedirect(route('dashboard'));
+
+        $this->actingAs($this->teacher1)
+            ->get(route('game.preview', ['game' => 'ular_tangga']))
+            ->assertRedirect(route('dashboard'));
+
+        // 2. Guru keluar dari lobi sesi via game.leave lalu menekan Back ke /session/{room_code}/lobby atau /game/{room_code}/play
+        $leaveRoom = $this->actingAs($this->teacher1)->get(route('game.leave', ['room_code' => $this->session->room_code]));
+        $leaveRoom->assertRedirect(route('dashboard'));
+
+        $this->actingAs($this->teacher1)
+            ->get(route('session.lobby', ['room_code' => $this->session->room_code]))
+            ->assertRedirect(route('dashboard'));
+
+        $this->actingAs($this->teacher1)
+            ->get(route('game.play', ['room_code' => $this->session->room_code]))
+            ->assertRedirect(route('dashboard'));
+
+        // 3. Guru menutup sesi via session.close lalu menekan Back ke /session/{room_code}/lobby
+        $closeResp = $this->actingAs($this->teacher1)->post(route('session.close', ['room_code' => $this->session->room_code]));
+        $closeResp->assertRedirect(route('dashboard'));
+
+        $this->actingAs($this->teacher1)
+            ->get(route('session.lobby', ['room_code' => $this->session->room_code]))
+            ->assertRedirect(route('dashboard'));
+    }
+
+    public function test_one_time_navigation_token_blocks_replayed_back_button_requests(): void
+    {
+        // Kunjungan pertama dengan token _t berhasil (200 OK)
+        $this->actingAs($this->teacher1)
+            ->get(route('games.index', ['_t' => 'tok_games_1']))
+            ->assertStatus(200);
+
+        // Kunjungan kedua (replay dari Back button dengan token _t yang sama) langsung diarahkan ke dashboard
+        $this->actingAs($this->teacher1)
+            ->get(route('games.index', ['_t' => 'tok_games_1']))
+            ->assertRedirect(route('dashboard'));
+
+        // Sama untuk demo games
+        $this->actingAs($this->teacher1)
+            ->get(route('game.preview', ['game' => 'ular_tangga', '_t' => 'tok_demo_1']))
+            ->assertStatus(200);
+
+        $this->actingAs($this->teacher1)
+            ->get(route('game.preview', ['game' => 'ular_tangga', '_t' => 'tok_demo_1']))
+            ->assertRedirect(route('dashboard'));
+
+        // Sama untuk session lobby
+        $this->actingAs($this->teacher1)
+            ->get(route('session.lobby', ['room_code' => $this->session->room_code, '_t' => 'tok_lobby_1']))
+            ->assertStatus(200);
+
+        $this->actingAs($this->teacher1)
+            ->get(route('session.lobby', ['room_code' => $this->session->room_code, '_t' => 'tok_lobby_1']))
+            ->assertRedirect(route('dashboard'));
+    }
 }
