@@ -27,7 +27,7 @@ class ProfileAndReportFlowTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Budi Sudarsono, S.Pd.');
-        $response->assertSee('Informasi Pribadi');
+        $response->assertSee('Informasi pribadi');
     }
 
     public function test_user_can_update_profile_and_upload_avatar(): void
@@ -111,10 +111,10 @@ class ProfileAndReportFlowTest extends TestCase
         $response = $this->get(route('reports.index'));
 
         $response->assertStatus(200);
-        $response->assertSee('Daftar Riwayat Sesi Kuis & Game', false);
+        $response->assertSee('Laporan nilai');
         $response->assertSee('Evaluasi IPA Bab Sel Biologi');
         $response->assertSee('Kuis Matematika Geometri Ruang');
-        $response->assertSee('Buka Laporan Nilai');
+        $response->assertSee('Lihat nilai');
     }
 
     public function test_reports_page_displays_specific_session_score_when_session_id_is_selected(): void
@@ -147,11 +147,11 @@ class ProfileAndReportFlowTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Kuis Fisika Gerak Lurus');
-        $response->assertSee('PIN: 778899');
+        $response->assertSee('778899');
         $response->assertSee('Ahmad Fadhil');
         $response->assertSee('Bintang Pratama');
         $response->assertSee('Tuntas');
         $response->assertSee('Remedial');
-        $response->assertSee('Daftar Sesi');
+        $response->assertSee('Semua sesi');
     }
 }

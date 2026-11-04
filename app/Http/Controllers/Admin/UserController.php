@@ -7,11 +7,14 @@ use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\Subject;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -94,7 +97,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', 'string', 'in:guru,admin'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
             'subject_ids' => ['nullable', 'array'],
             'subject_ids.*' => ['exists:subjects,id'],
         ]);
@@ -105,6 +108,9 @@ class UserController extends Controller
             'role' => $validated['role'],
             'password' => Hash::make($validated['password']),
         ]);
+
+        // Kata sandi dibuat admin, jadi pemilik akun wajib menggantinya saat pertama masuk.
+        $user->forceFill(['must_change_password' => true])->save();
 
         // Jika Admin langsung menugaskan mata pelajaran di awal
         if (! empty($request->input('subject_ids')) && $user->role === 'guru') {
@@ -121,6 +127,132 @@ class UserController extends Controller
             ->with('success', "Akun {$roleText} baru \"{$user->name}\" berhasil dibuat!");
     }
 
+    /** Batas baris per sekali impor agar permintaan tetap ringan. */
+    private const IMPORT_MAX_ROWS = 200;
+
+    /**
+     * Impor banyak akun guru sekaligus dari Excel/CSV.
+     *
+     * File dibaca di browser (SheetJS) lalu dikirim sebagai JSON `rows`; setiap baris divalidasi
+     * ulang di sini. Baris yang valid dibuat sebagai akun guru yang wajib ganti kata sandi,
+     * baris yang salah dilewati beserta alasannya. Kata sandi kosong dibuatkan otomatis.
+     */
+    public function import(Request $request): JsonResponse
+    {
+        $request->validate([
+            'rows' => ['required', 'array', 'min:1', 'max:'.self::IMPORT_MAX_ROWS],
+            'rows.*' => ['array'],
+        ], [
+            'rows.required' => 'File tidak berisi data guru.',
+            'rows.min' => 'File tidak berisi data guru.',
+            'rows.max' => 'Maksimal '.self::IMPORT_MAX_ROWS.' guru per sekali impor. Bagi file menjadi beberapa bagian.',
+        ]);
+
+        // Peta mapel: nama atau kode (tanpa beda huruf besar/kecil) -> id
+        $subjectMap = [];
+        foreach (Subject::all(['id', 'name', 'code']) as $subject) {
+            $subjectMap[Str::lower(trim($subject->name))] = $subject->id;
+            if ($subject->code) {
+                $subjectMap[Str::lower(trim($subject->code))] = $subject->id;
+            }
+        }
+
+        $created = [];
+        $failed = [];
+        $seenEmails = [];
+
+        foreach (array_values($request->input('rows')) as $index => $raw) {
+            $rowNumber = (int) ($raw['row'] ?? ($index + 2)); // baris di file (baris 1 = judul kolom)
+            $name = trim((string) ($raw['name'] ?? ''));
+            $email = Str::lower(trim((string) ($raw['email'] ?? '')));
+            $password = trim((string) ($raw['password'] ?? ''));
+            $subjectsRaw = trim((string) ($raw['subjects'] ?? ''));
+
+            $validator = Validator::make(
+                ['name' => $name, 'email' => $email, 'password' => $password === '' ? null : $password],
+                [
+                    'name' => ['required', 'string', 'max:255'],
+                    'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+                    'password' => ['nullable', 'string', 'min:8', 'max:72'],
+                ],
+                [
+                    'name.required' => 'Nama kosong.',
+                    'email.required' => 'Email kosong.',
+                    'email.email' => 'Format email tidak valid.',
+                    'email.unique' => 'Email sudah terdaftar.',
+                    'password.min' => 'Kata sandi kurang dari 8 karakter.',
+                    'password.max' => 'Kata sandi terlalu panjang.',
+                ]
+            );
+
+            $reasons = $validator->fails() ? $validator->errors()->all() : [];
+
+            if ($email !== '' && isset($seenEmails[$email])) {
+                $reasons[] = 'Email muncul lebih dari sekali di file (baris '.$seenEmails[$email].').';
+            }
+
+            $subjectIds = [];
+            if ($subjectsRaw !== '') {
+                $unknown = [];
+                foreach (preg_split('/[,;]+/', $subjectsRaw) as $part) {
+                    $key = Str::lower(trim($part));
+                    if ($key === '') {
+                        continue;
+                    }
+                    if (isset($subjectMap[$key])) {
+                        $subjectIds[$subjectMap[$key]] = ['status' => 'approved'];
+                    } else {
+                        $unknown[] = trim($part);
+                    }
+                }
+                if ($unknown) {
+                    $reasons[] = 'Mata pelajaran tidak ditemukan: '.implode(', ', $unknown).'.';
+                }
+            }
+
+            if ($reasons) {
+                $failed[] = ['row' => $rowNumber, 'name' => $name, 'email' => $email, 'reasons' => $reasons];
+
+                continue;
+            }
+
+            $seenEmails[$email] = $rowNumber;
+            $generated = $password === '';
+            $plainPassword = $generated ? Str::password(10, symbols: false) : $password;
+
+            DB::transaction(function () use ($name, $email, $plainPassword, $subjectIds) {
+                $user = User::create([
+                    'name' => $name,
+                    'email' => $email,
+                    'role' => 'guru',
+                    'password' => Hash::make($plainPassword),
+                ]);
+                $user->forceFill(['must_change_password' => true])->save();
+
+                if ($subjectIds) {
+                    $user->subjects()->attach($subjectIds);
+                }
+            });
+
+            $created[] = [
+                'row' => $rowNumber,
+                'name' => $name,
+                'email' => $email,
+                // Kata sandi hanya dikembalikan bila dibuat otomatis, agar admin bisa membagikannya.
+                'password' => $generated ? $plainPassword : null,
+            ];
+        }
+
+        $message = count($created).' akun guru dibuat'.(count($failed) ? ', '.count($failed).' baris dilewati.' : '.');
+
+        return response()->json([
+            'success' => true,
+            'message' => $message,
+            'created' => $created,
+            'failed' => $failed,
+        ]);
+    }
+
     /**
      * Perbarui data akun pengguna & mata pelajaran yang diampu (Direct Assign).
      */
@@ -130,7 +262,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'role' => ['required', 'string', 'in:guru,admin'],
-            'password' => ['nullable', 'string', 'min:6', 'confirmed'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'subject_ids' => ['nullable', 'array'],
             'subject_ids.*' => ['exists:subjects,id'],
         ]);
@@ -146,6 +278,11 @@ class UserController extends Controller
         }
 
         $user->update($data);
+
+        // Kata sandi direset admin untuk akun orang lain: pemiliknya wajib menggantinya lagi.
+        if (! empty($validated['password']) && $user->id !== Auth::id()) {
+            $user->forceFill(['must_change_password' => true])->save();
+        }
 
         // Update mata pelajaran yang ditugaskan jika guru
         if ($user->role === 'guru') {

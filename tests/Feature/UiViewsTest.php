@@ -65,13 +65,11 @@ class UiViewsTest extends TestCase
     }
 
     /**
-     * Test Register page returns 200 OK.
+     * Pendaftaran mandiri ditutup: /daftar diarahkan ke halaman masuk.
      */
-    public function test_register_page_renders_successfully(): void
+    public function test_register_page_redirects_to_login(): void
     {
-        $response = $this->get('/daftar');
-        $response->assertStatus(200);
-        $response->assertSee('Daftar Akun Pengajar');
+        $this->get('/daftar')->assertRedirect(route('login'));
     }
 
     public function test_guest_cannot_access_protected_teacher_routes(): void
@@ -92,7 +90,7 @@ class UiViewsTest extends TestCase
     {
         $response = $this->actingAs($this->teacher)->get('/dashboard');
         $response->assertStatus(200);
-        $response->assertSee('Ringkasan Aktivitas');
+        $response->assertSee('Buat sesi baru');
     }
 
     /**
@@ -126,7 +124,7 @@ class UiViewsTest extends TestCase
     {
         $response = $this->get('/join');
         $response->assertStatus(200);
-        $response->assertSee('Masukkan PIN Permainan');
+        $response->assertSee('PIN permainan');
     }
 
     /**
@@ -159,7 +157,7 @@ class UiViewsTest extends TestCase
     {
         $response = $this->actingAs($this->teacher)->get('/quiz');
         $response->assertStatus(200);
-        $response->assertSee('Bank Soal Kuis');
+        $response->assertSee('Bank soal');
     }
 
     /**
@@ -169,7 +167,7 @@ class UiViewsTest extends TestCase
     {
         $response = $this->actingAs($this->teacher)->get('/quiz/create');
         $response->assertStatus(200);
-        $response->assertSee('Editor & Generator Soal');
+        $response->assertSee('Buat paket soal');
     }
 
     /**
@@ -221,7 +219,7 @@ class UiViewsTest extends TestCase
     {
         $response = $this->actingAs($this->teacher)->get('/reports');
         $response->assertStatus(200);
-        $response->assertSee('Laporan Nilai');
+        $response->assertSee('Laporan nilai');
     }
 
     /**
@@ -231,7 +229,7 @@ class UiViewsTest extends TestCase
     {
         $response = $this->actingAs($this->teacher)->get('/sessions');
         $response->assertStatus(200);
-        $response->assertSee('Riwayat Sesi Kuis');
+        $response->assertSee('Riwayat sesi');
     }
 
     /**
@@ -241,7 +239,7 @@ class UiViewsTest extends TestCase
     {
         $response = $this->actingAs($this->teacher)->get('/settings');
         $response->assertStatus(200);
-        $response->assertSee('Pengaturan & Preferensi');
+        $response->assertSee('Pengaturan akun');
     }
 
     /**
@@ -705,7 +703,7 @@ class UiViewsTest extends TestCase
         $response->assertSee('Fajar Siswa');
         $response->assertSee('intervalQuizModal');
         $response->assertSee('quizStreakCount');
-        $response->assertSee('TARGET_CLEARS_FOR_QUIZ = 10', false);
+        $response->assertSee('QUIZ_INTERVAL_SECONDS = 20', false);
         $response->assertSee('Soal Uji Pemahaman');
         $response->assertSee('boardGrid');
     }

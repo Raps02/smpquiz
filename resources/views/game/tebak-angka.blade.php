@@ -2,7 +2,8 @@
     $roomCode = $room->code ?? $room->room_code ?? request('room', 'DEMO99');
     $roomTitle = $room->title ?? $room->quiz_title ?? 'Tebak Angka 3D';
     $pName = $playerName ?? (auth()->user()->name ?? 'Pemain Siswa');
-    $isHost = (isset($room) && auth()->check() && (auth()->id() === ($room->teacher_id ?? $room->user_id ?? 0))) || (auth()->check() && (auth()->user()->role ?? '') === 'guru') || request('host') === '1';
+    // Status host ditentukan controller (pemilik sesi / admin). Parameter URL `?host=1` tidak lagi dipercaya.
+    $isHost = ! empty($isHost);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -318,6 +319,11 @@
                 this.pollInterval = 600;
                 this.clockOffset = 0;
             }
+
+            // Dipakai papan 3D untuk hitung mundur (detik, mengikuti jam server).
+            TebakAngkaClient.prototype.serverNow = function() {
+                return (Date.now() / 1000) - this.clockOffset;
+            };
 
             TebakAngkaClient.prototype.on = function(event, fn) {
                 if (!this.handlers[event]) this.handlers[event] = [];
@@ -642,6 +648,7 @@
             gameClient.start();
         })();
     </script>
+    @include('game.partials.peek-client')
 </body>
 </html>
 

@@ -48,19 +48,19 @@ Route::get('/', function () {
     return view('landing', compact('activeSession', 'activeParticipant'));
 })->name('landing');
 
-// 2. Autentikasi Pengajar (Login & Register)
+// 2. Autentikasi Pengajar (Login). Akun guru hanya dibuat oleh admin, tidak ada pendaftaran mandiri.
 Route::middleware('guest')->group(function () {
     Route::get('/masuk', function () {
         return view('loginpage.masuk');
     })->name('login');
 
-    Route::get('/daftar', function () {
-        return view('loginpage.daftar');
-    })->name('register');
-
     Route::post('/masuk', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.post');
-    Route::post('/daftar', [AuthController::class, 'register'])->middleware('throttle:register')->name('register.post');
 });
+
+// Pendaftaran mandiri ditutup: alamat lama /daftar diarahkan ke halaman masuk.
+Route::get('/daftar', function () {
+    return redirect()->route('login');
+})->name('register');
 
 // Alias rute masuk untuk kompatibilitas
 Route::get('/login', function () {
@@ -80,6 +80,11 @@ Route::get('/game/{room_code}/play', [StudentGameController::class, 'play'])->na
 Route::get('/game/preview/{game}', [StudentGameController::class, 'preview'])->name('game.preview');
 Route::post('/game/kelompok/hasil', [StudentGameController::class, 'saveKelompokHasil'])->middleware('throttle:game-actions')->name('game.kelompok.hasil');
 Route::post('/game/{room_code}/submit-task', [StudentGameController::class, 'submitTask'])->middleware('throttle:game-actions')->name('game.submit_task');
+Route::get('/game/{room_code}/race-state', [StudentGameController::class, 'raceState'])->name('game.race_state');
+Route::get('/game/{room_code}/benteng-state', [StudentGameController::class, 'bentengState'])->name('game.benteng_state');
+Route::get('/game/{room_code}/quiz-state', [StudentGameController::class, 'quizState'])->name('game.quiz_state');
+Route::get('/game/{room_code}/peek-status', [StudentGameController::class, 'peekStatus'])->middleware('throttle:peek')->name('game.peek_status');
+Route::post('/game/{room_code}/peek-frame', [StudentGameController::class, 'peekUpload'])->middleware('throttle:peek')->name('game.peek_upload');
 Route::match(['get', 'post'], '/game/{room_code}/sync-progress', [StudentGameController::class, 'syncProgress'])->name('game.sync_progress');
 Route::match(['get', 'post'], '/game/{room_code}/progress', [StudentGameController::class, 'syncProgress']);
 Route::get('/api/room/{room_code}/status', [StudentGameController::class, 'checkStatus']);
@@ -87,11 +92,6 @@ Route::match(['get', 'post'], '/api/room/{room_code}/progress', [StudentGameCont
 Route::match(['get', 'post'], '/game/{room_code}/tebak-angka/state', [StudentGameController::class, 'tebakAngkaState'])->name('game.tebak_angka.state');
 Route::post('/game/{room_code}/tebak-angka/guess', [StudentGameController::class, 'tebakAngkaGuess'])->middleware('throttle:game-actions')->name('game.tebak_angka.guess');
 Route::post('/game/{room_code}/tebak-angka/answer', [StudentGameController::class, 'tebakAngkaAnswer'])->middleware('throttle:game-actions')->name('game.tebak_angka.answer');
-Route::match(['get', 'post'], '/game/{room_code}/tebak-gambar/state', [StudentGameController::class, 'tebakGambarState'])->name('game.tebak_gambar.state');
-Route::post('/game/{room_code}/tebak-gambar/move', [StudentGameController::class, 'tebakGambarMove'])->name('game.tebak_gambar.move');
-Route::post('/game/{room_code}/tebak-gambar/guess', [StudentGameController::class, 'tebakGambarGuess'])->middleware('throttle:game-actions')->name('game.tebak_gambar.guess');
-Route::post('/game/{room_code}/tebak-gambar/leave', [StudentGameController::class, 'tebakGambarLeave'])->name('game.tebak_gambar.leave');
-Route::get('/game/{room_code}/tebak-gambar/tile/{npc}/{index}', [StudentGameController::class, 'tebakGambarTile'])->name('game.tebak_gambar.tile');
 
 // 4. Panel Dashboard & Modul Pengajar (Wajib Login)
 Route::middleware('auth')->group(function () {
@@ -148,6 +148,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/session/{room_code}/sudden-death/trigger', [SessionController::class, 'triggerSuddenDeath'])->name('session.sudden_death.trigger');
     Route::post('/session/{room_code}/sudden-death/cancel', [SessionController::class, 'cancelSuddenDeath'])->name('session.sudden_death.cancel');
     Route::post('/session/{room_code}/quiz-control', [SessionController::class, 'controlQuiz'])->name('session.quiz_control');
+    Route::get('/session/{room_code}/monitor-data', [SessionController::class, 'monitorData'])->name('session.monitor_data');
+    Route::post('/session/{room_code}/peek', [SessionController::class, 'setPeek'])->name('session.peek');
+    Route::get('/session/{room_code}/peek-frame', [SessionController::class, 'peekFrame'])->name('session.peek_frame');
 
     // 6. Notifikasi Pengguna (Realtime & Database Persisten)
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
@@ -168,6 +171,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Kelola Akun (Guru & Admin)
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
+    Route::post('/users/import', [UserController::class, 'import'])->middleware('throttle:10,1')->name('users.import');
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 

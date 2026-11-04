@@ -34,10 +34,6 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->ip());
         });
 
-        RateLimiter::for('register', function (Request $request) {
-            return Limit::perMinute(3)->by($request->ip());
-        });
-
         RateLimiter::for('game-join', function (Request $request) {
             return Limit::perMinute(15)->by($request->ip());
         });
@@ -48,6 +44,13 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('import-excel', function (Request $request) {
             return Limit::perMinute(6)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Intip layar murid: heartbeat (~15/menit) + frame (~75/menit) hanya untuk murid yang diintip.
+        RateLimiter::for('peek', function (Request $request) {
+            $key = session('participant_id') ? 'peek_participant_'.session('participant_id') : $request->ip();
+
+            return Limit::perMinute(150)->by($key);
         });
 
         RateLimiter::for('game-actions', function (Request $request) {

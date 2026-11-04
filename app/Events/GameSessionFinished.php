@@ -27,10 +27,18 @@ class GameSessionFinished implements ShouldBroadcastNow
      */
     public function broadcastOn(): array
     {
-        return [
-            new PresenceChannel('game.'.$this->roomCode),
-            new PresenceChannel('mv.'.$this->roomCode),
-        ];
+        // Semua channel game yang mungkin didengarkan murid, termasuk channel per Sub-Arena.
+        // Sebelumnya Tarik Tambang (tug-of-war.*) & Benteng Kuis (game-room.*) tidak pernah
+        // menerima pemberitahuan sesi ditutup.
+        $channels = [];
+        foreach (['game', 'mv', 'game-room', 'tug-of-war'] as $prefix) {
+            $channels[] = new PresenceChannel($prefix.'.'.$this->roomCode);
+            for ($arena = 1; $arena <= 4; $arena++) {
+                $channels[] = new PresenceChannel($prefix.'.'.$this->roomCode.'.a'.$arena);
+            }
+        }
+
+        return $channels;
     }
 
     public function broadcastAs(): string

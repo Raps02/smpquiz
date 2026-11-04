@@ -541,7 +541,9 @@ class SecurityAndScoringTest extends TestCase
         $unauthRes->assertStatus(403);
         $this->assertEquals(0, $studentA->fresh()->score);
 
-        // 2. Siswa A hanya boleh mengupdate dirinya sendiri dan jumlah 'ok' dibatasi jumlah soal sesi (2 soal = maks 200 poin)
+        // 2. Siswa tidak boleh menulis skor sama sekali lewat endpoint hasil kelompok (bahkan untuk dirinya
+        //    sendiri): skor sah berasal dari submit-task (dinilai server) atau dari engine host.
+        //    Sebelumnya siswa bisa mengklaim 'ok' maksimal (2 soal = 200 poin) tanpa menjawab apa pun.
         $studentRes = $this->withSession([
             'participant_id' => $studentA->id,
             'room_code' => $this->session->room_code,
@@ -553,7 +555,7 @@ class SecurityAndScoringTest extends TestCase
             ],
         ]);
         $studentRes->assertStatus(200);
-        $this->assertEquals(200, $studentA->fresh()->score);
+        $this->assertEquals(0, $studentA->fresh()->score);
         $this->assertEquals(0, $studentB->fresh()->score);
     }
 

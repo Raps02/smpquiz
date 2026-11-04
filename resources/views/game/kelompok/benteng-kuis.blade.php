@@ -1,10 +1,12 @@
 @php
-    $roomCode = $room->code ?? $room->room_code ?? request('room', 'DEMO99');
+    $roomCode = (string) ($room->code ?? $room->room_code ?? 'DEMO99');
     $roomTitle = $room->title ?? $room->quiz_title ?? 'Benteng Kuis SMP';
-    $pName = $playerName ?? (auth()->user()->name ?? (session('student_name') ?? 'Prajurit Siswa'));
-    $playerTeamId = (int) request('team', ($player->team ?? session('player_team') ?? 1));
-    $initialTeam = ($playerTeamId % 2 === 1) ? 'red' : 'blue';
-    $isHost = (isset($room) && auth()->check() && (auth()->id() === ($room->teacher_id ?? $room->user_id ?? 0))) || (auth()->check() && (auth()->user()->role ?? '') === 'guru') || request('host') === '1' || (!empty($isHost) && $isHost === true);
+    $pName = $playerName ?? 'Prajurit Siswa';
+    // Guru = pemilik sesi (dari controller); tim murid ditentukan server (kelompok ganjil merah, genap biru).
+    $isHost = !empty($isHost);
+    $isDemo = !empty($isDemo) || $roomCode === 'DEMO99';
+    // Preview dibuka sebagai guru, tapi tetap dimainkan (panel soal tampil).
+    $playsQuiz = !$isHost || $isDemo;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -13,6 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>🏰 {{ $roomTitle }} - Benteng Kuis Kelompok | SMP Quiz</title>
+    @include('partials.prevent-back-cache')
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +23,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     
     @include('partials.broadcasting-config')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.game.answer-sync', ['roomCode' => $roomCode, 'isHost' => $isHost])
+    {{-- Tailwind CDN (seperti Block Blast): halaman game tidak bergantung pada hasil npm run build. --}}
+    <script src="https://cdn.tailwindcss.com"></script>
 
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -66,6 +71,10 @@
 
     @if(!empty($isHost))
         @include('game.partials.host-game-controls')
+        {{-- HUD skor Benteng memenuhi bagian atas; tombol guru turun ke bawah HUD agar tidak menutupinya. --}}
+        <style>
+            #hostGameHudBar { top: calc(146px + env(safe-area-inset-top, 0px)) !important; }
+        </style>
     @endif
 
     <!-- Canvas Visual Medan Pertempuran Benteng 2D Pixel Art -->
@@ -92,7 +101,7 @@
                 <div class="text-center flex flex-col items-center">
                     <div class="text-[11px] font-bold text-amber-400 uppercase tracking-widest flex items-center gap-1.5">
                         <img src="/asset-kelompok-games/assets/kelompok/tongkat_estafet.png" class="w-4 h-4 object-contain inline-block" onerror="this.style.display='none'">
-                        <span>POS <span id="hudPosNum">1</span> / 10</span>
+                        <span>SOAL <span id="hudPosNum">1</span> / <span id="hudPosTotal">-</span></span>
                     </div>
                     <div class="text-xs text-slate-300 font-semibold" id="hudTimer">⏱️ 20s</div>
                 </div>
@@ -122,12 +131,13 @@
 
             <!-- Turn Relay Notice Banner -->
             <div id="turnRelayBanner" class="text-center py-1 px-2 rounded-xl text-xs font-bold transition-all bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                Memuat giliran bertanding...
+                Memuat pertempuran...
             </div>
         </div>
     </div>
 
-    <!-- Active Responder Quiz Modal Panel (Ditampilkan saat pos aktif) -->
+    <!-- Panel Soal Murid (setiap murid menjawab semua soal; jawaban benar = pasukan timnya menyerang) -->
+    @if($playsQuiz)
     <div id="quizOverlay" class="fixed inset-x-0 bottom-3 flex justify-center z-40 px-3 pointer-events-auto">
         <div class="w-full max-w-2xl hud-glass rounded-2xl p-4 sm:p-5 shadow-2xl border border-white/20 transition-all duration-300">
             
@@ -152,50 +162,14 @@
                 <!-- Dynamically rendered -->
             </div>
 
-            <!-- Spectator Notice (Ditampilkan jika BUKAN giliran pemain) -->
-            <div id="spectatorOverlay" class="hidden flex-col items-center justify-center p-3 text-center bg-slate-900/90 rounded-xl border border-amber-400/40 mt-3">
-                <div class="flex items-center gap-2 text-amber-300 font-bold text-sm mb-1">
-                    <i class="bi bi-eye-fill"></i> <span>MODE PENONTON (SPECTATOR)</span>
-                </div>
-                <p id="spectatorNoticeText" class="text-xs text-slate-300 mb-3">
-                    Rekanmu sedang memegang tongkat estafet dan menjawab soal ini. Berikan sorakan semangat!
-                </p>
-                <div class="flex items-center justify-center gap-2">
-                    <button onclick="sendCheer('🛡️ Bertahan!')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold border border-slate-600 active:scale-95 transition">
-                        🛡️ Bertahan!
-                    </button>
-                    <button onclick="sendCheer('⚔️ Serbu!')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold border border-slate-600 active:scale-95 transition">
-                        ⚔️ Serbu!
-                    </button>
-                    <button onclick="sendCheer('🔥 Semangat!')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold border border-slate-600 active:scale-95 transition">
-                        🔥 Semangat!
-                    </button>
-                    <button onclick="sendCheer('⚡ Gaspol!')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold border border-slate-600 active:scale-95 transition">
-                        ⚡ Gaspol!
-                    </button>
-                </div>
-            </div>
-
             <!-- Answer Result Banner (Lolosin tanpa nilai feedback) -->
             <div id="feedbackBanner" class="hidden mt-3 p-3 rounded-xl text-center font-bold text-sm transition-all"></div>
         </div>
     </div>
+    @endif
 
     <!-- Live Floating Emotes Container -->
     <div id="emotesContainer" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
-
-    <!-- Host Teacher Control Panel -->
-    @if($isHost)
-    <div class="fixed top-28 right-4 z-40 bg-slate-900/90 border border-amber-500/40 rounded-xl p-2.5 flex flex-col gap-1.5 shadow-xl">
-        <span class="text-[10px] font-black text-amber-400 uppercase tracking-widest text-center">GURU / HOST</span>
-        <button id="btnHostNext" class="px-2.5 py-1 text-xs font-black bg-amber-600 hover:bg-amber-500 text-white rounded-lg shadow" style="color: #ffffff !important;">
-            Pos Berikutnya ⏩
-        </button>
-        <button id="btnHostReset" class="px-2.5 py-1 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg">
-            Reset Benteng 🔄
-        </button>
-    </div>
-    @endif
 
     <!-- Game Over Modal -->
     <div id="gameOverModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center z-50 p-4">
@@ -204,7 +178,7 @@
                 <img id="winnerFlagImg" src="/asset-kelompok-games/assets/kelompok/bendera_merah_1.png" class="w-16 h-16 object-contain animate-flag">
             </div>
             <h2 id="winnerText" class="text-2xl font-black text-amber-400 mb-1">BENTENG MERAH JUARA!</h2>
-            <p id="winnerSubText" class="text-xs text-slate-300 mb-4">Pertempuran 10 Pos Benteng telah selesai.</p>
+            <p id="winnerSubText" class="text-xs text-slate-300 mb-4">Semua soal telah dijawab.</p>
 
             <div class="bg-slate-900/80 rounded-2xl p-4 mb-4 border border-slate-700 flex justify-around">
                 <div>
@@ -219,7 +193,7 @@
             </div>
 
             <!-- Tinjau Pembahasan & Kunci Jawaban Lengkap (Di Akhir Game) -->
-            <div class="w-full text-left space-y-2 mb-4">
+            <div class="w-full text-left space-y-2 mb-4 {{ $playsQuiz ? '' : 'hidden' }}">
                 <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
                     <span class="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
                         <span>📖</span>
@@ -236,9 +210,11 @@
                 <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold text-sm transition">
                     {{ Auth::check() ? 'Katalog Game' : 'Ke Beranda' }}
                 </a>
+                @if($isDemo)
                 <button onclick="location.reload()" class="flex-1 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-xl font-black text-sm transition hover:brightness-110 shadow-lg" style="background: linear-gradient(135deg, #d97706 0%, #b45309 100%); color: #ffffff !important;">
                     Main Lagi 🔄
                 </button>
+                @endif
             </div>
         </div>
     </div>
@@ -248,9 +224,12 @@
         window.GAME_CONFIG = {
             roomCode: @json($roomCode),
             playerName: @json($pName),
-            myTeam: @json($initialTeam),
-            isHost: @json($isHost),
-            questions: @json($questions ?? [])
+            myTeam: null,                        // diisi dari server (me.team)
+            isHost: @json(!$playsQuiz),
+            isDemo: @json($isDemo),
+            stateUrl: @json(route('game.benteng_state', $roomCode)),
+            homeUrl: @json(url('/')),
+            questions: @json(array_values($questions ?? []))
         };
 
         // Fallback 10 Soal Kurikulum SMP
@@ -439,21 +418,20 @@
             IMAGES[key] = img;
         });
 
-        // State Pertandingan Benteng Kuis
+        // State Pertandingan Benteng Kuis (skor & darah benteng berasal dari server)
         const state = {
-            currentPos: 0,
-            redScore: 0,
-            blueScore: 0,
+            currentPos: -1,          // penanda pos di lintasan = progres soal murid ini (guru: tidak ada)
             territoryPct: 50,
+            isMyTurn: false,         // murid masih punya soal -> prajurit timnya memegang tongkat
             timer: 20,
             timerInterval: null,
-            isAnsweringLocked: false,
-            redMembers: [GAME_CONFIG.playerName, "Prajurit Merah 2", "Prajurit Merah 3"],
-            blueMembers: ["Prajurit Biru 1", "Prajurit Biru 2", "Prajurit Biru 3"],
-            isMyTurn: false,
-            channel: null,
-            turnToken: 0,
-            answersHistory: []
+            myIndex: 0,
+            locked: false,
+            answered: new Set(),
+            answersHistory: [],
+            lastRecentId: 0,
+            first: true,
+            over: false
         };
 
         function escapeHtml(str) {
@@ -464,13 +442,6 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
-        }
-
-        // Setup Tim Pemain
-        if (GAME_CONFIG.myTeam === 'red') {
-            document.getElementById('redActiveBadge').classList.remove('hidden');
-        } else {
-            document.getElementById('blueActiveBadge').classList.remove('hidden');
         }
 
         // Inisialisasi Canvas Visual
@@ -1010,17 +981,17 @@
         }
 
         // ------------------------------------------------------------ SERANGAN
-        function doHit(team, s, hitIdx) {
+        function doHit(team, s, hitIdx, dmgOverride) {
             const L = getLayout();
             const foe = other(team), P = soldierPos(s, L), b = L.base[foe];
-            const dmg = HIT_DMG[hitIdx];
+            const dmg = dmgOverride ?? HIT_DMG[hitIdx];
             const inner = foe === 'blue' ? b.x + 6 : b.x + L.baseW - 6;
             const hy = b.y + L.baseH * (0.5 + Math.random() * 0.3);
 
             fxSprite('slash', P.x + s.dir * 36, P.y - 46, { scale: 3, flip: s.dir });
             fxSprite('hit', inner, hy, { scale: 3.5 });
             fxChips(inner, hy, foe, 7, 1);
-            fxText(inner + (foe === 'blue' ? -22 : 22) + (Math.random() - 0.5) * 26, b.y + L.baseH * 0.3 - (hitIdx % 3) * 16, `-${dmg}`, '#fde047');
+            fxText(inner + (foe === 'blue' ? -22 : 22) + (Math.random() - 0.5) * 26, b.y + L.baseH * 0.3 - (hitIdx % 3) * 16, `-${Math.max(1, Math.round(dmg))}`, '#fde047');
             BF.baseShake[foe] = 7;
             BF.baseFlash[foe] = 1;
             BF.camShake = Math.max(BF.camShake, 3);
@@ -1040,7 +1011,7 @@
             AudioFX.playBoom();
         }
 
-        async function teamAttack(team) {
+        async function teamAttack(team, targetHp) {
             const gen = BF.gen, ok = () => gen === BF.gen;
             const foe = other(team), sq = BF.squads[team], defenders = BF.squads[foe];
             clearTimeout(BF.timers[foe]);
@@ -1060,8 +1031,9 @@
             await Promise.all(sq.map((s, i) => sleepMs(i * 130).then(() => moveSoldier(s, 1, ms))));
             if (!ok()) return;
 
-            // 3) dua ronde pukulan (6 pukulan, total 10 HP)
+            // 3) dua ronde pukulan: 6 pukulan menurunkan HP lawan sampai nilai dari server
             sq.forEach((s) => { s.state = 'attack'; s.walking = false; s.dir = dirOf(team); });
+            const perHit = Math.max(0, BF.hp[foe] - targetHp) / 6;
             let hitIdx = 0;
             for (let r = 0; r < 2; r++) {
                 for (let i = 0; i < 3; i++) {
@@ -1069,10 +1041,11 @@
                     s.swingT = performance.now();
                     AudioFX.playSwing();
                     await sleepMs(170); if (!ok()) return;
-                    doHit(team, s, hitIdx++);
+                    doHit(team, s, hitIdx++, perHit);
                     await sleepMs(i === 2 ? 300 : 80); if (!ok()) return;
                 }
             }
+            BF.hp[foe] = Math.max(0, targetHp);        // tepat sama dengan server (pembulatan)
             BF.holdFlag = false;                       // bendera garis depan baru bergeser setelah serangan mendarat
             const destroyed = BF.hp[foe] <= 0;
             if (destroyed) {
@@ -1137,332 +1110,286 @@
 
         renderBattlefield();
 
-        // Turn-Based Relay Rotation System
-        function updateTurnSystem() {
-            const teamList = (GAME_CONFIG.myTeam === 'red') ? state.redMembers : state.blueMembers;
-            const activeMemberName = teamList[state.currentPos % teamList.length];
-            state.isMyTurn = (GAME_CONFIG.playerName === activeMemberName);
+        // ================= LOGIKA PERTANDINGAN (server = wasit) =================
+        // Setiap murid menjawab semua soal (nilai adil). Server menghitung kerusakan tiap tim =
+        // persentase jawaban benar tim; layar hanya menganimasikan perubahan HP dari server.
+        const QUESTIONS = GAME_CONFIG.questions;
+        const TOTAL = QUESTIONS.length;
+        const LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const attacking = { red: false, blue: false };
+        const el = (id) => document.getElementById(id);
 
-            const banner = document.getElementById('turnRelayBanner');
-            const spectatorOverlay = document.getElementById('spectatorOverlay');
-            const optionsGrid = document.getElementById('optionsGrid');
+        el('hudPosTotal').textContent = TOTAL;
 
-            if (state.isMyTurn) {
-                banner.className = "text-center py-1.5 px-3 rounded-xl text-xs font-black transition-all bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse";
-                banner.innerHTML = `👑 GILIRANMU MENJAWAB! Kamu memegang Tongkat Estafet Pos #${state.currentPos + 1}`;
-                spectatorOverlay.classList.add('hidden');
-                optionsGrid.classList.remove('opacity-40', 'pointer-events-none');
-            } else {
-                banner.className = "text-center py-1.5 px-3 rounded-xl text-xs font-black transition-all bg-amber-500/20 text-amber-300 border border-amber-500/40";
-                banner.innerHTML = `🛡️ MODE PENONTON: Tongkat Estafet dipegang oleh <b>${activeMemberName}</b>`;
-                spectatorOverlay.classList.remove('hidden');
-                document.getElementById('spectatorNoticeText').innerText = `${activeMemberName} sedang berpikir dan memilih jawaban. Berikan sorakan semangat!`;
-                optionsGrid.classList.add('opacity-40', 'pointer-events-none');
-            }
+        function setMyTeam(team) {
+            if (!team || GAME_CONFIG.myTeam === team) return;
+            GAME_CONFIG.myTeam = team;
+            el('redActiveBadge').classList.toggle('hidden', team !== 'red');
+            el('blueActiveBadge').classList.toggle('hidden', team !== 'blue');
         }
 
-        // Render Pos Pertanyaan Saat Ini
-        function renderCurrentQuestion() {
-            if (state.currentPos >= GAME_CONFIG.questions.length) {
-                finishGame();
-                return;
-            }
-
-            state.isAnsweringLocked = false;
-            state.timer = 20;
-
-            const q = GAME_CONFIG.questions[state.currentPos];
-            document.getElementById('hudPosNum').innerText = (state.currentPos + 1);
-            document.getElementById('qPosNum').innerText = (state.currentPos + 1);
-            document.getElementById('qSubjectBadge').innerText = q.subject || "Kuis Terpadu SMP";
-            document.getElementById('questionText').innerText = q.question;
-
-            // Reset Banner Feedback
-            const fb = document.getElementById('feedbackBanner');
-            fb.classList.add('hidden');
-            fb.innerText = '';
-
-            // Update Turn
-            updateTurnSystem();
-
-            // Render Options
-            const grid = document.getElementById('optionsGrid');
-            grid.innerHTML = '';
-            const labels = ['A', 'B', 'C', 'D'];
-
-            q.options.forEach((opt, idx) => {
-                const btn = document.createElement('button');
-                btn.className = `quiz-opt-btn flex items-center gap-3 p-3 text-left rounded-xl font-bold text-sm text-white bg-slate-800/90 border border-slate-700 hover:border-amber-400 hover:bg-slate-700 active:scale-95 transition shadow-md`;
-                btn.innerHTML = `
-                    <span class="w-7 h-7 rounded-lg bg-slate-700 flex items-center justify-center font-black text-amber-300 text-xs shrink-0">${labels[idx]}</span>
-                    <span class="flex-1">${opt}</span>
-                `;
-                btn.onclick = () => handleAnswer(idx);
-                grid.appendChild(btn);
-            });
-
-            // Start Timer Countdown
-            clearInterval(state.timerInterval);
-            state.timerInterval = setInterval(() => {
-                state.timer--;
-                document.getElementById('hudTimer').innerText = `⏱️ ${state.timer}s`;
-                document.getElementById('qTimerText').innerText = `${state.timer}s`;
-
-                if (state.timer <= 0) {
-                    clearInterval(state.timerInterval);
-                    handleAnswer(-1); // Timeout -> Lolosin tanpa nilai (+0 poin)
-                }
-            }, 1000);
-        }
-
-        // Handle Jawaban (ATURAN: Lolosin tanpa nilai jika salah atau timeout)
-        function handleAnswer(selectedIndex) {
-            if (state.isAnsweringLocked) return;
-            state.isAnsweringLocked = true;
-            clearInterval(state.timerInterval);
-
-            const q = GAME_CONFIG.questions[state.currentPos];
-            const isCorrect = (selectedIndex === q.answer);
-            const fb = document.getElementById('feedbackBanner');
-            fb.classList.remove('hidden');
-
-            if (GAME_CONFIG.roomCode && GAME_CONFIG.roomCode !== 'DEMO99') {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                fetch(`/game/${encodeURIComponent(GAME_CONFIG.roomCode)}/submit-task`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken
-                    },
-                    body: JSON.stringify({
-                        task_id: `q_${state.currentPos}`,
-                        student_name: GAME_CONFIG.playerName,
-                        option_index: selectedIndex >= 0 ? selectedIndex : null,
-                        is_correct: isCorrect,
-                        points: isCorrect ? 100 : 0,
-                        time_taken: Math.max(1, 20 - (state.timer || 0))
-                    })
-                }).catch(() => {});
-            }
-
-            // Catat riwayat jawaban untuk pembahasan di akhir permainan
-            if (!state.answersHistory) state.answersHistory = [];
+        function recordHistory(idx, selectedIndex, isCorrect) {
+            const q = QUESTIONS[idx];
+            if (!q || state.answersHistory.some(h => h.pos === idx)) return;
             state.answersHistory.push({
-                pos: state.currentPos,
+                pos: idx,
                 question: q.question,
-                selectedText: selectedIndex >= 0 ? q.options[selectedIndex] : 'Waktu Habis',
+                selectedText: selectedIndex >= 0 ? (q.options[selectedIndex] ?? '-') : 'Waktu Habis',
                 correctText: q.options[q.answer],
                 isCorrect: isCorrect,
                 explanation: q.explanation || ''
             });
+            state.answersHistory.sort((a, b) => a.pos - b.pos);
+        }
 
+        // ---------------- Soal murid
+        function renderQuestion() {
+            if (GAME_CONFIG.isHost || state.over) return;
+            while (state.answered.has(state.myIndex)) state.myIndex++;
+            state.currentPos = TOTAL ? Math.min(10, Math.floor(state.myIndex / TOTAL * 10)) : -1;
+            state.isMyTurn = state.myIndex < TOTAL;
+            const grid = el('optionsGrid');
+            const fb = el('feedbackBanner');
+
+            if (state.myIndex >= TOTAL) {
+                clearInterval(state.timerInterval);
+                el('hudPosNum').textContent = TOTAL;
+                el('qPosNum').textContent = TOTAL;
+                el('questionText').textContent = '🏁 Semua soal sudah kamu jawab! Pasukanmu terus bertempur, tunggu teman satu timmu.';
+                el('qTimerText').textContent = '';
+                el('hudTimer').textContent = '✅ Selesai';
+                grid.innerHTML = '';
+                return;
+            }
+
+            state.locked = false;
+            state.timer = 20;
+            const q = QUESTIONS[state.myIndex];
+            el('hudPosNum').textContent = state.myIndex + 1;
+            el('qPosNum').textContent = state.myIndex + 1;
+            el('qSubjectBadge').textContent = q.subject || 'Kuis Terpadu SMP';
+            el('questionText').textContent = q.question;
+            el('hudTimer').textContent = `⏱️ ${state.timer}s`;
+            el('qTimerText').textContent = `${state.timer}s`;
+            fb.classList.add('hidden');
+            fb.textContent = '';
+
+            grid.innerHTML = '';
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-opt-btn flex items-center gap-3 p-3 text-left rounded-xl font-bold text-sm text-white bg-slate-800/90 border border-slate-700 hover:border-amber-400 hover:bg-slate-700 active:scale-95 transition shadow-md';
+                btn.innerHTML = `<span class="w-7 h-7 rounded-lg bg-slate-700 flex items-center justify-center font-black text-amber-300 text-xs shrink-0">${LABELS[idx] || ''}</span><span class="flex-1"></span>`;
+                btn.lastElementChild.textContent = opt;
+                btn.onclick = () => handleAnswer(idx);
+                grid.appendChild(btn);
+            });
+
+            clearInterval(state.timerInterval);
+            state.timerInterval = setInterval(() => {
+                state.timer--;
+                el('hudTimer').textContent = `⏱️ ${state.timer}s`;
+                el('qTimerText').textContent = `${state.timer}s`;
+                if (state.timer <= 0) handleAnswer(-1); // waktu habis = tidak menjawab (0 poin)
+            }, 1000);
+        }
+
+        function handleAnswer(selectedIndex) {
+            if (state.locked || state.over) return;
+            state.locked = true;
+            clearInterval(state.timerInterval);
+
+            const idx = state.myIndex;
+            const q = QUESTIONS[idx];
+            const isCorrect = selectedIndex === q.answer;
+            state.answered.add(idx);
+            recordHistory(idx, selectedIndex, isCorrect);
+            if (GAME_CONFIG.isDemo) demoAnswer(isCorrect);
+            else window.GameAnswers.submit(idx, selectedIndex >= 0 ? selectedIndex : null);
+
+            const fb = el('feedbackBanner');
             const btns = document.querySelectorAll('.quiz-opt-btn');
-
-            let attackDone = Promise.resolve();
+            btns.forEach(b => { b.disabled = true; });
+            fb.classList.remove('hidden');
             if (isCorrect) {
                 AudioFX.playCorrect();
-                if (GAME_CONFIG.myTeam === 'red') {
-                    state.redScore += 100;
-                    state.territoryPct = Math.min(90, state.territoryPct + 5);
-                } else {
-                    state.blueScore += 100;
-                    state.territoryPct = Math.max(10, state.territoryPct - 5);
-                }
-                updateHUD();
-                attackDone = teamAttack(getMyTeam());   // pasukan menyerbu benteng lawan
-
-                fb.className = "mt-3 p-3 rounded-xl text-center font-bold text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-                fb.innerHTML = `🎉 <b>JAWABAN TEPAT! (+100 Poin)</b> Benteng timmu mendesak pertahanan lawan!`;
-
-                if (btns[selectedIndex]) {
-                    btns[selectedIndex].classList.add('bg-emerald-600', 'border-emerald-400');
-                }
+                fb.className = 'mt-3 p-3 rounded-xl text-center font-bold text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                fb.textContent = '🎉 JAWABAN TEPAT! (+100 Poin) Pasukan timmu menyerbu benteng lawan!';
+                if (btns[selectedIndex]) btns[selectedIndex].classList.add('bg-emerald-600', 'border-emerald-400');
             } else {
                 AudioFX.playWrong();
-                teamFail(getMyTeam());                   // pasukan pusing, tidak menyerang
-                // ATURAN: Lolosin tanpa nilai (+0 poin, lanjut tanpa macet)
-                fb.className = "mt-3 p-3 rounded-xl text-center font-bold text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40";
-                const reason = (selectedIndex === -1) ? "Waktu Habis!" : "Jawaban Kurang Tepat!";
-                fb.innerHTML = `⚠️ <b>${reason} (0 Poin)</b> Tetap semangat! Diloloskan ke pos berikutnya.`;
-
-                if (selectedIndex >= 0 && btns[selectedIndex]) {
-                    btns[selectedIndex].classList.add('bg-rose-600', 'border-rose-400');
-                }
-                if (btns[q.answer]) {
-                    btns[q.answer].classList.add('bg-emerald-600/60', 'border-emerald-400');
-                }
+                if (GAME_CONFIG.myTeam) teamFail(GAME_CONFIG.myTeam);
+                fb.className = 'mt-3 p-3 rounded-xl text-center font-bold text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                fb.textContent = selectedIndex === -1 ? '⏰ Waktu habis! (0 Poin) Lanjut ke soal berikutnya.' : '⚠️ Jawaban kurang tepat (0 Poin). Lanjut ke soal berikutnya.';
+                if (selectedIndex >= 0 && btns[selectedIndex]) btns[selectedIndex].classList.add('bg-rose-600', 'border-rose-400');
+                if (btns[q.answer]) btns[q.answer].classList.add('bg-emerald-600/60', 'border-emerald-400');
             }
 
-            // Sync ke Echo Whisper jika Reverb aktif
-            if (state.channel && typeof state.channel.whisper === 'function') {
-                state.channel.whisper('benteng-answered', {
-                    pos: state.currentPos,
-                    isCorrect: isCorrect,
-                    team: GAME_CONFIG.myTeam,
-                    responder: GAME_CONFIG.playerName
-                });
+            refreshSoon();
+            setTimeout(() => { state.myIndex++; renderQuestion(); }, isCorrect ? 1300 : 2300);
+        }
+
+        // ---------------- Status dari server -> HUD & animasi serangan
+        function applyState(s) {
+            if (s.me) setMyTeam(s.me.team);
+            const red = s.teams.red, blue = s.teams.blue;
+            el('redScore').textContent = `${red.correct} ✓ · ${red.members} murid`;
+            el('blueScore').textContent = `${blue.correct} ✓ · ${blue.members} murid`;
+            state.territoryPct = Math.max(10, Math.min(90, 50 + (red.damage - blue.damage) / 2));
+            el('territoryRed').style.width = `${state.territoryPct}%`;
+            el('territoryBlue').style.width = `${100 - state.territoryPct}%`;
+
+            const banner = el('turnRelayBanner');
+            if (GAME_CONFIG.isHost || !s.me) {
+                banner.textContent = `🔴 Merah: ${red.finished}/${red.members} murid selesai  •  🔵 Biru: ${blue.finished}/${blue.members} murid selesai`;
+            } else {
+                const mine = s.teams[s.me.team];
+                banner.textContent = `${s.me.team === 'red' ? '🔴 Tim Merah' : '🔵 Tim Biru'}: ${mine.finished}/${mine.members} anggota sudah menjawab semua soal`;
             }
 
-            // Lanjut ke pos berikutnya setelah jeda 1.8s DAN animasi serangan selesai mendarat
-            const token = ++state.turnToken;
-            Promise.all([sleepMs(1800), attackDone]).then(() => {
-                if (token !== state.turnToken) return;   // dibatalkan (host lompat pos / reset / event lain)
-                state.currentPos++;
-                renderCurrentQuestion();
+            // HP benteng mengikuti server. Turun -> pasukan lawan menyerbu; naik (mis. murid baru bergabung) -> langsung.
+            ['red', 'blue'].forEach((team) => {
+                const foe = other(team);
+                const target = s.teams[foe].hp;
+                if (state.first || target > BF.hp[foe]) {
+                    BF.hp[foe] = target;
+                    BF.hpShown[foe] = target;
+                    return;
+                }
+                if (BF.hp[foe] - target > 0.05 && !attacking[team]) {
+                    attacking[team] = true;
+                    teamAttack(team, target).finally(() => { attacking[team] = false; });
+                }
             });
+
+            (s.recent || []).forEach((r) => {
+                if (r.id <= state.lastRecentId) return;
+                if (!state.first) spawnFloatingEmote(`${r.team === 'red' ? '🔴' : '🔵'} ${r.name} ✓`);
+                state.lastRecentId = r.id;
+            });
+            state.first = false;
+
+            if (!state.over && (s.status === 'finished' || s.allFinished)) finishGame(s);
         }
 
-        function updateHUD() {
-            document.getElementById('redScore').innerText = `${state.redScore} Pts`;
-            document.getElementById('blueScore').innerText = `${state.blueScore} Pts`;
-            document.getElementById('territoryRed').style.width = `${state.territoryPct}%`;
-            document.getElementById('territoryBlue').style.width = `${100 - state.territoryPct}%`;
+        async function refresh() {
+            if (GAME_CONFIG.isDemo || state.over) return;
+            try {
+                const res = await fetch(GAME_CONFIG.stateUrl, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                if (!res.ok) return;
+                const s = await res.json();
+                if (!GAME_CONFIG.isHost && !s.me) {   // murid dikeluarkan guru
+                    window.location.href = GAME_CONFIG.homeUrl;
+                    return;
+                }
+                applyState(s);
+            } catch (e) { /* koneksi putus: dicoba lagi di putaran berikutnya */ }
         }
-
-        // Emote Sorakan (Spectator Mode Interaction)
-        window.sendCheer = function(text) {
-            AudioFX.playCheer();
-            spawnFloatingEmote(text);
-
-            if (state.channel && typeof state.channel.whisper === 'function') {
-                state.channel.whisper('benteng-cheer', {
-                    text: text,
-                    sender: GAME_CONFIG.playerName
-                });
-            }
-        };
+        let refreshTimer = null;
+        function refreshSoon() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 500); }
+        setInterval(refresh, 2000);
 
         function spawnFloatingEmote(text) {
-            const container = document.getElementById('emotesContainer');
-            const el = document.createElement('div');
-            el.className = "absolute text-sm font-black text-white px-3 py-1 rounded-full bg-slate-900/80 border border-amber-400 shadow-lg pointer-events-none transition-all duration-1000";
-            el.style.left = `${Math.random() * 60 + 20}%`;
-            el.style.bottom = `20%`;
-            el.innerText = text;
-            container.appendChild(el);
-
-            setTimeout(() => {
-                el.style.transform = `translateY(-120px) scale(1.1)`;
-                el.style.opacity = '0';
-            }, 50);
-
-            setTimeout(() => el.remove(), 1100);
+            const container = el('emotesContainer');
+            const node = document.createElement('div');
+            node.className = 'absolute text-sm font-black text-white px-3 py-1 rounded-full bg-slate-900/80 border border-amber-400 shadow-lg pointer-events-none transition-all duration-1000';
+            node.style.left = `${Math.random() * 60 + 20}%`;
+            node.style.bottom = '35%';
+            node.textContent = text;
+            container.appendChild(node);
+            setTimeout(() => { node.style.transform = 'translateY(-120px) scale(1.1)'; node.style.opacity = '0'; }, 50);
+            setTimeout(() => node.remove(), 1100);
         }
 
-        // Selesaikan Permainan
-        function finishGame() {
+        // ---------------- Akhir pertandingan
+        function finishGame(s) {
+            state.over = true;
             clearInterval(state.timerInterval);
             AudioFX.playFanfare();
 
-            const isRedWin = (state.redScore > state.blueScore) || (state.redScore === state.blueScore && state.territoryPct >= 50);
-            battleFinale(isRedWin ? 'red' : 'blue');
-            document.getElementById('winnerText').innerText = isRedWin ? "BENTENG MERAH JUARA! 🚩" : "BENTENG BIRU JUARA! 🚩";
-            document.getElementById('winnerFlagImg').src = isRedWin ? "/asset-kelompok-games/assets/kelompok/bendera_merah_1.png" : "/asset-kelompok-games/assets/kelompok/bendera_biru_1.png";
-            document.getElementById('finalRedScore').innerText = state.redScore;
-            document.getElementById('finalBlueScore').innerText = state.blueScore;
+            const red = s.teams.red, blue = s.teams.blue;
+            const winner = red.damage > blue.damage ? 'red' : (blue.damage > red.damage ? 'blue' : null);
+            if (winner) battleFinale(winner); else battleSettle();
+            el('winnerText').textContent = winner === 'red' ? 'BENTENG MERAH JUARA! 🚩' : (winner === 'blue' ? 'BENTENG BIRU JUARA! 🚩' : 'PERTEMPURAN SERI! 🤝');
+            el('winnerFlagImg').src = winner === 'blue' ? '/asset-kelompok-games/assets/kelompok/bendera_biru_1.png' : '/asset-kelompok-games/assets/kelompok/bendera_merah_1.png';
+            el('winnerSubText').textContent = s.status === 'finished'
+                ? `Sesi ditutup guru. Kerusakan: Merah ${red.damage}% • Biru ${blue.damage}%.`
+                : `Semua soal telah dijawab. Kerusakan: Merah ${red.damage}% • Biru ${blue.damage}%.`;
+            el('finalRedScore').textContent = red.correct;
+            el('finalBlueScore').textContent = blue.correct;
 
-            // Render Pembahasan & Kunci Jawaban
-            const reviewBox = document.getElementById('bentengReviewList');
-            if (reviewBox && state.answersHistory && state.answersHistory.length > 0) {
-                const countBadge = document.getElementById('bentengReviewCount');
-                if (countBadge) countBadge.innerText = `${state.answersHistory.length} Soal`;
-                reviewBox.innerHTML = state.answersHistory.map((item, idx) => `
-                    <div class="p-2.5 rounded-xl ${item.isCorrect ? 'bg-emerald-950/40 border border-emerald-500/40' : 'bg-rose-950/40 border border-rose-500/40'} text-xs">
-                        <div class="font-bold text-white mb-1">Pos #${idx + 1}: ${escapeHtml(item.question)}</div>
-                        <div class="text-[11px] ${item.isCorrect ? 'text-emerald-300' : 'text-rose-300'} font-semibold">
-                            ${item.isCorrect ? '✓ Jawaban Tepat: ' : '✗ Jawaban Dipilih: '} <b>${escapeHtml(item.selectedText)}</b>
-                        </div>
-                        ${!item.isCorrect ? `<div class="text-[11px] text-emerald-400 mt-0.5">Kunci Benar: <b>${escapeHtml(item.correctText)}</b></div>` : ''}
-                        ${item.explanation ? `<div class="text-[10px] text-slate-300 mt-1 italic">💡 ${escapeHtml(item.explanation)}</div>` : ''}
+            const reviewBox = el('bentengReviewList');
+            el('bentengReviewCount').textContent = `${state.answersHistory.length} Soal`;
+            reviewBox.innerHTML = state.answersHistory.map((item) => `
+                <div class="p-2.5 rounded-xl ${item.isCorrect ? 'bg-emerald-950/40 border border-emerald-500/40' : 'bg-rose-950/40 border border-rose-500/40'} text-xs">
+                    <div class="font-bold text-white mb-1">Soal #${item.pos + 1}: ${escapeHtml(item.question)}</div>
+                    <div class="text-[11px] ${item.isCorrect ? 'text-emerald-300' : 'text-rose-300'} font-semibold">
+                        ${item.isCorrect ? '✓ Jawaban Tepat: ' : '✗ Jawaban Dipilih: '} <b>${escapeHtml(item.selectedText)}</b>
                     </div>
-                `).join('');
-            }
+                    ${!item.isCorrect ? `<div class="text-[11px] text-emerald-400 mt-0.5">Kunci Benar: <b>${escapeHtml(item.correctText)}</b></div>` : ''}
+                    ${item.explanation ? `<div class="text-[10px] text-slate-300 mt-1 italic">💡 ${escapeHtml(item.explanation)}</div>` : ''}
+                </div>
+            `).join('');
 
-            document.getElementById('gameOverModal').classList.remove('hidden');
-            document.getElementById('gameOverModal').classList.add('flex');
+            el('gameOverModal').classList.remove('hidden');
+            el('gameOverModal').classList.add('flex');
         }
 
-        // Host Teacher Controls
-        @if($isHost)
-        document.getElementById('btnHostNext')?.addEventListener('click', () => {
-            clearInterval(state.timerInterval);
-            state.turnToken++;
-            battleSettle();
-            state.currentPos++;
-            renderCurrentQuestion();
-        });
-        document.getElementById('btnHostReset')?.addEventListener('click', () => {
-            if (confirm("Reset ulang pertempuran benteng ke Pos 1?")) {
-                state.currentPos = 0;
-                state.redScore = 0;
-                state.blueScore = 0;
-                state.territoryPct = 50;
-                state.turnToken++;
-                battleReset();
-                updateHUD();
-                renderCurrentQuestion();
-            }
-        });
-        @endif
+        // ---------------- Mode preview (tanpa server): tim merah = kamu + 2 bot, tim biru = 3 bot
+        const demo = { red: [], blue: [] };
+        function demoState() {
+            const teams = {};
+            ['red', 'blue'].forEach((t) => {
+                const m = demo[t];
+                const correct = m.reduce((a, p) => a + p.correct, 0);
+                teams[t] = {
+                    members: m.length, correct,
+                    answered: m.reduce((a, p) => a + p.answered, 0),
+                    finished: m.filter(p => p.answered >= TOTAL).length,
+                    damage: Math.round(correct / (m.length * TOTAL) * 1000) / 10
+                };
+            });
+            teams.red.hp = Math.max(0, 100 - teams.blue.damage);
+            teams.blue.hp = Math.max(0, 100 - teams.red.damage);
+            const all = [...demo.red, ...demo.blue];
+            return { status: 'playing', total: TOTAL, me: { id: 0, team: 'red' }, teams, allFinished: all.every(p => p.answered >= TOTAL), recent: [] };
+        }
+        function demoAnswer(isCorrect) {
+            const me = demo.red[0];
+            me.answered++;
+            if (isCorrect) me.correct++;
+            applyState(demoState());
+        }
+        function demoInit() {
+            const blank = () => ({ correct: 0, answered: 0 });
+            demo.red = [blank(), blank(), blank()];
+            demo.blue = [blank(), blank(), blank()];
+            const bots = [...demo.red.slice(1), ...demo.blue];
+            const tick = () => {
+                if (state.over) return;
+                const open = bots.filter(b => b.answered < TOTAL);
+                if (open.length) {
+                    const b = open[Math.floor(Math.random() * open.length)];
+                    b.answered++;
+                    if (Math.random() < 0.65) b.correct++;
+                    applyState(demoState());
+                }
+                setTimeout(tick, 2500 + Math.random() * 2500);
+            };
+            applyState(demoState());
+            setTimeout(tick, 3000);
+        }
 
-        // Realtime Reverb Presence Setup
-        document.addEventListener('DOMContentLoaded', () => {
-            if (window.Echo && GAME_CONFIG.roomCode) {
-                const channelName = `game-room.${GAME_CONFIG.roomCode}`;
-                state.channel = window.Echo.join(channelName)
-                    .here((users) => {
-                        const reds = users.filter((u, i) => i % 2 === 0).map(u => u.name || 'Prajurit');
-                        const blues = users.filter((u, i) => i % 2 === 1).map(u => u.name || 'Prajurit');
-                        if (reds.length > 0) state.redMembers = reds;
-                        if (blues.length > 0) state.blueMembers = blues;
-                        updateTurnSystem();
-                    })
-                    .joining((user) => {
-                        if (state.redMembers.length <= state.blueMembers.length) {
-                            state.redMembers.push(user.name);
-                        } else {
-                            state.blueMembers.push(user.name);
-                        }
-                        updateTurnSystem();
-                    })
-                    .leaving((user) => {
-                        state.redMembers = state.redMembers.filter(n => n !== user.name);
-                        state.blueMembers = state.blueMembers.filter(n => n !== user.name);
-                        updateTurnSystem();
-                    })
-                    .listenForWhisper('benteng-answered', (data) => {
-                        if (data.pos === state.currentPos) {
-                            let remoteAttack = Promise.resolve();
-                            if (data.isCorrect) {
-                                if (data.team === 'red') {
-                                    state.redScore += 100;
-                                    state.territoryPct = Math.min(90, state.territoryPct + 5);
-                                } else {
-                                    state.blueScore += 100;
-                                    state.territoryPct = Math.max(10, state.territoryPct - 5);
-                                }
-                                remoteAttack = teamAttack(data.team);    // semua pemain melihat serangan tim itu
-                            } else {
-                                teamFail(data.team);
-                            }
-                            updateHUD();
-                            const token = ++state.turnToken;
-                            Promise.all([sleepMs(1000), remoteAttack]).then(() => {
-                                if (token !== state.turnToken) return;
-                                state.currentPos++;
-                                renderCurrentQuestion();
-                            });
-                        }
-                    })
-                    .listenForWhisper('benteng-cheer', (data) => {
-                        spawnFloatingEmote(`${data.sender}: ${data.text}`);
-                    });
+        // ---------------- Mulai: lanjutkan jawaban yang sudah tercatat (setelah refresh), lalu main
+        (async function start() {
+            if (!GAME_CONFIG.isHost) {
+                (await window.GameAnswers.mine()).forEach((a) => {
+                    state.answered.add(a.question_index);
+                    recordHistory(a.question_index, a.answer_index ?? -1, !!a.is_correct);
+                });
             }
-
-            // Start Question 1
-            renderCurrentQuestion();
-        });
+            if (GAME_CONFIG.isDemo) demoInit(); else await refresh();
+            renderQuestion();
+        })();
     </script>
 </body>
 </html>

@@ -30,6 +30,8 @@ class SessionParticipant extends Model implements AuthenticatableContract
         'team' => 'integer',
         'arena_id' => 'integer',
         'answers' => 'array',
+        // Waktu finis Balapan Matematika (ms sejak aba-aba GO), hanya diisi server.
+        'race_finish_ms' => 'integer',
     ];
 
     public function getNameAttribute(): ?string

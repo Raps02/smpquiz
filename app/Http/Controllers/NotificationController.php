@@ -58,7 +58,8 @@ class NotificationController extends Controller
      */
     public function markAllRead(Request $request): JsonResponse
     {
-        $request->user()->unreadNotifications->markAsRead();
+        // Satu query UPDATE, tidak memuat seluruh notifikasi ke memori.
+        $request->user()->unreadNotifications()->update(['read_at' => now()]);
 
         return response()->json([
             'success' => true,

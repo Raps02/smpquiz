@@ -15,6 +15,14 @@ class EducationalDataSeeder extends Seeder
 {
     public function run(): void
     {
+        // Keamanan: data demo berisi akun guru ber-password tetap ("password") dan email publik.
+        // Jangan pernah dibuat di production.
+        if (app()->isProduction()) {
+            $this->command?->warn('EducationalDataSeeder dilewati: tidak membuat akun demo di production.');
+
+            return;
+        }
+
         // 1. Akun Guru Utama
         $teacher = User::firstOrCreate(
             ['email' => 'guru@smpip.sch.id'],

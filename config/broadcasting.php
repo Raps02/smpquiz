@@ -36,7 +36,7 @@ return [
         'reverb' => [
             'driver' => 'reverb',
             'key' => env('REVERB_APP_KEY', env('VITE_REVERB_APP_KEY', 'smpquiz-reverb-key')),
-            'secret' => env('REVERB_APP_SECRET', 'smpquiz-reverb-secret'),
+            'secret' => env('REVERB_APP_SECRET'),
             'app_id' => env('REVERB_APP_ID', '100100'),
             'options' => [
                 'host' => env('REVERB_SERVER_HOST', '127.0.0.1'),

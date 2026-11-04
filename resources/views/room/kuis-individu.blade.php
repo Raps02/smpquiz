@@ -700,6 +700,7 @@
   <!-- ==========================================================================
        JAVASCRIPT GAME RUNNER: REVERB / BROADCASTCHANNEL SYNC & LOGIC
        ========================================================================== -->
+  <script src="{{ asset('js/live-quiz-sync.js') }}?v={{ filemtime(public_path('js/live-quiz-sync.js')) }}"></script>
   <script>
     const IS_HOST = @json((bool) ($isHost ?? false));
     const ROOM_CODE = @json((string) ($room_code ?? 'DEMO99'));
@@ -916,34 +917,36 @@
     }
     requestAnimationFrame(animateFireworks);
 
-    /* Data Siswa Kelas */
-    const STUDENT_NAMES = [
-      PLAYER_NAME || "Andi Pratama", "Budi Santoso", "Citra Dewi", "Dimas Kusuma", "Eka Novita",
-      "Fajar Ramadhan", "Gita Mayasari", "Hadi Wibowo", "Indah Pertiwi", "Joko Taruno",
-      "Kartika Sari", "Lestari Putri", "Maulana Malik", "Nadia Aulia", "Oki Pratama",
-      "Putri Rahayu", "Qori Annisa", "Rizky Billah", "Siti Nurhaliza", "Teguh Santoso",
-      "Utami Dewi", "Vino G Bastian", "Wulan Sari", "Xaverius Yoe", "Yanto Basuki"
-    ];
+    /* Data Peserta Kelas — diambil dari server (state.participants), bukan data dummy */
     const AVATAR_COLORS = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#f97316"];
     const STYLES = ['boy_glasses', 'boy_short', 'girl_pigtails', 'girl_hijab'];
+    const IS_DEMO = ROOM_CODE === 'DEMO99';
+    const IS_DRIVER = IS_HOST || IS_DEMO; // Hanya host (atau demo lokal) yang menggerakkan alur soal
 
-    const students = STUDENT_NAMES.map((name, idx) => ({
-      id: idx + 1,
-      name: name,
-      score: Math.max(0, (STUDENT_NAMES.length - idx) * 50),
-      answeredOption: null,
-      answerTime: null,
-      color: AVATAR_COLORS[idx % AVATAR_COLORS.length],
-      style: STYLES[idx % STYLES.length],
-      isCelebrating: false
-    }));
+    function escapeHtml(text) {
+      return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function makeStudent(id, name, score) {
+      return {
+        id: id,
+        name: name,
+        score: score,
+        answeredOption: null,
+        color: AVATAR_COLORS[Math.abs(id) % AVATAR_COLORS.length],
+        style: STYLES[Math.abs(id) % STYLES.length],
+        isCelebrating: false
+      };
+    }
+
+    // Mode demo: tampilkan kelas contoh agar podium tidak kosong.
+    let students = IS_DEMO ? [
+      PLAYER_NAME || "Andi Pratama", "Budi Santoso", "Citra Dewi", "Dimas Kusuma", "Eka Novita",
+      "Fajar Ramadhan", "Gita Mayasari", "Hadi Wibowo", "Indah Pertiwi", "Joko Taruno"
+    ].map((name, idx, arr) => makeStudent(idx + 1, name, (arr.length - idx) * 50)) : [];
 
     let currentQIdx = 0;
-    let timerValue = 10;
-    let timerInterval = null;
-    let autoNextTimeout = null;
     let isQuestionActive = false;
-    let isRevealed = false;
     let previousTop5Ids = [];
 
     /* ============ Karakter siswa (SVG, viewBox 0 0 100 120) ============
@@ -1086,16 +1089,24 @@
 
     function updateStagePodiums() {
       if (!IS_HOST) return;
-      const sorted = [...students].sort((a, b) => b.score - a.score);
+      const sorted = [...students].sort((a, b) => b.score - a.score || a.id - b.id);
       const top5 = sorted.slice(0, 5);
       const top5Ids = top5.map(s => s.id);
       const newlyPromoted = top5Ids.filter(id => !previousTop5Ids.includes(id) && previousTop5Ids.length > 0);
 
-      // Render 5 Podium Utama
-      top5.forEach((student, rankIdx) => {
+      // Render 5 Podium Utama (slot kosong dibersihkan jika peserta < 5)
+      for (let rankIdx = 0; rankIdx < 5; rankIdx++) {
+        const student = top5[rankIdx];
         const avatarBox = document.getElementById(`avatarContainer-${rankIdx}`);
         const nameEl = document.getElementById(`podiumName-${rankIdx}`);
         const scoreEl = document.getElementById(`podiumScore-${rankIdx}`);
+
+        if (!student) {
+          if (nameEl) nameEl.textContent = '—';
+          if (scoreEl) scoreEl.textContent = '';
+          if (avatarBox) avatarBox.innerHTML = '';
+          continue;
+        }
 
         if (nameEl) nameEl.textContent = student.name;
         if (scoreEl) scoreEl.textContent = `${student.score} Poin`;
@@ -1107,23 +1118,21 @@
             sound.playStagePromotion();
           }
         }
-      });
+      }
 
       // Render Hall of Fame (Peringkat 6+)
       const hallContainer = document.getElementById('hallOfFameGrid');
       if (hallContainer) {
         hallContainer.innerHTML = '';
-        const audience = sorted.slice(5);
-        audience.forEach((student, idx) => {
-          const rank = idx + 6;
+        sorted.slice(5).forEach((student, idx) => {
           const chip = document.createElement('div');
           chip.className = 'flex items-center gap-1.5 px-2 py-1 rounded-lg border bg-slate-900 border-slate-800 text-left transition';
           chip.innerHTML = `
-            <span class="text-[9px] font-black text-slate-400 font-fun">#${rank}</span>
+            <span class="text-[9px] font-black text-slate-400 font-fun">#${idx + 6}</span>
             <div class="w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black text-white shrink-0" style="background-color: ${student.color}">
-              ${student.name.charAt(0)}
+              ${escapeHtml(student.name.charAt(0))}
             </div>
-            <span class="text-[10px] font-bold text-slate-200 truncate max-w-[65px]">${student.name}</span>
+            <span class="text-[10px] font-bold text-slate-200 truncate max-w-[65px]">${escapeHtml(student.name)}</span>
             <span class="text-[9px] font-bold text-amber-300 ml-auto">${student.score}</span>
           `;
           hallContainer.appendChild(chip);
@@ -1133,10 +1142,19 @@
       previousTop5Ids = top5Ids;
     }
 
-    /* Synchronizer */
-    const channel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('cerdas_cermat_' + ROOM_CODE) : null;
-    let echoChannel = null;
+    /* ==========================================================================
+       SINKRONISASI SERVER-AUTHORITATIVE
+       Server memegang nomor soal, fase & deadline. Semua layar hanya me-render state.
+       ========================================================================== */
     const studentAnswers = [];
+    let currentState = null;
+    let renderedQuestionKey = null;
+    let revealedKey = null;
+    let finishedShown = false;
+    let autoRevealSentFor = null;
+    let autoNextSentFor = null;
+    let lastTimerShown = null;
+    let submitting = false;
 
     const onSessionEnd = () => {
       if (!IS_HOST) {
@@ -1148,121 +1166,173 @@
       }
     };
 
-    function showStudentEndGame() {
-      if (typeof window.showStudentEvaluationModal === 'function') {
-        const answeredItems = studentAnswers.filter(Boolean);
-        const correctCount = answeredItems.filter(a => a.isCorrect).length;
-        const totalCount = QUIZ_LIST.length;
-        const myScore = correctCount * 100;
+    const sync = new LiveQuizSync({
+      roomCode: ROOM_CODE,
+      isHost: IS_HOST,
+      isDemo: IS_DEMO,
+      csrf: CSRF_TOKEN,
+      questions: QUIZ_LIST,
+      onState: applyState,
+      onSessionEnd: onSessionEnd
+    });
 
-        const sortedStudents = [...students].sort((a,b) => b.score - a.score);
-        const myRankIndex = sortedStudents.findIndex(s => s.name.toLowerCase() === PLAYER_NAME.toLowerCase());
-        const rank = myRankIndex >= 0 ? (myRankIndex + 1) : 1;
-
-        window.showStudentEvaluationModal({
-          studentName: PLAYER_NAME,
-          score: myScore,
-          totalQuestions: totalCount,
-          correctCount: correctCount,
-          rank: rank,
-          totalStudents: students.length || 1,
-          answers: answeredItems
-        });
-      }
+    function questionKey(state) {
+      return `${state.index}:${state.started_at_ms}`;
     }
 
-    function sendHostControl(action, payload = {}) {
-      if (channel) channel.postMessage({ type: action.toUpperCase(), payload: payload });
-      if (IS_HOST && ROOM_CODE !== 'DEMO99') {
-        fetch(`/session/${ROOM_CODE}/quiz-control`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': CSRF_TOKEN,
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({ action: action, payload: payload })
-        }).catch(() => {});
-      }
+    function remainingSeconds(state) {
+      if (!state || !state.deadline_ms) return 0;
+      return Math.max(0, Math.ceil((state.deadline_ms - sync.serverNow()) / 1000));
     }
 
-    if (channel) {
-      channel.onmessage = (event) => {
-        const { type, payload } = event.data || {};
-        if (type === 'SUBMIT_ANSWER') handleIncomingAnswer(payload);
-        else if (type === 'NEXT_QUESTION') loadQuestion(payload.questionIndex, false);
-        else if (type === 'REVEAL_ANSWER') revealAnswer(false);
-        else if (type === 'RESET_QUESTION') loadQuestion(currentQIdx, false);
-        else if (type === 'QUIZ_FINISHED') { if (!IS_HOST) showStudentEndGame(); }
-      };
+    function hostControl(action, payload = {}) {
+      return sync.control(action, payload);
     }
 
-    if (window.Echo) {
-      try {
-        echoChannel = window.Echo.join('game.' + ROOM_CODE);
-        // Whisper hanya untuk submit jawaban dari siswa ke layar host
-        echoChannel.listenForWhisper('submit_answer', data => handleIncomingAnswer(data));
-        // Kontrol kuis resmi diterima dari Event Server yang terotentikasi (Host Only)
-        echoChannel.listen('.QuizControlEvent', data => {
-          if (!data || !data.action) return;
-          if (data.action === 'next_question' && data.payload) {
-            loadQuestion(data.payload.questionIndex, false);
-          } else if (data.action === 'reveal_answer') {
-            revealAnswer(false);
-          } else if (data.action === 'reset_question') {
-            loadQuestion(currentQIdx, false);
-          } else if (data.action === 'quiz_finished') {
-            if (!IS_HOST) showStudentEndGame();
-          }
-        });
-        echoChannel.listenForWhisper('game-ended', onSessionEnd);
-        echoChannel.listen('.GameSessionFinished', onSessionEnd);
-      } catch (err) {}
+    function setTimerText(value) {
+      const hostTimer = document.getElementById('hostTimerText');
+      const playerTimer = document.getElementById('playerTimerText');
+      if (hostTimer) hostTimer.textContent = value;
+      if (playerTimer) playerTimer.textContent = value;
     }
 
-    function loadQuestion(index, broadcast = true) {
-      if (autoNextTimeout) clearTimeout(autoNextTimeout);
+    function syncStudentsFromState(state) {
+      if (!IS_HOST || IS_DEMO || !Array.isArray(state.participants)) return;
+      const revealed = state.phase === 'revealed' || state.phase === 'finished';
+      students = state.participants.map(p => {
+        const s = makeStudent(p.id, p.name, p.score);
+        // Skor soal aktif belum ditampilkan sebelum jawaban dibuka (agar tidak membocorkan siapa yang benar)
+        if (!revealed && p.is_correct) s.score = Math.max(0, p.score - 100);
+        s.answeredOption = p.answered ? p.option_index : null;
+        s.isCelebrating = revealed && p.is_correct === true && state.phase === 'revealed';
+        return s;
+      });
+    }
 
-      if (index >= QUIZ_LIST.length) {
-        if (IS_HOST) {
-          const hostCounter = document.getElementById('hostQuestionCounter');
-          if (hostCounter) hostCounter.textContent = `🎉 Seluruh Soal Telah Selesai!`;
-        } else {
-          showStudentEndGame();
-        }
-        if (broadcast && IS_HOST) {
-          sendHostControl('quiz_finished', {});
+    function applyState(state) {
+      if (!state) return;
+      currentState = state;
+      syncStudentsFromState(state);
+
+      if (state.phase === 'idle') {
+        renderWaiting();
+        if (IS_DRIVER && autoNextSentFor !== 'start') {
+          autoNextSentFor = 'start';
+          hostControl('next_question', { questionIndex: 0 });
         }
         return;
       }
 
-      currentQIdx = index;
-      const q = QUIZ_LIST[currentQIdx];
+      if (state.phase === 'finished') {
+        renderFinished(state);
+        return;
+      }
 
-      isQuestionActive = true;
-      isRevealed = false;
-      timerValue = 10;
+      const key = questionKey(state);
+      if (key !== renderedQuestionKey) {
+        renderedQuestionKey = key;
+        revealedKey = null;
+        lastTimerShown = null;
+        renderQuestion(state.index);
+      }
 
-      students.forEach(s => {
-        s.answeredOption = null;
-        s.answerTime = null;
-        s.isCelebrating = false;
-      });
-      updateStagePodiums();
+      currentQIdx = state.index;
+      isQuestionActive = state.phase === 'question' && remainingSeconds(state) > 0;
+
+      if (IS_HOST) {
+        const hostBadge = document.getElementById('hostAnsweredBadge');
+        if (hostBadge) hostBadge.textContent = IS_DEMO ? `${state.answered_count || 0} Murid` : `${state.answered_count || 0} / ${state.total_participants || 0} Murid`;
+        if (state.phase !== 'revealed') updateStagePodiums();
+      } else {
+        renderPlayerAnswer(state);
+      }
+
+      if (state.phase === 'locked') {
+        lockPlayerButtons('⏰ Waktu habis! Menunggu guru membuka jawaban...');
+      }
+
+      if (state.phase === 'revealed' && revealedKey !== key) {
+        revealedKey = key;
+        renderReveal(state);
+      }
+
+      driveFlow(state);
+      tick();
+    }
+
+    /** Host/demo: buka jawaban saat waktu habis / semua menjawab, lalu lanjut otomatis. */
+    function driveFlow(state) {
+      if (!IS_DRIVER || !state) return;
+      const key = questionKey(state);
+
+      if (state.phase === 'question' || state.phase === 'locked') {
+        const allAnswered = !IS_DEMO
+          ? (state.total_participants > 0 && state.answered_count >= state.total_participants)
+          : (state.answered_count >= 1 && !IS_HOST);
+        if ((remainingSeconds(state) <= 0 || allAnswered) && autoRevealSentFor !== key) {
+          autoRevealSentFor = key;
+          setTimeout(() => hostControl('reveal_answer', { questionIndex: state.index }), allAnswered ? 600 : 0);
+        }
+      }
+
+      if (state.phase === 'revealed' && state.revealed_at_ms && autoNextSentFor !== key) {
+        const hold = state.reveal_hold_ms || 4000;
+        if (sync.serverNow() >= state.revealed_at_ms + hold) {
+          autoNextSentFor = key;
+          hostControl('next_question', { questionIndex: state.index + 1 });
+        }
+      }
+    }
+
+    function tick() {
+      const state = currentState;
+      if (!state || (state.phase !== 'question' && state.phase !== 'locked')) {
+        if (state && state.phase === 'revealed') setTimerText(0);
+        driveFlow(state);
+        return;
+      }
+      const remaining = remainingSeconds(state);
+      if (remaining !== lastTimerShown) {
+        lastTimerShown = remaining;
+        setTimerText(remaining);
+        if (remaining <= 5 && remaining > 0) sound.playTick();
+      }
+      if (remaining <= 0 && isQuestionActive) {
+        isQuestionActive = false;
+        lockPlayerButtons('⏰ Waktu habis! Menunggu guru membuka jawaban...');
+      }
+      driveFlow(state);
+    }
+    setInterval(tick, 250);
+
+    function renderWaiting() {
+      setTimerText('-');
+      if (IS_HOST) {
+        const hostCounter = document.getElementById('hostQuestionCounter');
+        const hostText = document.getElementById('hostQuestionText');
+        if (hostCounter) hostCounter.textContent = 'Menyiapkan soal pertama...';
+        if (hostText) hostText.textContent = 'Menunggu soal dimulai...';
+        updateStagePodiums();
+      } else {
+        const playerText = document.getElementById('playerQuestionText');
+        if (playerText) playerText.textContent = '⏳ Menunggu guru memulai soal...';
+        document.querySelectorAll('#playerButtonsGrid button').forEach(b => { b.disabled = true; b.classList.add('opacity-40'); });
+      }
+    }
+
+    function renderQuestion(index) {
+      const q = QUIZ_LIST[index];
+      if (!q) return;
 
       if (IS_HOST) {
         const hostCounter = document.getElementById('hostQuestionCounter');
         const hostText = document.getElementById('hostQuestionText');
-        const hostTimer = document.getElementById('hostTimerText');
-        const hostAnswered = document.getElementById('hostAnsweredBadge');
         const hostRevealBox = document.getElementById('hostRevealBox');
         const hostImgWrap = document.getElementById('hostQuestionImgWrap');
         const hostImg = document.getElementById('hostQuestionImg');
 
-        if (hostCounter) hostCounter.textContent = `Soal #${currentQIdx + 1} dari ${QUIZ_LIST.length}`;
+        if (hostCounter) hostCounter.textContent = `Soal #${index + 1} dari ${QUIZ_LIST.length}`;
         if (hostText) hostText.textContent = q.question;
-        if (hostTimer) hostTimer.textContent = timerValue;
-        if (hostAnswered) hostAnswered.textContent = `0 Murid`;
         if (hostRevealBox) hostRevealBox.classList.add('hidden');
 
         if (hostImgWrap && hostImg) {
@@ -1274,228 +1344,220 @@
             hostImgWrap.classList.add('hidden');
           }
         }
+        students.forEach(s => { s.isCelebrating = false; });
+        updateStagePodiums();
+        return;
       }
 
-      if (!IS_HOST) {
-        const playerText = document.getElementById('playerQuestionText');
-        const playerTimer = document.getElementById('playerTimerText');
-        const playerImgWrap = document.getElementById('playerQuestionImgWrap');
-        const playerImg = document.getElementById('playerQuestionImg');
+      const playerText = document.getElementById('playerQuestionText');
+      const playerImgWrap = document.getElementById('playerQuestionImgWrap');
+      const playerImg = document.getElementById('playerQuestionImg');
 
-        if (playerText) playerText.textContent = q.question;
-        if (playerTimer) playerTimer.textContent = timerValue;
-        if (playerImgWrap && playerImg) {
-          if (q.image) {
-            playerImg.src = q.image;
-            playerImgWrap.classList.remove('hidden');
-          } else {
-            playerImg.src = '';
-            playerImgWrap.classList.add('hidden');
-          }
+      if (playerText) playerText.textContent = q.question;
+      if (playerImgWrap && playerImg) {
+        if (q.image) {
+          playerImg.src = q.image;
+          playerImgWrap.classList.remove('hidden');
+        } else {
+          playerImg.src = '';
+          playerImgWrap.classList.add('hidden');
         }
-
-        const btnA = document.getElementById('btnLabelA');
-        const btnB = document.getElementById('btnLabelB');
-        const btnC = document.getElementById('btnLabelC');
-        const btnD = document.getElementById('btnLabelD');
-
-        if (btnA) btnA.textContent = `A. ${q.options[0] || '-'}`;
-        if (btnB) btnB.textContent = `B. ${q.options[1] || '-'}`;
-        if (btnC) btnC.textContent = `C. ${q.options[2] || '-'}`;
-        if (btnD) btnD.textContent = `D. ${q.options[3] || '-'}`;
-
-        const lockedBanner = document.getElementById('playerLockedBanner');
-        const resultBanner = document.getElementById('playerResultBanner');
-        if (lockedBanner) lockedBanner.classList.add('hidden');
-        if (resultBanner) resultBanner.classList.add('hidden');
-
-        document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
-          b.disabled = false;
-          b.classList.remove('opacity-40', 'scale-95', 'ring-4', 'ring-emerald-400');
-        });
       }
 
-      if (timerInterval) clearInterval(timerInterval);
-      timerInterval = setInterval(() => {
-        timerValue--;
-        const hostTimer = document.getElementById('hostTimerText');
-        const playerTimer = document.getElementById('playerTimerText');
-        if (hostTimer) hostTimer.textContent = timerValue;
-        if (playerTimer) playerTimer.textContent = timerValue;
+      ['A', 'B', 'C', 'D'].forEach((letter, i) => {
+        const label = document.getElementById(`btnLabel${letter}`);
+        if (label) label.textContent = `${letter}. ${q.options[i] || '-'}`;
+      });
 
-        if (timerValue <= 5 && timerValue > 0) sound.playTick();
+      const lockedBanner = document.getElementById('playerLockedBanner');
+      const resultBanner = document.getElementById('playerResultBanner');
+      if (lockedBanner) lockedBanner.classList.add('hidden');
+      if (resultBanner) resultBanner.classList.add('hidden');
 
-        if (timerValue <= 0) {
-          clearInterval(timerInterval);
-          isQuestionActive = false;
-          revealAnswer(true);
-        }
-      }, 1000);
+      document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
+        b.disabled = false;
+        b.classList.remove('opacity-40', 'scale-95', 'ring-4', 'ring-emerald-400');
+      });
 
-      if (broadcast && IS_HOST) {
-        sendHostControl('next_question', { questionIndex: currentQIdx });
-      }
+      const stageStatus = document.getElementById('playerStageStatus');
+      if (stageStatus) stageStatus.textContent = `Soal ${index + 1} dari ${QUIZ_LIST.length}`;
     }
 
-    function handleStudentSelectOption(optionIndex) {
-      if (!isQuestionActive) return;
-      sound.init();
-      sound.playLock();
+    /** Pulihkan status "sudah menjawab" dari server (aman saat refresh / ganti tab). */
+    function renderPlayerAnswer(state) {
+      const mine = state.me && state.me.answer;
+      if (!mine || mine.option_index === null || mine.option_index === undefined) return;
+      showChosenOption(state.index, mine.option_index);
+    }
 
-      const chosenOptionText = QUIZ_LIST[currentQIdx].options[optionIndex] || '-';
-      const payload = {
-        studentName: PLAYER_NAME,
-        optionIndex: optionIndex,
-        answerTime: timerValue
-      };
-
+    function showChosenOption(index, optionIndex) {
+      const q = QUIZ_LIST[index] || { options: [] };
       const lockedBanner = document.getElementById('playerLockedBanner');
       const chosenText = document.getElementById('playerChosenOption');
       if (lockedBanner) lockedBanner.classList.remove('hidden');
-      if (chosenText) chosenText.textContent = `Pilihan Anda: ${String.fromCharCode(65 + optionIndex)}. ${chosenOptionText}`;
+      if (chosenText) chosenText.textContent = `Pilihan Anda: ${String.fromCharCode(65 + optionIndex)}. ${q.options[optionIndex] || '-'}`;
 
       document.querySelectorAll('#playerButtonsGrid button').forEach((b, idx) => {
         b.disabled = true;
         if (idx !== optionIndex) b.classList.add('opacity-40', 'scale-95');
         else b.classList.add('ring-4', 'ring-emerald-400');
       });
-
-      if (channel) channel.postMessage({ type: 'SUBMIT_ANSWER', payload: payload });
-      if (echoChannel) echoChannel.whisper('submit_answer', payload);
-
-      if (ROOM_CODE !== 'DEMO99') {
-        const duration = 10;
-        const timeSpent = Math.max(0.5, Math.round((duration - timerValue) * 10) / 10);
-        fetch(`/game/${ROOM_CODE}/submit-task`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF_TOKEN },
-          body: JSON.stringify({
-            task_id: `q_${currentQIdx}`,
-            option_index: optionIndex,
-            time_taken: timeSpent
-          })
-        }).then(res => res.json()).then(data => {
-          if (data && data.success) {
-            const isCorrect = data.is_correct ?? false;
-            studentAnswers[currentQIdx] = {
-              question: QUIZ_LIST[currentQIdx].question,
-              selectedOption: QUIZ_LIST[currentQIdx].options[optionIndex] || '',
-              correctKey: (data.correct_index !== null && data.correct_index !== undefined && QUIZ_LIST[currentQIdx].options[data.correct_index]) ? QUIZ_LIST[currentQIdx].options[data.correct_index] : '',
-              isCorrect: isCorrect,
-              explanation: data.explanation || ''
-            };
-
-            const rankLabel = document.getElementById('playerRankText');
-            if (rankLabel) {
-              const arenaText = data.my_arena ? `Arena ${data.my_arena}: #${data.my_arena_rank} • ` : '';
-              rankLabel.innerHTML = `Peringkat: <span class="text-emerald-400 font-black">${arenaText}Global #${data.my_rank}</span>`;
-            }
-            if (data.sudden_death && data.sudden_death.is_active && data.sudden_death.status === 'active') {
-              const stageStatus = document.getElementById('playerStageStatus');
-              if (stageStatus) stageStatus.textContent = '⚡ SUDDEN DEATH AKTIF! Duel 1 Soal Penentu!';
-            }
-          }
-        }).catch(() => {});
-      }
     }
 
-    function handleIncomingAnswer(payload) {
+    function lockPlayerButtons(message) {
+      if (IS_HOST) return;
+      const alreadyChosen = currentState && currentState.me && currentState.me.answer;
+      document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
+        b.disabled = true;
+        if (!alreadyChosen) b.classList.add('opacity-40');
+      });
+      const stageStatus = document.getElementById('playerStageStatus');
+      if (stageStatus && message && !alreadyChosen) stageStatus.textContent = message;
+    }
+
+    function handleStudentSelectOption(optionIndex) {
+      const state = currentState;
+      if (IS_HOST || submitting || !state || state.phase !== 'question' || remainingSeconds(state) <= 0) return;
+      if (state.me && state.me.answer) return;
+
+      sound.init();
       sound.playLock();
-      let student = students.find(s => s.name.toLowerCase() === (payload.studentName || '').toLowerCase()) || students[0];
-      if (student && student.answeredOption === null) {
-        student.answeredOption = payload.optionIndex;
-        student.answerTime = payload.answerTime || timerValue;
-        const answeredCount = students.filter(s => s.answeredOption !== null).length;
-        const hostBadge = document.getElementById('hostAnsweredBadge');
-        if (hostBadge) hostBadge.textContent = `${answeredCount} Murid`;
-      }
+      submitting = true;
+      const index = state.index;
+      showChosenOption(index, optionIndex);
+
+      sync.submitAnswer(index, optionIndex).then(({ ok, data }) => {
+        submitting = false;
+        if (ok) {
+          studentAnswers[index] = {
+            question: QUIZ_LIST[index].question,
+            selectedOption: QUIZ_LIST[index].options[optionIndex] || '',
+            correctKey: '',
+            isCorrect: !!data.is_correct,
+            explanation: ''
+          };
+          if (data.sudden_death && data.sudden_death.is_active && data.sudden_death.status === 'active') {
+            const stageStatus = document.getElementById('playerStageStatus');
+            if (stageStatus) stageStatus.textContent = '⚡ SUDDEN DEATH AKTIF! Duel 1 Soal Penentu!';
+          }
+        } else {
+          // Ditolak server (soal sudah ganti / waktu habis): tampilkan alasan, layar ikut state server.
+          const chosenText = document.getElementById('playerChosenOption');
+          if (chosenText) chosenText.textContent = `⚠️ ${data.message || 'Jawaban tidak terkirim.'}`;
+          if (data.message && /koneksi/i.test(data.message)) {
+            // Koneksi gagal: izinkan memilih ulang selama soal masih aktif
+            renderedQuestionKey = null;
+            sync.refresh();
+          }
+        }
+      });
     }
 
-    function revealAnswer(broadcast = true) {
-      if (isRevealed) return;
-      isRevealed = true;
-      isQuestionActive = false;
-      if (timerInterval) clearInterval(timerInterval);
-
-      const q = QUIZ_LIST[currentQIdx];
-      const correctIdx = q.answer;
-      const correctChar = String.fromCharCode(65 + correctIdx);
+    function renderReveal(state) {
+      const q = QUIZ_LIST[state.index];
+      if (!q) return;
 
       if (IS_HOST) {
+        const correctIdx = q.answer;
+        const correctChar = String.fromCharCode(65 + correctIdx);
         const revealBox = document.getElementById('hostRevealBox');
         const correctText = document.getElementById('hostCorrectAnswerText');
         const expText = document.getElementById('hostExplanationText');
 
         if (revealBox) revealBox.classList.remove('hidden');
         if (correctText) correctText.textContent = `${correctChar}. ${q.options[correctIdx]}`;
-        if (expText && q.explanation) expText.textContent = q.explanation;
+        if (expText) expText.textContent = q.explanation || '';
 
-        let someoneCorrect = false;
-        students.forEach(s => {
-          if (s.answeredOption === correctIdx) {
-            someoneCorrect = true;
-            const bonus = s.answerTime ? s.answerTime * 20 : 0;
-            s.score += (800 + bonus);
-            s.isCelebrating = true;
-          }
-        });
-
+        if (IS_DEMO) {
+          // Demo: simulasi beberapa siswa menjawab benar
+          students.forEach(s => {
+            s.isCelebrating = Math.random() > 0.5;
+            if (s.isCelebrating) s.score += 100;
+          });
+        }
         updateStagePodiums();
 
+        const someoneCorrect = students.some(s => s.isCelebrating);
         const p1 = document.getElementById('podiumSlot-0');
         const hostEl = document.getElementById('hostSection');
-        if (p1 && hostEl && fwCanvas) {
+        if (someoneCorrect && p1 && hostEl && fwCanvas) {
           const hostRect = hostEl.getBoundingClientRect();
           const rect = p1.getBoundingClientRect();
           launchFireworksAt(rect.left - hostRect.left + rect.width / 2, rect.top - hostRect.top + 20);
         }
-
         if (someoneCorrect) sound.playCheer();
         else sound.playBuzzer();
+        return;
       }
 
-      if (!IS_HOST) {
-        const resultBanner = document.getElementById('playerResultBanner');
-        const titleEl = document.getElementById('playerResultTitle');
-        const subtitleEl = document.getElementById('playerResultSubtitle');
-        const expEl = document.getElementById('playerResultExplanation');
+      // Layar murid: hanya hasil pribadi. Kunci & pembahasan lengkap ada di layar guru dan di akhir kuis.
+      lockPlayerButtons(null);
+      const mine = state.me && state.me.answer;
+      const resultBanner = document.getElementById('playerResultBanner');
+      const titleEl = document.getElementById('playerResultTitle');
+      const subtitleEl = document.getElementById('playerResultSubtitle');
+      const expEl = document.getElementById('playerResultExplanation');
+      const rankLabel = document.getElementById('playerRankText');
 
-        if (resultBanner) {
-          resultBanner.classList.remove('hidden');
-          resultBanner.className = "my-3 py-3 px-4 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 text-center flex flex-col items-center justify-center gap-1 shadow-lg";
-          if (titleEl) {
-            titleEl.textContent = "KUNCI JAWABAN RESMI DIUMUMKAN";
-            titleEl.className = "text-sm font-black uppercase tracking-wide text-emerald-300";
-          }
-          if (subtitleEl) {
-            subtitleEl.textContent = `Jawaban Benar: ${correctChar}. ${q.options[correctIdx]}`;
-            subtitleEl.className = "text-xs font-semibold text-white";
-          }
-          if (expEl && q.explanation) expEl.textContent = q.explanation;
-        }
+      let tone = 'slate';
+      let title = '⏰ TIDAK MENJAWAB';
+      if (mine && mine.is_correct === true) { tone = 'emerald'; title = '✅ JAWABANMU BENAR! (+100 XP)'; sound.playCheer(); }
+      else if (mine) { tone = 'rose'; title = '❌ JAWABANMU BELUM TEPAT (+0 XP)'; sound.playBuzzer(); }
+
+      if (resultBanner) {
+        resultBanner.classList.remove('hidden');
+        resultBanner.className = `my-3 py-3 px-4 rounded-2xl bg-${tone}-500/20 border-2 border-${tone}-400 text-center flex flex-col items-center justify-center gap-1 shadow-lg`;
       }
-
-      if (broadcast && IS_HOST) {
-        sendHostControl('reveal_answer', {});
+      if (titleEl) {
+        titleEl.textContent = title;
+        titleEl.className = `text-sm font-black uppercase tracking-wide text-${tone}-300`;
       }
+      if (subtitleEl) {
+        subtitleEl.textContent = 'Lihat kunci jawaban di layar guru. Pembahasan lengkap ada di akhir permainan.';
+        subtitleEl.className = 'text-xs font-semibold text-white';
+      }
+      if (expEl) expEl.textContent = '';
+      if (rankLabel && state.me && state.me.rank) {
+        rankLabel.innerHTML = `Peringkat: <span class="text-emerald-400 font-black">Global #${state.me.rank}</span> • ${state.me.score} XP`;
+      }
+    }
 
-      // Otomatis lanjut ke soal berikutnya setelah jawaban dibuka
-      if (autoNextTimeout) clearTimeout(autoNextTimeout);
-      autoNextTimeout = setTimeout(() => {
-        if (currentQIdx + 1 < QUIZ_LIST.length) {
-          if (IS_HOST) {
-            loadQuestion(currentQIdx + 1, true);
-          } else if (ROOM_CODE === 'DEMO99') {
-            loadQuestion(currentQIdx + 1, false);
-          }
-        } else {
-          if (IS_HOST) {
-            sendHostControl('quiz_finished', {});
-          } else {
-            showStudentEndGame();
-          }
-        }
-      }, 3000);
+    function renderFinished(state) {
+      setTimerText(0);
+      if (IS_HOST) {
+        const hostCounter = document.getElementById('hostQuestionCounter');
+        if (hostCounter) hostCounter.textContent = `🎉 Seluruh Soal Telah Selesai!`;
+        updateStagePodiums();
+        return;
+      }
+      if (finishedShown) return;
+      finishedShown = true;
+      showStudentEndGame(state);
+    }
+
+    function showStudentEndGame(state) {
+      if (typeof window.showStudentEvaluationModal !== 'function') return;
+
+      // Data resmi dari server (termasuk kunci & pembahasan); demo memakai catatan lokal.
+      const answers = (state && Array.isArray(state.review))
+        ? state.review
+        : QUIZ_LIST.map((q, idx) => studentAnswers[idx] ? Object.assign({}, studentAnswers[idx], {
+            correctKey: q.options[q.answer] || '',
+            explanation: q.explanation || ''
+          }) : null).filter(Boolean);
+
+      const correctCount = answers.filter(a => a.isCorrect).length;
+      const me = (state && state.me) || {};
+
+      window.showStudentEvaluationModal({
+        studentName: PLAYER_NAME,
+        score: typeof me.score === 'number' ? me.score : correctCount * 100,
+        totalQuestions: QUIZ_LIST.length,
+        correctCount: correctCount,
+        rank: me.rank || 1,
+        totalStudents: (state && state.total_participants) || 1,
+        answers: answers
+      });
     }
 
     document.querySelectorAll('#playerButtonsGrid button').forEach(button => {
@@ -1506,19 +1568,29 @@
     });
 
     const hostRevealBtn = document.getElementById('hostRevealBtn');
-    if (hostRevealBtn) hostRevealBtn.addEventListener('click', () => { sound.init(); revealAnswer(true); });
+    if (hostRevealBtn) hostRevealBtn.addEventListener('click', () => {
+      sound.init();
+      if (currentState && (currentState.phase === 'question' || currentState.phase === 'locked')) {
+        hostControl('reveal_answer', { questionIndex: currentState.index });
+      }
+    });
 
     const hostResetBtn = document.getElementById('hostResetBtn');
     if (hostResetBtn) hostResetBtn.addEventListener('click', () => {
       sound.init();
-      loadQuestion(currentQIdx, false);
-      if (IS_HOST) sendHostControl('reset_question', {});
+      if (currentState && currentState.index >= 0) {
+        autoRevealSentFor = null;
+        hostControl('reset_question', { questionIndex: currentState.index });
+      }
     });
 
     const nextQuestionBtn = document.getElementById('nextQuestionBtn');
     if (nextQuestionBtn) nextQuestionBtn.addEventListener('click', () => {
       sound.init();
-      loadQuestion(currentQIdx + 1, true);
+      if (!currentState || currentState.phase === 'finished') return;
+      const key = questionKey(currentState);
+      autoNextSentFor = key; // cegah auto-next dobel untuk soal yang sama
+      hostControl('next_question', { questionIndex: Math.max(0, currentState.index + 1) });
     });
 
     const soundToggleBtn = document.getElementById('soundToggleBtn');
@@ -1530,8 +1602,8 @@
     window.addEventListener('load', () => {
       resizeFireworks();
       if (IS_HOST) updateStagePodiums();
-      loadQuestion(0, false);
     });
+    sync.start();
   </script>
   <!-- Student Evaluation & Selesai Modal -->
   @include('partials.game.student-evaluation-modal')

@@ -1,241 +1,138 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Riwayat Sesi Kuis')
-@section('page_title', 'Riwayat Sesi Kuis')
-@section('page_subtitle', 'Arsip dan catatan seluruh sesi evaluasi kuis yang pernah dilangsungkan')
+@section('title', 'Riwayat sesi')
+@section('page_title', 'Riwayat sesi')
+@section('page_subtitle', 'Semua sesi kuis dan game yang pernah dijalankan')
 
 @section('content')
-<div class="max-w-7xl mx-auto space-y-6 pb-8">
+@php
+    $currentStatus = request('status', 'all');
+    $statusTabs = ['all' => 'Semua', 'live' => 'Berjalan', 'finished' => 'Selesai'];
+    $isFiltered = request('search') || (request('class_name') && request('class_name') !== 'all') || ($currentStatus !== 'all');
+@endphp
 
-    <!-- Top Filter Bar & Search Form (Backend Powered) -->
-    <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm">
-        <div class="flex flex-wrap items-center gap-2">
-            <!-- Tabs Status Sesi (Backend Navigation) -->
-            <div class="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl overflow-x-auto">
-                <a href="{{ route('sessions.index', array_filter(array_merge(request()->except('status', 'page'), ['status' => 'all']))) }}" 
-                   class="px-4 py-2 rounded-xl text-xs font-bold transition-all {{ request('status', 'all') === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
-                    Semua Status
-                </a>
-                <a href="{{ route('sessions.index', array_filter(array_merge(request()->except('status', 'page'), ['status' => 'live']))) }}" 
-                   class="px-4 py-2 rounded-xl text-xs font-bold transition-all {{ request('status') === 'live' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
-                    Sedang Live
-                </a>
-                <a href="{{ route('sessions.index', array_filter(array_merge(request()->except('status', 'page'), ['status' => 'finished']))) }}" 
-                   class="px-4 py-2 rounded-xl text-xs font-bold transition-all {{ request('status') === 'finished' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900' }}">
-                    Sudah Selesai
-                </a>
-            </div>
+<div class="space-y-6">
 
+    <div class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line">
+            <nav class="flex flex-wrap gap-x-1" aria-label="Status sesi">
+                @foreach($statusTabs as $key => $label)
+                    <a href="{{ route('sessions.index', array_filter(array_merge(request()->except('status', 'page'), ['status' => $key]))) }}" @if($currentStatus === $key) aria-current="page" @endif
+                       class="-mb-px flex min-h-[44px] items-center border-b-2 px-3 text-sm font-semibold transition-colors {{ $currentStatus === $key ? 'border-school text-ink' : 'border-transparent text-ink-3 hover:text-ink' }}">{{ $label }}</a>
+                @endforeach
+            </nav>
             @if((Auth::user()->role ?? '') === 'admin')
-                <div class="flex items-center gap-1 p-1 bg-amber-50 rounded-2xl border border-amber-200">
-                    <a href="{{ route('sessions.index', array_filter(request()->except('scope', 'page'))) }}" class="px-3 py-1.5 rounded-xl text-xs font-bold {{ request('scope') !== 'all' ? 'bg-amber-500 text-white shadow-xs' : 'text-amber-800 hover:text-amber-950' }}">
-                        Sesi Saya
-                    </a>
-                    <a href="{{ route('sessions.index', array_merge(request()->except('page'), ['scope' => 'all'])) }}" class="px-3 py-1.5 rounded-xl text-xs font-bold {{ request('scope') === 'all' ? 'bg-amber-500 text-white shadow-xs' : 'text-amber-800 hover:text-amber-950' }}">
-                        Semua Sesi Sekolah
-                    </a>
-                </div>
+                <nav class="mb-2 flex gap-1" aria-label="Cakupan sesi">
+                    <a href="{{ route('sessions.index', array_filter(request()->except('scope', 'page'))) }}" class="ui-btn ui-btn-sm {{ request('scope') !== 'all' ? 'ui-btn-secondary' : 'ui-btn-ghost' }}">Sesi saya</a>
+                    <a href="{{ route('sessions.index', array_merge(request()->except('page'), ['scope' => 'all'])) }}" class="ui-btn ui-btn-sm {{ request('scope') === 'all' ? 'ui-btn-secondary' : 'ui-btn-ghost' }}">Semua sesi sekolah</a>
+                </nav>
             @endif
         </div>
 
-        <!-- Form Pencarian & Filter Kelas Backend -->
-        <form action="{{ route('sessions.index') }}" method="GET" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            @if(request('status') && request('status') !== 'all')
-                <input type="hidden" name="status" value="{{ request('status') }}">
-            @endif
-            @if(request('scope'))
-                <input type="hidden" name="scope" value="{{ request('scope') }}">
-            @endif
-
-            <!-- Dropdown Filter Kelas -->
-            <div class="relative sm:w-44">
-                <select name="class_name" onchange="this.form.submit()" class="w-full min-h-[44px] pl-3.5 pr-8 py-2 bg-slate-50 border-2 border-slate-200 rounded-2xl text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-brand-emerald transition-all cursor-pointer appearance-none">
-                    <option value="all">Semua Kelas</option>
+        <form action="{{ route('sessions.index') }}" method="GET" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px] lg:max-w-2xl">
+            @if($currentStatus !== 'all')<input type="hidden" name="status" value="{{ $currentStatus }}">@endif
+            @if(request('scope'))<input type="hidden" name="scope" value="{{ request('scope') }}">@endif
+            <div>
+                <label for="searchSessionInput" class="sr-only">Cari sesi</label>
+                <input type="search" name="search" id="searchSessionInput" value="{{ request('search') }}" placeholder="Cari PIN, kelas, atau materi" class="ui-input">
+            </div>
+            <div>
+                <label for="filterClassSelect" class="sr-only">Kelas</label>
+                <select name="class_name" id="filterClassSelect" onchange="this.form.submit()" class="ui-select">
+                    <option value="all">Semua kelas</option>
                     @foreach($allClassOptions as $clsOption)
-                        <option value="{{ $clsOption }}" {{ request('class_name') === $clsOption ? 'selected' : '' }}>Kelas {{ $clsOption }}</option>
+                        <option value="{{ $clsOption }}" @if(request('class_name') === $clsOption) selected @endif>Kelas {{ $clsOption }}</option>
                     @endforeach
                 </select>
-                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            </div>
-
-            <!-- Input Search -->
-            <div class="relative flex-1 sm:w-64">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
-                <input 
-                    type="text" 
-                    name="search"
-                    id="searchSessionInput"
-                    value="{{ request('search') }}"
-                    placeholder="Cari PIN, kelas, materi..." 
-                    class="w-full pl-10 pr-9 py-2 bg-slate-50 border-2 border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-brand-emerald transition-all min-h-[44px]"
-                >
-                @if(request('search'))
-                    <a href="{{ route('sessions.index', array_filter(request()->except('search', 'page'))) }}" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5" title="Hapus pencarian">
-                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                    </a>
-                @endif
             </div>
         </form>
     </div>
 
-    <!-- Grid Riwayat Sesi Kuis -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="sessionsList">
-        @forelse($sessions as $session)
-            @php
-                $isLive = in_array($session->status, ['waiting', 'playing']);
-                $participantCount = $session->participants->count();
-                $formattedPin = strlen($session->room_code) === 6 
-                    ? substr($session->room_code, 0, 3) . ' ' . substr($session->room_code, 3) 
-                    : $session->room_code;
-                $maxScore = $session->participants->max('score') ?? 0;
-            @endphp
-            <div class="session-card bg-white rounded-3xl border {{ $isLive ? 'border-2 border-rose-200 shadow-sm ring-4 ring-rose-500/10' : 'border-slate-200/90 shadow-sm' }} p-6 flex flex-col justify-between" data-status="{{ $isLive ? 'live' : 'finished' }}" data-class="{{ strtolower($session->class_name ?? '') }}">
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            @if($isLive)
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse"></span>
-                                    <i data-lucide="radio" class="w-3.5 h-3.5 text-rose-600 animate-pulse"></i>
-                                    Live
-                                </span>
-                            @else
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
-                                    Selesai
-                                </span>
-                            @endif
-
-                            @if(!empty($session->class_name))
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-xs font-extrabold border border-amber-200">
-                                    <i data-lucide="graduation-cap" class="w-3 h-3 text-amber-600"></i>
-                                    Kelas {{ $session->class_name }}
-                                </span>
-                            @endif
-                        </div>
-                        <span class="text-xs text-slate-400 font-medium shrink-0">
-                            {{ $session->created_at ? $session->created_at->format('d M Y') : 'Hari ini' }}
-                        </span>
-                    </div>
-
-                    <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">PIN Kuis</span>
-                        <span class="font-mono text-2xl font-black {{ $isLive ? 'text-rose-600' : 'text-slate-800' }} tracking-wider block">
-                            {{ $formattedPin }}
-                        </span>
-                    </div>
-
-                    <h3 class="text-base font-extrabold text-slate-900 leading-snug line-clamp-2">
-                        {{ $session->quiz_title }}
-                    </h3>
-
-                    <div class="flex items-center gap-2 text-xs text-slate-500">
-                        <span class="px-2 py-0.5 {{ $session->mode === 'pvp_kelompok' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-slate-100' }} rounded-md font-semibold">
-                            {{ $session->mode === 'pvp_kelompok' ? 'Kelompok Tim' : 'Mode Individu' }}
-                        </span>
-                        <span>&bull;</span>
-                        <span class="font-bold text-slate-700">{{ $participantCount }} Siswa</span>
-                    </div>
-                </div>
-
-                <div class="pt-5 mt-4 border-t border-slate-100 flex items-center justify-between">
-                    @if($isLive)
-                        <span class="text-xs font-bold text-rose-600">Sedang Berlangsung</span>
-                        <a href="{{ route('session.lobby', ['room_code' => $session->room_code]) }}" class="min-h-[40px] px-4 py-2 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1.5">
-                            <i data-lucide="tv" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            <span>Buka Lobi</span>
-                        </a>
-                    @else
-                        <span class="text-xs font-bold text-emerald-700">Skor Tertinggi: {{ $maxScore }}</span>
-                        <a href="{{ route('reports.index', ['session_id' => $session->id]) }}" class="min-h-[36px] px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-colors inline-flex items-center gap-1">
-                            <i data-lucide="bar-chart-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            <span>Lihat Rekap</span>
-                        </a>
-                    @endif
-                </div>
-            </div>
-        @empty
-            <div class="col-span-full py-16 text-center bg-white rounded-3xl border border-slate-200/90 p-8 space-y-3">
-                <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto">
-                    <i data-lucide="{{ request('search') || request('class_name') ? 'search-x' : 'inbox' }}" class="w-8 h-8" aria-hidden="true"></i>
-                </div>
-                @if(request('search') || (request('class_name') && request('class_name') !== 'all') || (request('status') && request('status') !== 'all'))
-                    <h4 class="font-bold text-slate-800 text-base">Tidak Ditemukan Sesi yang Cocok</h4>
-                    <p class="text-xs text-slate-500 max-w-sm mx-auto">
-                        Tidak ada riwayat sesi yang sesuai dengan kriteria filter atau kata kunci "{{ request('search') }}".
-                    </p>
-                    <div class="pt-2">
-                        <a href="{{ route('sessions.index') }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors">
-                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                            <span>Reset Filter & Pencarian</span>
-                        </a>
-                    </div>
-                @else
-                    <h4 class="font-bold text-slate-800 text-base">Belum Ada Sesi Kuis</h4>
-                    <p class="text-xs text-slate-500 max-w-sm mx-auto">
-                        Mulai sesi kuis baru dari menu navigasi atau klik tombol Mulai Sesi Kuis untuk membagikan kode PIN ke siswa.
-                    </p>
-                @endif
-            </div>
-        @endforelse
-    </div>
-
-    @if($sessions->hasPages())
-        <div class="mt-6 flex justify-center">
-            {{ $sessions->links() }}
+    @if($sessions->isEmpty())
+        <div class="ui-card px-6 py-12 text-center">
+            @if($isFiltered)
+                <p class="text-sm font-semibold text-ink">Tidak ada sesi yang cocok</p>
+                <p class="mt-1 text-sm text-ink-3">Ubah kata kunci atau filter.</p>
+                <a href="{{ route('sessions.index') }}" class="ui-btn ui-btn-secondary ui-btn-sm mt-4">Hapus filter</a>
+            @else
+                <p class="text-sm font-semibold text-ink">Belum ada sesi</p>
+                <p class="mt-1 text-sm text-ink-3">Buat sesi pertama, lalu bagikan PIN ke siswa.</p>
+                <button type="button" class="btnOpenModalSesi ui-btn ui-btn-primary ui-btn-sm mt-4">Buat sesi baru</button>
+            @endif
         </div>
+    @else
+        <!-- Tablet & desktop -->
+        <div class="ui-card hidden overflow-hidden lg:block">
+            <div class="relative overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-line text-[13px] text-ink-3">
+                        <tr>
+                            <th scope="col" class="px-5 py-3 font-medium">Materi</th>
+                            <th scope="col" class="px-5 py-3 font-medium">PIN</th>
+                            <th scope="col" class="px-5 py-3 font-medium">Kelas</th>
+                            <th scope="col" class="px-5 py-3 font-medium">Siswa</th>
+                            <th scope="col" class="px-5 py-3 font-medium">Tanggal</th>
+                            <th scope="col" class="px-5 py-3 font-medium">Status</th>
+                            <th scope="col" class="px-5 py-3"><span class="sr-only">Aksi</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                        @foreach($sessions as $session)
+                            @php $isLive = in_array($session->status, ['waiting', 'playing']); @endphp
+                            <tr class="session-card hover:bg-sheet-muted/60" data-status="{{ $isLive ? 'live' : 'finished' }}" data-class="{{ strtolower($session->class_name ?? '') }}">
+                                <td class="max-w-[280px] px-5 py-3.5">
+                                    <p class="truncate font-semibold text-ink">{{ $session->quiz_title }}</p>
+                                    <p class="text-[13px] text-ink-3">{{ $session->mode === 'pvp_kelompok' ? 'Kelompok' : 'Individu' }}</p>
+                                </td>
+                                <td class="num whitespace-nowrap px-5 py-3.5 font-semibold tracking-wider text-ink">{{ $session->room_code }}</td>
+                                <td class="whitespace-nowrap px-5 py-3.5 text-ink-2">{{ $session->class_name ?: '–' }}</td>
+                                <td class="num whitespace-nowrap px-5 py-3.5 text-ink-2">{{ $session->participants->count() }}</td>
+                                <td class="whitespace-nowrap px-5 py-3.5 text-ink-2">{{ $session->created_at?->format('d M Y') }}</td>
+                                <td class="whitespace-nowrap px-5 py-3.5"><span class="ui-badge {{ $isLive ? 'ui-badge-green' : '' }}">{{ $isLive ? 'Berjalan' : 'Selesai' }}</span></td>
+                                <td class="whitespace-nowrap px-5 py-3.5 text-right">
+                                    @if($isLive)
+                                        <a href="{{ route('session.lobby', ['room_code' => $session->room_code]) }}" class="ui-btn ui-btn-secondary ui-btn-sm">Buka lobi</a>
+                                    @else
+                                        <a href="{{ route('reports.index', ['session_id' => $session->id]) }}" class="ui-btn ui-btn-ghost ui-btn-sm">Lihat nilai</a>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- HP -->
+        <ul class="space-y-3 lg:hidden">
+            @foreach($sessions as $session)
+                @php $isLive = in_array($session->status, ['waiting', 'playing']); @endphp
+                <li class="ui-card p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="font-semibold text-ink">{{ $session->quiz_title }}</p>
+                            <p class="mt-0.5 text-[13px] text-ink-3">
+                                PIN <span class="num font-semibold text-ink-2">{{ $session->room_code }}</span>
+                                @if($session->class_name) · Kelas {{ $session->class_name }} @endif
+                            </p>
+                            <p class="text-[13px] text-ink-3"><span class="num">{{ $session->participants->count() }}</span> siswa · {{ $session->created_at?->format('d M Y') }}</p>
+                        </div>
+                        <span class="ui-badge shrink-0 {{ $isLive ? 'ui-badge-green' : '' }}">{{ $isLive ? 'Berjalan' : 'Selesai' }}</span>
+                    </div>
+                    <div class="mt-3">
+                        @if($isLive)
+                            <a href="{{ route('session.lobby', ['room_code' => $session->room_code]) }}" class="ui-btn ui-btn-secondary ui-btn-sm w-full">Buka lobi</a>
+                        @else
+                            <a href="{{ route('reports.index', ['session_id' => $session->id]) }}" class="ui-btn ui-btn-ghost ui-btn-sm w-full">Lihat nilai</a>
+                        @endif
+                    </div>
+                </li>
+            @endforeach
+        </ul>
     @endif
 
+    @if($sessions->hasPages())
+        <div>{{ $sessions->links() }}</div>
+    @endif
 </div>
 @endsection
-
-@push('scripts')
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const tabBtns = document.querySelectorAll('.tab-filter-btn');
-        const searchInput = document.getElementById('searchSessionInput');
-        const filterClassSelect = document.getElementById('filterClassSelect');
-        const cards = document.querySelectorAll('.session-card');
-        let currentStatus = 'all';
-        let currentClass = 'all';
-
-        function applyFilter() {
-            const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-
-            cards.forEach(card => {
-                const cardStatus = card.getAttribute('data-status');
-                const cardClass = card.getAttribute('data-class') || '';
-                const cardText = card.textContent.toLowerCase();
-                const matchesStatus = currentStatus === 'all' || cardStatus === currentStatus;
-                const matchesClass = currentClass === 'all' || cardClass === currentClass;
-                const matchesSearch = cardText.includes(query);
-
-                if (matchesStatus && matchesClass && matchesSearch) {
-                    card.style.display = 'flex';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-        }
-
-        tabBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                tabBtns.forEach(b => {
-                    b.classList.remove('bg-white', 'text-slate-900', 'shadow-xs');
-                    b.classList.add('text-slate-600');
-                });
-                btn.classList.add('bg-white', 'text-slate-900', 'shadow-xs');
-                btn.classList.remove('text-slate-600');
-                currentStatus = btn.getAttribute('data-status');
-                applyFilter();
-            });
-        });
-
-        filterClassSelect?.addEventListener('change', () => {
-            currentClass = filterClassSelect.value.toLowerCase().trim();
-            applyFilter();
-        });
-
-        searchInput?.addEventListener('input', applyFilter);
-    });
-</script>
-@endpush

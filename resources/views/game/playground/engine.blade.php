@@ -1,4 +1,6 @@
 <script>
+    const escGameText = (text) => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
     /**
      * ZEP Quiz Metaverse Playground Engine (Enhanced Pixel Art Edition)
      * Utilizes handcrafted 3x Pixel Art tiles, character spritesheets, and interactive props
@@ -722,6 +724,7 @@
         initRealtimeWebSocket() {
             if (!ROOM_DATA.code) return;
             this.lastMoveBroadcast = 0;
+            if (IS_SPECTATOR) this.setupSpectatorPanel();
 
             const connectChannel = () => {
                 if (!window.Echo) {
@@ -734,9 +737,11 @@
 
                     this.gameChannel.here((members) => {
                         members.forEach(m => {
+                            if (m.role === 'host') return; // guru = penonton, tidak punya karakter
                             if (String(m.id) !== String(MY_PLAYER_ID)) {
                                 this.classmatesMap.set(String(m.id), {
                                     id: m.id,
+                                    arena: m.arena,
                                     name: m.name || 'Teman',
                                     character: m.avatar || 'siswa_putra_1',
                                     x: 1056 + (Math.random() - 0.5) * 60,
@@ -756,9 +761,11 @@
                     });
 
                     this.gameChannel.joining((m) => {
+                        if (m.role === 'host') return;
                         if (String(m.id) !== String(MY_PLAYER_ID)) {
                             this.classmatesMap.set(String(m.id), {
                                 id: m.id,
+                                arena: m.arena,
                                 name: m.name || 'Teman',
                                 character: m.avatar || 'siswa_putra_1',
                                 x: 1056,
@@ -798,7 +805,9 @@
                                 isMoving: !!data.isMoving,
                                 animFrame: 0,
                                 speed: 2.8,
-                                emote: data.emote || null
+                                emote: data.emote || null,
+                                score: data.score || 0,
+                                arena: data.arena
                             };
                             this.classmatesMap.set(key, c);
                         } else {
@@ -808,6 +817,8 @@
                             c.isMoving = !!data.isMoving;
                             c.character = data.character || c.character;
                             if (data.emote) c.emote = data.emote;
+                            if (data.score !== undefined) c.score = data.score;
+                            if (data.arena !== undefined) c.arena = data.arena;
                         }
                         this.classmates = Array.from(this.classmatesMap.values());
                     });
@@ -827,7 +838,7 @@
         }
 
         broadcastMyPosition(force = false) {
-            if (!this.gameChannel || !this.player || this.gameFinished) return;
+            if (IS_SPECTATOR || !this.gameChannel || !this.player || this.gameFinished) return;
             const now = performance.now();
             if (!force && now - this.lastMoveBroadcast < 80) return;
             this.lastMoveBroadcast = now;
@@ -841,7 +852,8 @@
                 dir: this.player.dir,
                 isMoving: this.player.isMoving,
                 emote: this.player.emote,
-                score: this.player.score
+                score: this.player.score,
+                arena: MY_ARENA
             });
         }
 
@@ -955,7 +967,7 @@
                 btn.style.background = (optIdx === correctIdx) ? 'rgba(16, 185, 129, 0.2)' : '';
                 btn.innerHTML = `
                     <span class="option-tag">${tags[optIdx]}</span>
-                    <span>${optText} ${optIdx === correctIdx ? '✅ (Kunci Jawaban)' : ''}</span>
+                    <span>${escGameText(optText)} ${optIdx === correctIdx ? '✅ (Kunci Jawaban)' : ''}</span>
                 `;
                 optionsContainer.appendChild(btn);
             });
@@ -964,13 +976,14 @@
             feedbackBox.style.display = 'flex';
             feedbackIcon.className = 'bi bi-award-fill text-warning fs-5';
             const expText = qData.pembahasan || qData.explanation || 'Kunci jawaban telah diverifikasi.';
-            feedbackText.innerHTML = `<strong>Tinjauan Soal Guru:</strong> Kunci Jawaban adalah <strong>Opsi ${tags[correctIdx]}: ${opts[correctIdx] || ''}</strong>.<br><span style="font-size:12px;opacity:0.9;">💡 ${expText}</span>`;
+            feedbackText.innerHTML = `<strong>Tinjauan Soal Guru:</strong> Kunci Jawaban adalah <strong>Opsi ${tags[correctIdx]}: ${escGameText(opts[correctIdx])}</strong>.<br><span style="font-size:12px;opacity:0.9;">💡 ${escGameText(expText)}</span>`;
 
             modal.classList.add('active');
         }
 
         openStationQuiz(station) {
             if (!station || !station.questionData) return;
+            if (IS_SPECTATOR) return; // penonton tidak mengerjakan / membuka pos kuis
 
             if (typeof IS_HOST !== 'undefined' && IS_HOST) {
                 this.openStationAsHost(station);
@@ -1025,7 +1038,7 @@
                 btn.className = 'quiz-option-btn';
                 btn.innerHTML = `
                     <span class="option-tag">${tags[optIdx]}</span>
-                    <span>${optText}</span>
+                    <span>${escGameText(optText)}</span>
                 `;
                 btn.addEventListener('click', () => {
                     this.handleAnswerSelection(optIdx, station, btn);
@@ -1072,6 +1085,7 @@
             }
 
             const isCorrect = (selectedIdx === correctIdx);
+            this.submitAnswerToBackend(station.index, selectedIdx);
             const feedbackBox = document.getElementById('quizFeedbackBox');
             const feedbackText = document.getElementById('quizFeedbackText');
             const feedbackIcon = document.getElementById('quizFeedbackIcon');
@@ -1114,8 +1128,6 @@
                 this.updateScoreHud();
                 this.updatePillsHud();
                 this.triggerEmote('bintang');
-                this.submitStationTaskToBackend(station.index, selectedIdx, true);
-                this.syncProgressToBackend();
 
                 setTimeout(() => {
                     this.closeQuizModal();
@@ -1140,8 +1152,6 @@
 
                 this.updateScoreHud();
                 this.updatePillsHud();
-                this.submitStationTaskToBackend(station.index, selectedIdx, false);
-                this.syncProgressToBackend();
 
                 setTimeout(() => {
                     this.closeQuizModal();
@@ -1196,8 +1206,7 @@
             station.isSolved = true;
             this.updateScoreHud();
             this.updatePillsHud();
-            this.submitStationTaskToBackend(station.index, null, false);
-            this.syncProgressToBackend();
+            this.submitAnswerToBackend(station.index, null); // waktu habis = tidak menjawab
 
             setTimeout(() => {
                 this.closeQuizModal();
@@ -1216,10 +1225,11 @@
         /* ---------------- DETEKSI AKHIR GAME DARI GURU (REALTIME POLLING) ---------------- */
         startRoomStatusPolling() {
             if (this.roomStatusTimer) clearInterval(this.roomStatusTimer);
+            if (!ROOM_DATA.code || ROOM_DATA.code === 'DEMO99') return;
             this.roomStatusTimer = setInterval(async () => {
                 if (this.gameFinished) return;
                 try {
-                    const response = await fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/status`);
+                    const response = await fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/status`, { headers: { 'Accept': 'application/json' } });
                     if (!response.ok) return;
                     const data = await response.json();
                     if (data.status === 'finished') {
@@ -1258,8 +1268,9 @@
             this.triggerVictory(true);
         }
 
-        submitStationTaskToBackend(stationIdx, selectedIdx, isCorrect) {
-            if (!ROOM_DATA.code || ROOM_DATA.code === 'DEMO99') return;
+        // Server menilai jawaban pertama tiap pos (percobaan ulang tidak menambah nilai).
+        submitAnswerToBackend(questionIndex, answerIndex) {
+            if (!ROOM_DATA.code || ROOM_DATA.code === 'DEMO99' || !QUESTIONS[questionIndex]) return;
             fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/submit-task`, {
                 method: 'POST',
                 headers: {
@@ -1267,30 +1278,8 @@
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': CSRF_TOKEN
                 },
-                body: JSON.stringify({
-                    task_id: `station_${stationIdx}`,
-                    student_name: CURRENT_PLAYER_NAME,
-                    option_index: selectedIdx,
-                    is_correct: isCorrect,
-                    points: isCorrect ? 100 : 0,
-                    time_taken: 10
-                })
-            }).catch(() => {});
-        }
-
-        syncProgressToBackend() {
-            const solvedCount = this.player.solvedStations.size;
-            fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/sync-progress`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': CSRF_TOKEN
-                },
-                body: JSON.stringify({
-                    score: this.player.score,
-                    stage: solvedCount
-                })
+                // Format API yang berlaku: task_id "q_{nomor soal}" + pilihan; nilai dihitung server.
+                body: JSON.stringify({ task_id: `q_${questionIndex}`, option_index: answerIndex, answer_index: answerIndex })
             }).catch(err => console.warn('Sync progress warning:', err));
         }
 
@@ -1383,7 +1372,93 @@
             }
         }
 
+        isSameArena(c) {
+            if (IS_SPECTATOR) return !this.spectatorArena || Number(c.arena || 1) === this.spectatorArena;
+            return !SUB_ROOMS_ON || c.arena === undefined || Number(c.arena) === MY_ARENA;
+        }
+
+        /* ---------------- MODE PENONTON GURU ---------------- */
+        updateSpectator(dt) {
+            this.updateClassmates(dt);
+
+            const target = this.spectateTargetId ? this.classmatesMap.get(String(this.spectateTargetId)) : null;
+            if (target) {
+                this.player.x = target.x;
+                this.player.y = target.y;
+            } else {
+                // Kamera bebas: tembus rintangan, dibatasi area dunia
+                let mx = 0, my = 0;
+                if (this.keys['w'] || this.keys['arrowup']) my -= 1;
+                if (this.keys['s'] || this.keys['arrowdown']) my += 1;
+                if (this.keys['a'] || this.keys['arrowleft']) mx -= 1;
+                if (this.keys['d'] || this.keys['arrowright']) mx += 1;
+                if (this.touchInput.active) { mx = this.touchInput.x; my = this.touchInput.y; }
+                const spd = this.keys['shift'] ? 16 : 9;
+                this.player.x = Math.max(0, Math.min(this.worldWidth, this.player.x + mx * spd));
+                this.player.y = Math.max(0, Math.min(this.worldHeight, this.player.y + my * spd));
+            }
+
+            const targetCamX = this.player.x - this.canvas.width / 2;
+            const targetCamY = this.player.y - this.canvas.height / 2;
+            this.camera.x += (targetCamX - this.camera.x) * 0.15;
+            this.camera.y += (targetCamY - this.camera.y) * 0.15;
+            this.camera.x = Math.max(0, Math.min(this.worldWidth - this.canvas.width, this.camera.x));
+            this.camera.y = Math.max(0, Math.min(this.worldHeight - this.canvas.height, this.camera.y));
+        }
+
+        setupSpectatorPanel() {
+            if (document.getElementById('spectatorPanel')) return;
+            this.spectateTargetId = null;
+            const panel = document.createElement('div');
+            panel.id = 'spectatorPanel';
+            panel.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;width:250px;max-height:46vh;overflow:auto;background:rgba(15,23,42,.92);color:#f8fafc;border:1.5px solid rgba(255,255,255,.15);border-radius:14px;padding:10px;font:600 12px Nunito,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45)';
+            panel.innerHTML = '<div style="font-weight:900;font-size:13px;margin-bottom:4px">👁 Mode Penonton Guru</div>'
+                + '<div style="color:#94a3b8;font-size:11px;margin-bottom:8px">Klik nama murid untuk mengikuti. Kamera bebas: WASD / tombol arah (Shift = cepat).</div>'
+                + '<button type="button" id="spectatorFreeBtn" style="width:100%;margin-bottom:6px;padding:6px 8px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-weight:800;cursor:pointer">🎥 Kamera Bebas</button>'
+                + (SUB_ROOMS_ON ? '<div id="spectatorArenaBar" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px"></div>' : '')
+                + '<div id="spectatorList"></div>';
+            document.body.appendChild(panel);
+            this.spectatorArena = 0;
+            this.renderSpectatorArenaBar();
+            document.getElementById('spectatorFreeBtn').onclick = () => { this.spectateTargetId = null; this.renderSpectatorList(); };
+            setInterval(() => this.renderSpectatorList(), 1000);
+            this.renderSpectatorList();
+        }
+
+        renderSpectatorArenaBar() {
+            const bar = document.getElementById('spectatorArenaBar');
+            if (!bar) return;
+            const opts = [0];
+            for (let a = 1; a <= SUB_ROOMS_COUNT; a++) opts.push(a);
+            bar.innerHTML = opts.map(a => `<button type="button" data-arena="${a}" style="flex:1;padding:4px 6px;border-radius:8px;border:1px solid ${this.spectatorArena === a ? '#22d3ee' : '#334155'};background:${this.spectatorArena === a ? 'rgba(34,211,238,.18)' : '#0f172a'};color:#f8fafc;font-weight:800;cursor:pointer;font-size:11px">${a === 0 ? 'Semua' : 'Arena ' + a}</button>`).join('');
+            bar.querySelectorAll('[data-arena]').forEach(b => {
+                b.onclick = () => { this.spectatorArena = Number(b.getAttribute('data-arena')); this.renderSpectatorArenaBar(); this.renderSpectatorList(); };
+            });
+        }
+
+        renderSpectatorList() {
+            const list = document.getElementById('spectatorList');
+            if (!list) return;
+            const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const players = Array.from(this.classmatesMap.values()).filter(c => this.isSameArena(c)).sort((a, b) => (b.score || 0) - (a.score || 0));
+            if (!players.length) {
+                list.innerHTML = '<div style="color:#94a3b8;padding:6px 2px">Belum ada murid di taman.</div>';
+                return;
+            }
+            list.innerHTML = players.map(c => {
+                const active = String(c.id) === String(this.spectateTargetId);
+                return `<button type="button" data-spec-id="${esc(c.id)}" style="display:flex;width:100%;justify-content:space-between;gap:6px;margin-bottom:4px;padding:6px 8px;border-radius:9px;border:1px solid ${active ? '#f59e0b' : '#334155'};background:${active ? 'rgba(245,158,11,.18)' : '#0f172a'};color:#f8fafc;cursor:pointer;text-align:left">`
+                    + `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${active ? '🎯 ' : ''}${esc(c.name)}</span>`
+                    + `<span style="color:#fde68a;white-space:nowrap">${SUB_ROOMS_ON ? 'A' + esc(c.arena || 1) + ' · ' : ''}${c.score || 0} poin</span></button>`;
+            }).join('');
+            list.querySelectorAll('[data-spec-id]').forEach(btn => {
+                btn.onclick = () => { this.spectateTargetId = btn.getAttribute('data-spec-id'); this.renderSpectatorList(); };
+            });
+        }
+
         update(dt) {
+            if (IS_SPECTATOR) { this.updateSpectator(dt); return; }
+
             // Player Movement Input
             let moveX = 0;
             let moveY = 0;
@@ -1564,8 +1639,9 @@
                 });
             });
 
-            // C. Siswa Teman Sekelas
+            // C. Siswa Teman Sekelas (hanya arena yang sama bila Sub-Room aktif)
             this.classmates.forEach(npc => {
+                if (!this.isSameArena(npc)) return;
                 renderQueue.push({
                     type: 'character',
                     y: npc.y,
@@ -1574,13 +1650,15 @@
                 });
             });
 
-            // D. Player Murid
-            renderQueue.push({
-                type: 'character',
-                y: this.player.y,
-                data: this.player,
-                isPlayer: true
-            });
+            // D. Player Murid (penonton guru tidak punya karakter)
+            if (!IS_SPECTATOR) {
+                renderQueue.push({
+                    type: 'character',
+                    y: this.player.y,
+                    data: this.player,
+                    isPlayer: true
+                });
+            }
 
             // Urutkan berdasarkan koordinat Y kaki agar tumpang tindih 2.5D sempurna
             renderQueue.sort((a, b) => a.y - b.y);

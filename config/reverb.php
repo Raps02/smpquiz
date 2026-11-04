@@ -74,7 +74,7 @@ return [
         'apps' => [
             [
                 'key' => env('REVERB_APP_KEY', 'smpquiz-reverb-key'),
-                'secret' => env('REVERB_APP_SECRET', 'smpquiz-reverb-secret'),
+                'secret' => env('REVERB_APP_SECRET'),
                 'app_id' => env('REVERB_APP_ID', '100100'),
                 'options' => [
                     'host' => env('REVERB_HOST'),

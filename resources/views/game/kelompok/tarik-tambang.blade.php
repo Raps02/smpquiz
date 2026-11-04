@@ -4,9 +4,12 @@
     $teamCount = (int) ($room->team_count ?? request('teams', 2));
     $currentUser = auth()->user();
     $pName = $playerName ?? ($currentUser->name ?? (session('student_name') ?? 'Pemain'));
-    $playerTeamId = (int) request('team', ($player->team ?? session('player_team') ?? 1));
+    // Tim & nama di sesi asli dikunci ke data server; ?team= hanya untuk demo DEMO99.
+    $serverTeamId = $player->team ?? session('player_team') ?? 1;
+    $playerTeamId = (int) ($roomCode === 'DEMO99' ? request('team', $serverTeamId) : $serverTeamId);
     $initialTeam = ($playerTeamId % 2 === 1) ? 'red' : 'blue';
-    $isHostUser = (isset($room) && $currentUser && ($currentUser->id === ($room->teacher_id ?? $room->user_id ?? 0))) || ($currentUser && in_array($currentUser->role ?? '', ['guru', 'admin'])) || request('host') === '1' || (!empty($isHost) && $isHost === true);
+    // Status host ditentukan controller (pemilik sesi / admin). Parameter URL `?host=1` tidak lagi dipercaya.
+    $isHostUser = ! empty($isHost);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -14,6 +17,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>window.qmEsc = window.qmEsc || function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };</script>
     <title>🪢 Battle Kuis Tarik Tambang - {{ $roomTitle }} (Tug of War) - PIN: {{ $roomCode }} | QuizMaster SMP</title>
     @include('partials.prevent-back-cache')
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -341,12 +345,15 @@
                 <span id="connectionBadge" class="badge bg-info text-dark px-2 py-1 rounded-pill" style="font-size:0.75rem;">
                     <i class="fa-solid fa-spinner fa-spin me-1"></i>Menghubungkan...
                 </span>
+                {{-- Pilih tim & konfigurasi hanya untuk guru; murid memakai tim dari pembagian kelompok. --}}
+                @if(!empty($isHost))
                 <button class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="openLobbyModal()">
                     <i class="fa-solid fa-users me-1"></i>Pilih Tim
                 </button>
                 <button class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3" onclick="openConfigModal()">
                     <i class="fa-solid fa-sliders me-1"></i>Konfig
                 </button>
+                @endif
             </div>
 
             <!-- Sisi Kanan: Tim Biru -->
@@ -410,8 +417,8 @@
     </div>
 
 
-    <!-- ACTION TRAY (BURST PULL & CHEER EMOTES) -->
-    <div class="action-tray">
+    <!-- ACTION TRAY (BURST PULL & CHEER EMOTES) — disembunyikan untuk guru penonton di sesi asli -->
+    <div class="action-tray" @if(! empty($isHost) && ! empty($roomCode) && $roomCode !== 'DEMO99') style="display:none" @endif>
         <button class="action-round-btn burst" id="burstBtn" onclick="triggerBurstPull()" title="Gunakan Tenaga Burst Tarikan!">
             <i class="fa-solid fa-bolt"></i>
         </button>
@@ -592,56 +599,32 @@
 
     <script>
         const RAW_QUESTIONS = @json($questions ?? []);
+        const IS_HOST_VIEW = @json((bool) ($isHost ?? false));
         const DEFAULT_QUESTIONS = [
             {
-                q: "Command Artisan di Laravel untuk menjalankan server WebSocket Reverb adalah...",
-                options: ["php artisan reverb:start", "php artisan install:broadcasting", "php artisan socket:serve", "php artisan serve:ws"],
+                q: "Hasil dari (-12) + 7 × (-3) adalah...",
+                options: ["-33", "-9", "9", "33"],
                 answer: 0
             },
             {
-                q: "Hasil dari (-12) + 7 × (-3) pada operasi hitung campuran matematika adalah...",
-                options: ["-33", "-9", "9", "33"],
-                answer: 0
+                q: "Organ tubuh manusia yang berfungsi memompa darah ke seluruh tubuh adalah...",
+                options: ["Paru-paru", "Jantung", "Hati", "Ginjal"],
+                answer: 1
+            },
+            {
+                q: "Planet terbesar di dalam sistem tata surya kita adalah...",
+                options: ["Bumi", "Saturnus", "Jupiter", "Mars"],
+                answer: 2
+            },
+            {
+                q: "Sila ke-3 Pancasila yang dilambangkan dengan pohon beringin berbunyi...",
+                options: ["Ketuhanan Yang Maha Esa", "Persatuan Indonesia", "Kemanusiaan yang adil dan beradab", "Keadilan sosial bagi seluruh rakyat Indonesia"],
+                answer: 1
             },
             {
                 q: "Organel sel yang berfungsi sebagai tempat penghasil energi (respirasi sel) adalah...",
                 options: ["Ribosom", "Mitokondria", "Lisosom", "Badan Golgi"],
                 answer: 1
-            },
-            {
-                q: "Satuan internasional (SI) untuk mengukur gaya adalah...",
-                options: ["Newton", "Joule", "Watt", "Pascal"],
-                answer: 0
-            },
-            {
-                q: "Proses pembuatan makanan pada tumbuhan hijau dengan bantuan sinar matahari disebut...",
-                options: ["Respirasi", "Transpirasi", "Fotosintesis", "Fermentasi"],
-                answer: 2
-            },
-            {
-                q: "Proklamasi Kemerdekaan Republik Indonesia diproklamasikan pada tahun...",
-                options: ["1945", "1928", "1908", "1950"],
-                answer: 0
-            },
-            {
-                q: "Rumus molekul senyawa air dalam pelajaran kimia/IPA adalah...",
-                options: ["CO2", "H2O", "O2", "NaCl"],
-                answer: 1
-            },
-            {
-                q: "Benua terbesar di permukaan bumi berdasarkan luas wilayahnya adalah...",
-                options: ["Afrika", "Amerika", "Asia", "Eropa"],
-                answer: 2
-            },
-            {
-                q: "Ideologi dasar serta dasar negara bagi Negara Kesatuan Republik Indonesia adalah...",
-                options: ["Pancasila", "UUD 1945", "Bhinneka Tunggal Ika", "Dekrit Presiden"],
-                answer: 0
-            },
-            {
-                q: "Planet dalam tata surya kita yang memiliki julukan 'Planet Merah' adalah...",
-                options: ["Mars", "Venus", "Saturnus", "Jupiter"],
-                answer: 0
             }
         ];
 
@@ -738,6 +721,13 @@
             }
         };
 
+        // Mode penonton: guru di sesi asli hanya memantau (tidak menjawab, menarik, atau bersorak).
+        const IS_SPECTATOR = {{ (! empty($isHost) && ! empty($roomCode) && $roomCode !== 'DEMO99') ? 'true' : 'false' }};
+        // Sesi asli: tim & nama murid mengikuti data server. Giliran estafet dicocokkan berdasarkan nama,
+        // sehingga mengganti nama/tim di klien bisa dipakai untuk menjawab atas nama teman.
+        const IDENTITY_LOCKED = {{ ($roomCode !== 'DEMO99') ? 'true' : 'false' }};
+        const ARENA_SUFFIX = "{{ $arenaChannelSuffix ?? '' }}";
+
         const state = {
             playerName: @json($pName),
             roomId: @json($roomCode),
@@ -766,46 +756,56 @@
         };
 
         function initCharacters() {
-            state.characters = [];
             const count = GAME_CONFIG.gameplay.teamSize;
-            const redNames = ['Raka', 'Bima', 'Sinta', 'Dito', 'Aldo', 'Nisa', 'Tegar', 'Putri'];
-            const blueNames = ['Kevin', 'Maya', 'Reza', 'Laras', 'Fajar', 'Vina', 'Bayu', 'Citra'];
+            const sampleRed = ['Raka', 'Bima', 'Sinta', 'Dito', 'Aldo', 'Nisa', 'Tegar', 'Putri'];
+            const sampleBlue = ['Kevin', 'Maya', 'Reza', 'Laras', 'Fajar', 'Vina', 'Bayu', 'Citra'];
+            // Sesi asli: tampilkan anggota yang online (pemain sendiri di depan); pratinjau: nama contoh.
+            const roster = (online, sample, team) => {
+                if (!online || !online.length) return sample;
+                const list = online.slice(0, 8);
+                if (state.myTeam === team && !IS_SPECTATOR) {
+                    const rest = list.filter((n) => n !== state.playerName);
+                    return [state.playerName, ...rest].slice(0, 8);
+                }
+                return list;
+            };
+            const redNames = roster(state.onlineRedMembers, sampleRed, 'red');
+            const blueNames = roster(state.onlineBlueMembers, sampleBlue, 'blue');
+            const hasOnline = state.onlineRedMembers.length + state.onlineBlueMembers.length > 0;
+            const redCount = hasOnline ? Math.max(1, Math.min(8, redNames.length)) : count;
+            const blueCount = hasOnline ? Math.max(1, Math.min(8, blueNames.length)) : count;
+            const oldChars = new Map(state.characters.map((c) => [c.team + ':' + c.name, c]));
+            state.characters = [];
+            const addTeam = (team, names, total, color) => {
+                for (let i = 0; i < total; i++) {
+                    const name = names[i % names.length];
+                    const prev = oldChars.get(team + ':' + name);
+                    state.characters.push({
+                        team,
+                        index: i,
+                        isLeader: i === 0,
+                        name: (!hasOnline && state.myTeam === team && i === 0) ? state.playerName : name,
+                        color,
+                        emote: prev ? prev.emote : null,
+                        emoteTimer: prev ? prev.emoteTimer : 0
+                    });
+                }
+            };
+            addTeam('red', redNames, redCount, '#dc2626');
+            addTeam('blue', blueNames, blueCount, '#2563eb');
 
-            for (let i = 0; i < count; i++) {
-                state.characters.push({
-                    team: 'red',
-                    index: i,
-                    isLeader: i === 0,
-                    name: (state.myTeam === 'red' && i === 0) ? state.playerName : redNames[i % redNames.length],
-                    color: '#dc2626',
-                    pantsColor: '#ffffff',
-                    headband: '#ffffff',
-                    leanAngle: -0.25,
-                    emote: null,
-                    emoteTimer: 0
-                });
-
-                state.characters.push({
-                    team: 'blue',
-                    index: i,
-                    isLeader: i === 0,
-                    name: (state.myTeam === 'blue' && i === 0) ? state.playerName : blueNames[i % blueNames.length],
-                    color: '#2563eb',
-                    pantsColor: '#1e3a8a',
-                    headband: '#ef4444',
-                    leanAngle: 0.25,
-                    emote: null,
-                    emoteTimer: 0
-                });
-            }
-
-            document.getElementById('redMembersCount').textContent = `${count} Pemain`;
-            document.getElementById('blueMembersCount').textContent = `${count} Pemain`;
+            document.getElementById('redMembersCount').textContent = `${redCount} Pemain`;
+            document.getElementById('blueMembersCount').textContent = `${blueCount} Pemain`;
             updatePlayerIdentityBadge();
         }
 
         function updatePlayerIdentityBadge() {
             const badge = document.getElementById('playerIdentityBadge');
+            if (badge && IS_SPECTATOR) {
+                badge.className = 'badge bg-warning text-dark';
+                badge.textContent = '👁 Guru · Mode Penonton';
+                return;
+            }
             if (badge) {
                 badge.className = state.myTeam === 'red' ? 'badge bg-danger text-white' : 'badge bg-primary text-white';
                 badge.textContent = `Kamu: ${state.playerName} (${state.myTeam === 'red' ? 'Tim Merah' : 'Tim Biru'})`;
@@ -827,7 +827,7 @@
             badge.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Menghubungkan Reverb...';
 
             try {
-                const channelName = 'tug-of-war.' + state.roomId;
+                const channelName = 'tug-of-war.' + state.roomId + ARENA_SUFFIX; // channel per Sub-Arena
                 const ch = window.Echo.join(channelName);
                 state.echoChannel = ch;
 
@@ -840,6 +840,7 @@
                     state.onlineBlueMembers = blueList;
                     if (redList.length > 0) document.getElementById('redMembersCount').textContent = `${redList.length} Pemain`;
                     if (blueList.length > 0) document.getElementById('blueMembersCount').textContent = `${blueList.length} Pemain`;
+                    initCharacters();
                     renderCurrentQuestion();
                 })
                 .joining((member) => {
@@ -854,11 +855,13 @@
                         `${member.name} Bergabung!`,
                         (member.team === 1 || member.team === 'red') ? '#f87171' : '#60a5fa'
                     );
+                    initCharacters();
                     renderCurrentQuestion();
                 })
                 .leaving((member) => {
                     state.onlineRedMembers = state.onlineRedMembers.filter(n => n !== member.name);
                     state.onlineBlueMembers = state.onlineBlueMembers.filter(n => n !== member.name);
+                    initCharacters();
                     renderCurrentQuestion();
                 })
                 .listenForWhisper('team-relay-answered', (data) => {
@@ -903,7 +906,7 @@
         }
 
         async function dispatchRopePull(team, power, reasonText = 'TARIK!') {
-            if (state.isGameOver) return;
+            if (IS_SPECTATOR || state.isGameOver) return;
 
             const direction = team === 'red' ? -1 : 1;
             state.targetRopePos = Math.max(-100, Math.min(100, state.targetRopePos + (direction * power)));
@@ -967,7 +970,7 @@
             document.getElementById('questionText').textContent = qObj.q;
 
             const activeResponder = getActiveResponder();
-            const isMyTurn = (activeResponder.toLowerCase() === state.playerName.toLowerCase());
+            const isMyTurn = !IS_SPECTATOR && (activeResponder.toLowerCase() === state.playerName.toLowerCase());
             state.isMyTurn = isMyTurn;
 
             const turnBadge = document.getElementById('turnStatusBadge');
@@ -979,15 +982,15 @@
                     turnBadge.innerHTML = '<i class="fa-solid fa-bullhorn me-1"></i>🎯 GILIRAN KAMU MENJAWAB';
                 } else {
                     turnBadge.className = 'badge bg-secondary text-white fw-bold rounded-pill px-2.5 py-1';
-                    turnBadge.innerHTML = `<i class="fa-solid fa-eye me-1"></i>👀 MENONTON: ${activeResponder}`;
+                    turnBadge.innerHTML = `<i class="fa-solid fa-eye me-1"></i>👀 MENONTON: ${qmEsc(activeResponder)}`;
                 }
             }
 
             if (feedbackEl) {
                 feedbackEl.className = isMyTurn ? 'text-warning fw-bold' : 'text-info';
                 feedbackEl.innerHTML = isMyTurn
-                    ? `🎯 Giliranmu, <strong>${state.playerName}</strong>! Pilih jawaban tepat untuk menarik tambang kelompokmu!`
-                    : `👀 Mode Menonton: Giliran <strong>${activeResponder}</strong> sedang menjawab. Semangati temanmu! 💪🔥`;
+                    ? `🎯 Giliranmu, <strong>${qmEsc(state.playerName)}</strong>! Pilih jawaban tepat untuk menarik tambang kelompokmu!`
+                    : `👀 Mode Menonton: Giliran <strong>${qmEsc(activeResponder)}</strong> sedang menjawab. Semangati temanmu! 💪🔥`;
             }
 
             const container = document.getElementById('optionsContainer');
@@ -1001,10 +1004,13 @@
                 btn.className = `option-btn ${!isMyTurn ? 'opacity-50' : ''}`;
                 btn.id = `optBtn_${idx}`;
                 btn.disabled = !isMyTurn;
-                btn.innerHTML = `
-                    <span class="key-badge">${keys[idx]}</span>
-                    <span class="flex-grow-1">${optText}</span>
-                `;
+                const keyBadge = document.createElement('span');
+                keyBadge.className = 'key-badge';
+                keyBadge.textContent = keys[idx];
+                const optLabel = document.createElement('span');
+                optLabel.className = 'flex-grow-1';
+                optLabel.textContent = optText;
+                btn.append(keyBadge, optLabel);
                 if (isMyTurn) {
                     btn.onclick = () => submitQuizAnswer(idx);
                 }
@@ -1013,8 +1019,27 @@
             });
         }
 
+        // Kirim jawaban ke server; diulang otomatis bila koneksi putus sesaat.
+        function submitAnswerToServer(questionIndex, answerIndex, attempt = 0) {
+            if (IS_HOST_VIEW || state.roomId === 'DEMO99' || !RAW_QUESTIONS.length) return;
+            fetch(`/game/${encodeURIComponent(state.roomId)}/submit-task`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': GAME_CONFIG.csrfToken
+                },
+                body: JSON.stringify({ task_id: `q_${questionIndex}`, option_index: answerIndex, answer_index: answerIndex }) // format API yang berlaku; nilai dihitung server
+            }).then(res => {
+                if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status}`);
+            }).catch(err => {
+                if (attempt < 5) setTimeout(() => submitAnswerToServer(questionIndex, answerIndex, attempt + 1), 1000 * 2 ** attempt);
+                else console.warn('Jawaban gagal terkirim:', err);
+            });
+        }
+
         function submitQuizAnswer(selectedIndex) {
-            if (state.isGameOver || !state.isMyTurn) return;
+            if (IS_SPECTATOR || state.isGameOver || !state.isMyTurn) return;
             const qObj = GAME_CONFIG.questions[state.currentQuestionIdx % GAME_CONFIG.questions.length];
             const isCorrect = (selectedIndex === qObj.answer);
 
@@ -1033,6 +1058,7 @@
 
         function handleAnswerResult(selectedIndex, isCorrect, responderName = '') {
             const qObj = GAME_CONFIG.questions[state.currentQuestionIdx % GAME_CONFIG.questions.length];
+            submitAnswerToServer(state.currentQuestionIdx % GAME_CONFIG.questions.length, selectedIndex);
             const selectedBtn = document.getElementById(`optBtn_${selectedIndex}`);
             const feedbackEl = document.getElementById('feedbackStatus');
 
@@ -1086,7 +1112,7 @@
         }
 
         function triggerBurstPull() {
-            if (state.isGameOver || state.stamina < 25) return;
+            if (IS_SPECTATOR || state.isGameOver || state.stamina < 25) return;
             state.stamina = Math.max(0, state.stamina - 30);
             updateStaminaUI();
             const burstPower = Math.max(5, Math.round(GAME_CONFIG.gameplay.pullPower * 0.5));
@@ -1094,6 +1120,7 @@
         }
 
         function sendEmote(emoji) {
+            if (IS_SPECTATOR) return;
             const myChar = state.characters.find(c => c.team === state.myTeam && c.isLeader);
             if (myChar) {
                 myChar.emote = emoji;
@@ -1178,14 +1205,14 @@
                     reviewList.innerHTML = state.answersHistory.map((item, idx) => `
                         <div class="p-2.5 rounded-3 mb-2 border ${item.isCorrect ? 'bg-success bg-opacity-10 border-success' : 'bg-danger bg-opacity-10 border-danger'} text-start">
                             <div class="d-flex justify-content-between align-items-start gap-1">
-                                <span class="fw-bold text-white">#${idx + 1}. ${item.question}</span>
+                                <span class="fw-bold text-white">#${idx + 1}. ${qmEsc(item.question)}</span>
                                 <span class="badge ${item.isCorrect ? 'bg-success' : 'bg-danger'}">${item.isCorrect ? '✓ Benar' : '✗ Salah'}</span>
                             </div>
                             <div class="small text-light opacity-75 mt-1">
-                                <div>Jawabanmu: <span class="fw-bold ${item.isCorrect ? 'text-success' : 'text-danger'}">${item.selectedOption}</span></div>
-                                <div class="text-success">Kunci: ✓ ${item.correctKey}</div>
+                                <div>Jawabanmu: <span class="fw-bold ${item.isCorrect ? 'text-success' : 'text-danger'}">${qmEsc(item.selectedOption)}</span></div>
+                                <div class="text-success">Kunci: ✓ ${qmEsc(item.correctKey)}</div>
                             </div>
-                            ${item.explanation ? `<div class="small text-secondary mt-1 pt-1 border-top border-secondary"><span class="text-warning">Pembahasan:</span> ${item.explanation}</div>` : ''}
+                            ${item.explanation ? `<div class="small text-secondary mt-1 pt-1 border-top border-secondary"><span class="text-warning">Pembahasan:</span> ${qmEsc(item.explanation)}</div>` : ''}
                         </div>
                     `).join('');
                 }
@@ -1215,6 +1242,7 @@
 
         function startBotSimulation() {
             stopBotSimulation();
+            if (IS_SPECTATOR) return; // penonton tidak menjalankan bot yang ikut menarik tambang
             const diff = GAME_CONFIG.gameplay.botDifficulty;
             if (diff === 'off') return;
 
@@ -1380,8 +1408,8 @@
             ctx.restore();
 
             // Garis Batas Menang Kiri & Kanan
-            drawBoundaryLine(centerX - maxPixelOffset, horizonY, h, '#dc2626', 'GARIS MENANG MERAH');
-            drawBoundaryLine(centerX + maxPixelOffset, horizonY, h, '#2563eb', 'GARIS MENANG BIRU');
+            drawBoundaryLine(centerX - maxPixelOffset, horizonY, h, '#dc2626', 'Batas menang merah');
+            drawBoundaryLine(centerX + maxPixelOffset, horizonY, h, '#2563eb', 'Batas menang biru');
         }
 
         function drawClouds(w, horizonY) {
@@ -1627,125 +1655,234 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
+            ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
+            const labelW = ctx.measureText(label).width + 18;
             ctx.fillStyle = color;
             ctx.beginPath();
-            ctx.roundRect(x - 68, topY + 6, 136, 20, 6);
+            ctx.roundRect(x - labelW / 2, topY + 140, labelW, 20, 10);
             ctx.fill();
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
             ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText(label, x, topY + 20);
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, x, topY + 150.5);
             ctx.restore();
         }
 
+        // Pose tarik: tampak samping menghadap tengah, badan condong ke belakang, kedua tangan di tali.
+        // Titik (x, y) = pijakan kaki di tanah. HAND_LOCAL = posisi genggaman sebelum dicondongkan.
+        const HAND_LOCAL = { x: 26, y: -40 };
+
+        function leanFor(char) {
+            const base = 0.32 + Math.sin(state.animTick * 0.15 + char.index) * 0.04;
+            return base + (state.pullFlashTimer > 0 ? 0.08 : 0);
+        }
+
+        // Posisi genggaman (relatif pijakan) setelah badan dicondongkan.
+        function gripOffset(char, scale) {
+            const dir = char.team === 'red' ? 1 : -1;
+            const a = -dir * leanFor(char);
+            const hx = dir * HAND_LOCAL.x;
+            const hy = HAND_LOCAL.y;
+            return {
+                x: (hx * Math.cos(a) - hy * Math.sin(a)) * scale,
+                y: (hx * Math.sin(a) + hy * Math.cos(a)) * scale
+            };
+        }
+
+        function nameHash(text) {
+            let h = 0;
+            const s = String(text || '');
+            for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+            return h;
+        }
+
         function drawChibiCharacter(char, x, y, scale = 1) {
+            const dir = char.team === 'red' ? 1 : -1;
+            const lean = leanFor(char);
+            const look = nameHash(char.name);
+            const hijab = look % 3 === 1;
+            const skin = ['#c68a5c', '#a0673f', '#8d5534', '#b07548'][look % 4];
+            const hair = '#1f140c';
+            const O = '#1b1410';
+            const shirt = char.color;
+            const shirtDark = char.team === 'red' ? '#991b1b' : '#1e3a8a';
+            const pants = char.team === 'red' ? '#1f2937' : '#0f172a';
+            const strain = state.pullFlashTimer > 0;
+            const step = Math.sin(state.animTick * 0.22 + char.index) * 1.5;
+
             ctx.save();
             ctx.translate(x, y);
+
+            // Bayangan di tanah
+            ctx.fillStyle = 'rgba(69, 26, 3, 0.3)';
+            ctx.beginPath();
+            ctx.ellipse(-dir * 6 * scale, 2, 22 * scale, 5 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
             ctx.scale(scale, scale);
-
-            const dynamicLean = char.leanAngle + Math.sin(state.animTick * 0.15 + char.index) * 0.08;
-            ctx.rotate(dynamicLean);
-
-            // Shadow di atas tanah lapangan
-            ctx.fillStyle = 'rgba(69, 26, 3, 0.32)';
-            ctx.beginPath();
-            ctx.ellipse(0, 32, 18, 6, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Legs / Celana Olahraga Sekolah
-            const legSwing = Math.sin(state.animTick * 0.22 + char.index) * 5;
-            ctx.strokeStyle = char.pantsColor || '#1e293b';
-            ctx.lineWidth = 6;
+            ctx.rotate(-dir * lean);
             ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(-6, 14);
-            ctx.lineTo(-10 + legSwing, 30);
-            ctx.moveTo(6, 14);
-            ctx.lineTo(10 - legSwing, 30);
-            ctx.stroke();
+            ctx.lineJoin = 'round';
 
-            // Body / Kaos Seragam Olahraga Sekolah (Kerah Putih)
-            ctx.fillStyle = char.color;
+            // Kaki: depan menahan (lurus ke arah tengah), belakang menekuk
+            const legs = [
+                { hip: [-dir * 3, -30], knee: [dir * 10, -16], foot: [dir * 18 + step, 0] },
+                { hip: [dir * 3, -30], knee: [-dir * 2, -14], foot: [-dir * 6 - step, 0] }
+            ];
+            legs.forEach((leg) => {
+                ctx.strokeStyle = O;
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.moveTo(...leg.hip); ctx.lineTo(...leg.knee); ctx.lineTo(...leg.foot);
+                ctx.stroke();
+                ctx.strokeStyle = pants;
+                ctx.lineWidth = 7;
+                ctx.stroke();
+                // Sepatu
+                ctx.fillStyle = O;
+                ctx.beginPath();
+                ctx.roundRect(leg.foot[0] - 6 + dir * 2, leg.foot[1] - 4, 13, 6, 3);
+                ctx.fill();
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(leg.foot[0] - 4 + dir * 2, leg.foot[1] - 1, 9, 2);
+            });
+
+            // Badan: kaos olahraga warna tim
+            ctx.fillStyle = O;
             ctx.beginPath();
-            ctx.roundRect(-14, -10, 28, 26, 8);
+            ctx.roundRect(-12, -62, 24, 36, 8);
             ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#ffffff';
-            ctx.stroke();
-
-            // Strip Putih Seragam Olahraga di Dada
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(-13, 0, 26, 4);
-
-            // Head (Chibi Big Head)
-            ctx.fillStyle = '#fde68a';
+            ctx.fillStyle = shirt;
             ctx.beginPath();
-            ctx.arc(0, -24, 15, 0, Math.PI * 2);
+            ctx.roundRect(-10, -60, 20, 32, 6);
             ctx.fill();
-            ctx.strokeStyle = '#475569';
-            ctx.lineWidth = 1.5;
-            ctx.stroke();
+            ctx.fillStyle = shirtDark;
+            ctx.fillRect(-10, -33, 20, 5);
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.fillRect(dir > 0 ? 4 : -7, -58, 3, 24);
 
-            // Rambut Anak Sekolah
-            ctx.fillStyle = '#1e293b';
+            // Kepala
+            const headX = dir * 2;
+            const headY = -74;
+            ctx.fillStyle = O;
             ctx.beginPath();
-            ctx.arc(0, -27, 14.5, Math.PI, Math.PI * 2);
+            ctx.arc(headX, headY, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = skin;
+            ctx.beginPath();
+            ctx.arc(headX, headY, 11, 0, Math.PI * 2);
             ctx.fill();
 
-            // Ikat Kepala Merah Putih Semangat 17an
-            ctx.fillStyle = '#ef4444';
-            ctx.fillRect(-14, -31, 28, 3);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(-14, -28, 28, 2.5);
+            if (hijab) {
+                // Kerudung putih menutup kepala hingga bahu, wajah terbuka ke arah tengah
+                ctx.fillStyle = '#f1f5f9';
+                ctx.beginPath();
+                ctx.arc(headX, headY, 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#f1f5f9';
+                ctx.beginPath();
+                ctx.moveTo(headX - dir * 12, headY);
+                ctx.lineTo(headX - dir * 12, headY + 20);
+                ctx.lineTo(headX + dir * 8, headY + 18);
+                ctx.lineTo(headX + dir * 6, headY + 8);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(15,23,42,0.35)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.fillStyle = skin;
+                ctx.beginPath();
+                ctx.ellipse(headX + dir * 5, headY + 1, 6, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Rambut pendek + ikat kepala merah-putih
+                ctx.fillStyle = hair;
+                ctx.beginPath();
+                ctx.arc(headX, headY - 2, 11, Math.PI, Math.PI * 2);
+                ctx.fill();
+                ctx.fillRect(headX - dir * 11 - (dir > 0 ? 0 : 6), headY - 3, 6, 8);
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(headX - 11, headY - 6, 22, 3);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(headX - 11, headY - 3, 22, 2);
+                // Ujung ikat kepala berkibar di belakang
+                const flap = Math.sin(state.animTick * 0.3 + char.index) * 2;
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(headX - dir * 15 - 3, headY - 5 + flap, 6, 3);
+            }
 
-            // Eyes & Pipi Semangat
-            const dir = char.team === 'red' ? 1 : -1;
+            // Wajah menghadap tengah
             ctx.fillStyle = '#0f172a';
             ctx.beginPath();
-            ctx.arc(4 * dir, -22, 2.2, 0, Math.PI * 2);
-            ctx.arc(10 * dir, -22, 2.2, 0, Math.PI * 2);
+            ctx.arc(headX + dir * 6, headY - 1, 1.8, 0, Math.PI * 2);
             ctx.fill();
-
-            // Stiker Pipi Merah Putih kecil
-            ctx.fillStyle = '#ef4444';
-            ctx.fillRect(1 * dir, -19, 4, 2);
-
-            // Hands holding rope
-            ctx.fillStyle = '#fde68a';
+            ctx.fillStyle = 'rgba(244,114,182,0.55)';
             ctx.beginPath();
-            ctx.arc(12 * dir, 4, 5, 0, Math.PI * 2);
+            ctx.arc(headX + dir * 3, headY + 4, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#7c2d12';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            if (strain) {
+                ctx.moveTo(headX + dir * 4, headY + 6); ctx.lineTo(headX + dir * 9, headY + 6);
+            } else {
+                ctx.arc(headX + dir * 7, headY + 5, 2.5, 0.1 * Math.PI, 0.9 * Math.PI);
+            }
+            ctx.stroke();
+
+            // Lengan lurus ke tali; tangan di titik genggam
+            const sx = dir * 4;
+            const sy = -54;
+            ctx.strokeStyle = O;
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy); ctx.lineTo(dir * HAND_LOCAL.x, HAND_LOCAL.y);
+            ctx.stroke();
+            ctx.strokeStyle = skin;
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.strokeStyle = shirt;
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy); ctx.lineTo(sx + dir * 7, sy + 3);
+            ctx.stroke();
+            ctx.fillStyle = O;
+            ctx.beginPath();
+            ctx.arc(dir * HAND_LOCAL.x, HAND_LOCAL.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = skin;
+            ctx.beginPath();
+            ctx.arc(dir * HAND_LOCAL.x, HAND_LOCAL.y, 3.5, 0, Math.PI * 2);
             ctx.fill();
 
             ctx.restore();
 
-            // Nickname Badge di atas kepala
+            // Papan nama di atas kepala (pemain sendiri disorot kuning)
+            const isMe = char.isLeader && char.team === state.myTeam && !IS_SPECTATOR;
+            const tagY = y - 100 * scale;
             ctx.save();
-            ctx.font = char.isLeader ? 'bold 11px "Plus Jakarta Sans"' : '700 10px "Plus Jakarta Sans"';
+            ctx.font = isMe ? '800 11px "Plus Jakarta Sans", sans-serif' : '700 10px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
-            const textWidth = ctx.measureText(char.name).width + 12;
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.textBaseline = 'middle';
+            // Nama depan saja (maks. 10 huruf) agar papan nama tidak bertumpuk.
+            const first = String(char.name || '').trim().split(/\s+/)[0] || 'Murid';
+            const label = first.length > 10 ? first.slice(0, 9) + '…' : first;
+            const textWidth = ctx.measureText(label).width + 14;
+            ctx.fillStyle = isMe ? '#fbbf24' : 'rgba(15, 23, 42, 0.8)';
             ctx.beginPath();
-            ctx.roundRect(x - textWidth / 2, y - 59, textWidth, 16, 6);
+            ctx.roundRect(x - dir * 18 * scale - textWidth / 2, tagY - 9, textWidth, 18, 9);
             ctx.fill();
+            ctx.fillStyle = isMe ? '#1c1917' : '#ffffff';
+            ctx.fillText(label, x - dir * 18 * scale, tagY + 0.5);
 
-            ctx.fillStyle = char.isLeader ? '#fbbf24' : '#ffffff';
-            ctx.fillText(char.name, x, y - 47);
-
-            if (char.isLeader && char.team === state.myTeam) {
-                ctx.fillStyle = '#ef4444';
-                ctx.font = 'bold 10px "Plus Jakarta Sans"';
-                ctx.fillText('▼ KAMU', x, y - 64);
-            }
-
-            // Emote Bubble
             if (char.emote && char.emoteTimer > 0) {
                 char.emoteTimer--;
                 ctx.font = '22px sans-serif';
-                ctx.fillText(char.emote, x, y - 78 - (60 - char.emoteTimer) * 0.15);
+                ctx.fillText(char.emote, x - dir * 18 * scale, tagY - 22 - (60 - char.emoteTimer) * 0.15);
             }
             ctx.restore();
         }
@@ -1804,20 +1941,24 @@
             ctx.restore();
 
             // Gambar semua anggota kelompok di sepanjang tali
-            const spacing = Math.min(54, (w * 0.28) / Math.max(1, GAME_CONFIG.gameplay.teamSize));
+            const perTeam = Math.max(1, ...['red', 'blue'].map((t) => state.characters.filter((c) => c.team === t).length));
+            const spacing = Math.min(62, (w * 0.3) / perTeam);
 
-            state.characters.forEach((char) => {
+            const charScale = w < 768 ? 0.85 : 1.15;
+            // Gambar dari ujung tali ke tengah supaya pemain terdepan berada paling atas.
+            [...state.characters].sort((a, b) => b.index - a.index).forEach((char) => {
                 const isRed = char.team === 'red';
-                const baseDist = 65 + (char.index * spacing);
-                let charX = isRed ? (currentFlagX - baseDist) : (currentFlagX + baseDist);
-                let charY = ropeY - 4;
+                const baseDist = 60 + (char.index * spacing);
+                const gripX = isRed ? (currentFlagX - baseDist) : (currentFlagX + baseDist);
+                const grip = gripOffset(char, charScale);
+                let charX = gripX - grip.x;
+                let charY = ropeY - grip.y;
 
                 if (char.isLeader && char.team === state.myTeam) {
                     charX += state.playerOffset.x;
-                    charY += state.playerOffset.y;
                 }
 
-                drawChibiCharacter(char, charX, charY, w < 768 ? 0.85 : 1.05);
+                drawChibiCharacter(char, charX, charY, charScale);
             });
         }
 
@@ -1886,7 +2027,9 @@
         // MODALS & CONFIG HANDLERS
         // =========================================================
         function openLobbyModal() {
+            if (IS_SPECTATOR) return; // guru tidak memilih tim
             document.getElementById('inputPlayerName').value = state.playerName;
+            document.getElementById('inputPlayerName').readOnly = IDENTITY_LOCKED;
             highlightTeamButton(state.myTeam);
             document.getElementById('lobbyModal').classList.remove('d-none');
         }
@@ -1896,6 +2039,7 @@
         }
 
         function selectTeam(team) {
+            if (IDENTITY_LOCKED) { alert('Tim ditentukan oleh guru dan tidak dapat diganti selama sesi.'); return; }
             state.myTeam = team;
             highlightTeamButton(team);
         }
@@ -1914,7 +2058,7 @@
 
         function saveLobbySelection() {
             const name = document.getElementById('inputPlayerName').value.trim();
-            if (name) state.playerName = name;
+            if (name && !IDENTITY_LOCKED) state.playerName = name;
             initCharacters();
             closeLobbyModal();
         }

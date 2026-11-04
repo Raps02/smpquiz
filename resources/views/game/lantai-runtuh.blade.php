@@ -2,7 +2,8 @@
     $roomCode = $room->code ?? $room->room_code ?? request('room', 'DEMO99');
     $roomTitle = $room->title ?? $room->quiz_title ?? 'Lantai Runtuh Quiz Royale';
     $pName = $playerName ?? (auth()->user()->name ?? 'Pemain Royale');
-    $isHost = (isset($room) && auth()->check() && (auth()->id() === ($room->teacher_id ?? $room->user_id ?? 0))) || (auth()->check() && (auth()->user()->role ?? '') === 'guru') || request('host') === '1';
+    // Status host ditentukan controller (pemilik sesi / admin). Parameter URL `?host=1` tidak lagi dipercaya.
+    $isHost = ! empty($isHost);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -18,7 +19,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     
     @include('partials.broadcasting-config')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- Dimuat di head: skrip game di body langsung memakainya. --}}
+    @include('partials.game.answer-sync', ['roomCode' => $roomCode, 'isHost' => $isHost])
+    {{-- Tailwind CDN (seperti Block Blast): halaman game tidak bergantung pada hasil npm run build. --}}
+    <script src="https://cdn.tailwindcss.com"></script>
 
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -278,7 +282,8 @@
                     return {
                         pertanyaan: q.pertanyaan || q.question || 'Pertanyaan Kuis',
                         subject: q.subject || 'IPA & Matematika SMP',
-                        pilihan: opts.slice(0, 4)
+                        pilihan: opts.slice(0, 4),
+                        pembahasan: q.pembahasan || q.explanation || ''
                     };
                 });
             }
@@ -507,7 +512,10 @@
         /* Round Management */
         let roundInterval = null;
 
+        const answeredRounds = new Set();
+
         function startRound(idx) {
+            while (idx < QUESTIONS.length && answeredRounds.has(idx)) idx++;
             if (idx >= QUESTIONS.length) {
                 showVictory();
                 return;
@@ -571,24 +579,9 @@
 
             const isPlayerInCorrectZone = (state.player.zone === correctZoneIdx);
 
-            if (ROOM_CODE && ROOM_CODE !== 'DEMO99') {
-                fetch(`/game/${encodeURIComponent(ROOM_CODE)}/submit-task`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': CSRF_TOKEN
-                    },
-                    body: JSON.stringify({
-                        task_id: `q_${state.roundIdx}`,
-                        student_name: PLAYER_NAME,
-                        option_index: state.player.zone >= 0 ? state.player.zone : null,
-                        is_correct: isPlayerInCorrectZone,
-                        points: isPlayerInCorrectZone ? 100 : 0,
-                        time_taken: 15
-                    })
-                }).catch(() => {});
-            }
+            // Berdiri di tengah (bukan di zona mana pun) = tidak menjawab.
+            window.GameAnswers.submit(state.roundIdx, state.player.zone >= 0 ? state.player.zone : null);
+            answeredRounds.add(state.roundIdx);
 
             // Catat jawaban untuk review pedagogis lengkap di akhir game
             const chosenZone = state.player.zone >= 0 ? ZONES[state.player.zone].code : 'Tengah';
@@ -905,9 +898,34 @@
             requestAnimationFrame(loop);
         }
 
-        // Mulai Ronde 1
-        startRound(0);
-        requestAnimationFrame(loop);
+        // Lanjutkan dari ronde yang belum dijawab (setelah refresh / HP terkunci), lalu mulai.
+        async function resumeFromServer() {
+            const mine = await window.GameAnswers.mine();
+            mine.slice().sort((a, b) => a.question_index - b.question_index).forEach((a) => {
+                const q = QUESTIONS[a.question_index];
+                if (!q || answeredRounds.has(a.question_index)) return;
+                answeredRounds.add(a.question_index);
+                const correctIdx = Math.max(0, q.pilihan.findIndex(p => p.benar));
+                const chosen = a.answer_index === null ? null : q.pilihan[a.answer_index];
+                if (a.is_correct) { state.score += 100; state.correctCount++; }
+                state.answersHistory.push({
+                    nomor: a.question_index + 1,
+                    pertanyaan: q.pertanyaan,
+                    jawabanKamu: chosen ? `${ZONES[a.answer_index].code} (${chosen.teks})` : 'Tengah (Tidak Berada di Zona)',
+                    kunciBenar: `${ZONES[correctIdx].code} (${q.pilihan[correctIdx].teks})`,
+                    isCorrect: !!a.is_correct,
+                    pembahasan: q.pembahasan || 'Pembahasan materi terkait konsep soal ini.'
+                });
+            });
+            document.getElementById('hudScoreBadge').textContent = `${state.score} Poin`;
+        }
+
+        resumeFromServer().finally(() => {
+            startRound(0);
+            requestAnimationFrame(loop);
+        });
     </script>
+    @include('game.partials.peek-client')
+    @include('partials.game.session-watch', ['roomCode' => $roomCode, 'isHost' => $isHost])
 </body>
 </html>

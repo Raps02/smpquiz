@@ -31,6 +31,15 @@
             </div>
         </div>
 
+        <!-- Skor permainan (opsional, hanya terlihat oleh murid; guru melihat nilai kuis) -->
+        <div id="evalGameScoreWrap" class="hidden p-3 rounded-2xl bg-slate-950/80 border border-sky-500/30 flex items-center justify-between gap-3">
+            <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider" id="evalGameScoreLabel">Skor Permainan</span>
+                <span class="text-[10px] text-slate-500 block">Hanya terlihat olehmu. Guru melihat nilai kuis di bawah.</span>
+            </div>
+            <span class="text-xl font-black font-mono text-sky-300" id="evalGameScoreValue">0</span>
+        </div>
+
         <!-- Bento Grid Statistik Utama -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
             <!-- 1. Skor Akhir -->
@@ -180,6 +189,15 @@
         if (elAcc) elAcc.textContent = `${accuracyPct}%`;
         if (elFraction) elFraction.textContent = `${correct}/${totalQ} Benar`;
         if (elTasks) elTasks.textContent = `${totalQ}`;
+
+        const gameWrap = document.getElementById('evalGameScoreWrap');
+        if (gameWrap && data.gameScore !== undefined) {
+            gameWrap.classList.remove('hidden');
+            const gameLabel = document.getElementById('evalGameScoreLabel');
+            const gameValue = document.getElementById('evalGameScoreValue');
+            if (gameLabel && data.gameLabel) gameLabel.textContent = data.gameLabel;
+            if (gameValue) gameValue.textContent = (parseInt(data.gameScore, 10) || 0).toLocaleString('id-ID');
+        }
 
         // Predikat & Analisis Pedagogik
         if (accuracyPct >= 85) {

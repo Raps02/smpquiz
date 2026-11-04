@@ -5,7 +5,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Notifications\AppNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,44 +17,6 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    // --- PROSES REGISTRASI ---
-    // app/Http/Controllers/RegisterController.php atau AuthController.php
-
-    public function register(Request $request)
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
-
-        // Simpan guru baru
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'guru',
-        ]);
-
-        // Otomatis login akun yang baru dibuat
-        Auth::login($user);
-        $request->session()->regenerate();
-        $request->session()->forget(['logged_out_guard', 'left_game_guard', 'left_room_code']);
-
-        try {
-            $user->notify(new AppNotification(
-                title: 'Selamat Datang di Portal Kuis!',
-                message: 'Akun pengajar Anda berhasil dibuat. Selamat menggunakan sistem kuis interaktif SMP Islam Parung.',
-                type: 'success',
-                icon: 'sparkles'
-            ));
-        } catch (\Throwable $e) {
-            // Abaikan jika tabel notifikasi belum di-migrate
-        }
-
-        return redirect()->route('dashboard')->with('success', 'Akun pengajar berhasil dibuat. Selamat datang di Portal Kuis!');
-    }
-
     // --- PROSES LOGIN ---
     public function login(Request $request)
     {
@@ -131,7 +92,10 @@ class AuthController extends Controller
         $response->headers->set('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0, post-check=0, pre-check=0');
         $response->headers->set('Pragma', 'no-cache');
         $response->headers->set('Expires', 'Sat, 01 Jan 2000 00:00:00 GMT');
-        $response->headers->set('Clear-Site-Data', '"cache"');
+        // Catatan: header `Clear-Site-Data: "cache"` sengaja tidak dipakai. Browser Chromium memproses
+        // header ini dengan membersihkan seluruh cache origin sebelum navigasi selesai, sehingga logout
+        // bisa tertahan beberapa detik hingga puluhan detik. Header no-store di atas sudah mencegah
+        // halaman terproteksi tampil lagi lewat tombol Back.
 
         return $response;
     }

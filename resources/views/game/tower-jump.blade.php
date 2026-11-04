@@ -2,7 +2,8 @@
     $roomCode = $room->code ?? $room->room_code ?? request('room', 'DEMO99');
     $roomTitle = $room->title ?? $room->quiz_title ?? 'Lompat Cerdas Tower';
     $pName = $playerName ?? (auth()->user()->name ?? 'Pendaki Menara');
-    $isHost = (isset($room) && auth()->check() && (auth()->id() === ($room->teacher_id ?? $room->user_id ?? 0))) || (auth()->check() && (auth()->user()->role ?? '') === 'guru') || request('host') === '1';
+    // Status host ditentukan controller (pemilik sesi / admin). Parameter URL `?host=1` tidak lagi dipercaya.
+    $isHost = ! empty($isHost);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -18,7 +19,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     
     @include('partials.broadcasting-config')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- Dimuat di head: skrip game di body langsung memakainya. --}}
+    @include('partials.game.answer-sync', ['roomCode' => $roomCode, 'isHost' => $isHost])
+    {{-- Tailwind CDN (seperti Block Blast): halaman game tidak bergantung pada hasil npm run build. --}}
+    <script src="https://cdn.tailwindcss.com"></script>
 
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -82,7 +86,7 @@
         <div class="hud-glass px-4 py-2 rounded-2xl flex items-center gap-2.5 shadow-lg pointer-events-auto">
             <div class="text-right">
                 <div class="text-[10px] font-bold text-slate-400 uppercase">Peti Kuis Emas</div>
-                <div class="text-xs font-black text-amber-300" id="hudBooksCounter">0 / 10 Terkumpul</div>
+                <div class="text-xs font-black text-amber-300" id="hudBooksCounter">0 / {{ count($questions ?? []) ?: 10 }} Terkumpul</div>
             </div>
             <div class="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 font-black text-base shadow">
                 📖
@@ -144,7 +148,7 @@
             </div>
             <div>
                 <h3 class="text-xl font-black text-amber-300">Puncak Menara Tercapai!</h3>
-                <p class="text-xs text-slate-300 mt-1">Luar biasa! Kamu telah menuntaskan seluruh 10 peti kuis emas dan mencapai puncak tertinggi sekolah.</p>
+                <p class="text-xs text-slate-300 mt-1">Luar biasa! Kamu telah menuntaskan seluruh peti kuis emas dan mencapai puncak tertinggi sekolah.</p>
             </div>
             <div class="w-full bg-slate-800/80 rounded-2xl p-3 sm:p-4 border border-slate-700 flex justify-around">
                 <div>
@@ -275,6 +279,7 @@
         }
 
         const QUESTIONS = resolveQuestions();
+        const TOTAL_CHESTS = QUESTIONS.length; // 1 peti per soal guru
 
         /* Audio Synthesizer */
         class SoundFX {
@@ -670,7 +675,7 @@
             }
 
             // Logika Gerbang Peti Kuis Emas (Sentuhan Garis ATAU Kotak/Box hanya memicu TEPAT 1 soal per milestone)
-            if (state.solvedCount < 10 && !state.isPaused && !state.isFinished) {
+            if (state.solvedCount < TOTAL_CHESTS && !state.isPaused && !state.isFinished) {
                 const activeChest = state.books.find(b => !b.collected);
                 if (activeChest) {
                     // Trigger 1: Sentuhan langsung dengan kotak peti kuis (Box)
@@ -853,7 +858,7 @@
                         ctx.textAlign = 'center';
                         ctx.shadowColor = 'rgba(0,0,0,0.9)';
                         ctx.shadowBlur = 6;
-                        ctx.fillText(`✨ GERBANG SOAL #${b.index + 1} / 10 ✨`, b.x + b.w / 2, b.y - 24 + floatY);
+                        ctx.fillText(`✨ GERBANG SOAL #${b.index + 1} / ${TOTAL_CHESTS} ✨`, b.x + b.w / 2, b.y - 24 + floatY);
                         ctx.shadowBlur = 0;
                     }
                 }
@@ -909,7 +914,7 @@
             }
             timeLeft = 20;
 
-            const q = QUESTIONS[book.index % QUESTIONS.length];
+            const q = QUESTIONS[book.index];
             document.getElementById('modalPosBadge').textContent = `PETI KUIS #${book.index + 1}`;
             document.getElementById('modalQuestionText').textContent = q.pertanyaan;
             document.getElementById('modalTimer').textContent = timeLeft;
@@ -929,7 +934,7 @@
                 btn.dataset.text = opt.teks;
                 btn.innerHTML = `
                     <span class="w-7 h-7 rounded-lg bg-white/10 text-amber-300 font-black flex items-center justify-center shrink-0">${letters[idx]}</span>
-                    <span class="flex-1">${opt.teks}</span>
+                    <span class="flex-1">${escapeHtml(opt.teks)}</span>
                 `;
                 btn.onclick = () => submitAnswer(opt, btn, q, idx);
                 optionsList.appendChild(btn);
@@ -945,38 +950,22 @@
                 if (timeLeft <= 0) {
                     clearInterval(timerInterval);
                     if (activeBook) {
-                        syncTowerTask(activeBook.index, -1, false);
+                        syncTowerTask(activeBook.index, -1);
                     }
                     evaluateResult(false, null, q, true);
                 }
             }, 1000);
         }
 
-        function syncTowerTask(questionIdx, chosenIdx, isCorrect) {
-            if (!ROOM_CODE || ROOM_CODE === 'DEMO99') return;
-            fetch(`/game/${encodeURIComponent(ROOM_CODE)}/submit-task`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': CSRF_TOKEN
-                },
-                body: JSON.stringify({
-                    task_id: `q_${questionIdx}`,
-                    student_name: PLAYER_NAME,
-                    option_index: chosenIdx >= 0 ? chosenIdx : null,
-                    is_correct: isCorrect,
-                    points: isCorrect ? 100 : 0,
-                    time_taken: Math.max(1, 20 - timeLeft)
-                })
-            }).catch(() => {});
+        function syncTowerTask(questionIdx, chosenIdx) {
+            window.GameAnswers.submit(questionIdx, chosenIdx >= 0 ? chosenIdx : null);
         }
 
         function submitAnswer(opt, btn, q, chosenIdx = 0) {
             clearInterval(timerInterval);
             const isCorrect = !!opt.benar;
             if (activeBook) {
-                syncTowerTask(activeBook.index, chosenIdx, isCorrect);
+                syncTowerTask(activeBook.index, chosenIdx);
             }
             evaluateResult(isCorrect, btn, q);
         }
@@ -995,7 +984,7 @@
             const continueBtn = document.getElementById('modalContinueBtn');
 
             state.solvedCount++;
-            document.getElementById('hudBooksCounter').textContent = `${state.solvedCount} / 10 Terkumpul`;
+            document.getElementById('hudBooksCounter').textContent = `${state.solvedCount} / ${TOTAL_CHESTS} Terkumpul`;
 
             // Catat ke riwayat untuk ditampilkan di akhir game (tanpa bocorkan di sini)
             const correctOpt = q.pilihan.find(p => p.benar) || q.pilihan[0];
@@ -1050,7 +1039,7 @@
                 // Siapkan platform pijakan aman langsung di bawah pemain agar tidak terjatuh mendadak
                 addPlatform(state.player.y + 45, false, 240, state.player.x - 100);
 
-                if (state.solvedCount < 10) {
+                if (state.solvedCount < TOTAL_CHESTS) {
                     spawnNextChest(lastAnswerWasCorrect);
                 } else {
                     spawnFinishPlatform();
@@ -1063,7 +1052,7 @@
             state.isFinished = true;
             sfx.correct();
             document.getElementById('vicScore').textContent = state.score;
-            document.getElementById('vicCorrect').textContent = `${state.correctCount} / 10`;
+            document.getElementById('vicCorrect').textContent = `${state.correctCount} / ${TOTAL_CHESTS}`;
 
             // Tampilkan Preview & Pembahasan Lengkap di Akhir Game
             const reviewList = document.getElementById('vicReviewList');
@@ -1087,8 +1076,34 @@
             document.getElementById('victoryModal').classList.add('flex');
         }
 
-        // Mulai Loop
-        requestAnimationFrame(loop);
+        async function resumeFromServer() {
+            const mine = await window.GameAnswers.mine();
+            mine.slice().sort((a, b) => a.question_index - b.question_index).forEach((a) => {
+                const q = QUESTIONS[a.question_index];
+                if (!q) return;
+                state.solvedCount++;
+                if (a.is_correct) { state.score += 100; state.correctCount++; }
+                const correctOpt = q.pilihan.find(p => p.benar) || q.pilihan[0];
+                state.answersHistory.push({
+                    nomor: state.solvedCount,
+                    pertanyaan: q.pertanyaan,
+                    jawabanKamu: a.answer_index === null ? '(Waktu Habis)' : ((q.pilihan[a.answer_index] || {}).teks || '-'),
+                    kunciBenar: correctOpt.teks,
+                    isCorrect: !!a.is_correct,
+                    pembahasan: q.pembahasan
+                });
+            });
+            if (!state.solvedCount) return;
+            document.getElementById('hudScore').textContent = `${state.score} Poin`;
+            document.getElementById('hudBooksCounter').textContent = `${state.solvedCount} / ${TOTAL_CHESTS} Terkumpul`;
+            if (state.solvedCount >= TOTAL_CHESTS) spawnFinishPlatform();
+            else if (state.books[0]) state.books[0].index = state.solvedCount;
+        }
+
+        // Mulai Loop (setelah progres dari server dimuat)
+        resumeFromServer().finally(() => requestAnimationFrame(loop));
     </script>
+    @include('game.partials.peek-client')
+    @include('partials.game.session-watch', ['roomCode' => $roomCode, 'isHost' => $isHost])
 </body>
 </html>

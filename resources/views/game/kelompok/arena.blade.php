@@ -5,7 +5,10 @@
     $teamSize = (int) ($room->team_size ?? request('size', 5));
     $currentUser = auth()->user();
     $pName = $playerName ?? ($currentUser->name ?? 'Pemain');
-    $isHost = (isset($room) && $currentUser && ($currentUser->id === ($room->teacher_id ?? $room->user_id ?? 0))) || ($currentUser && ($currentUser->role ?? '') === 'guru') || request('host') === '1';
+    // Status host ditentukan controller (pemilik sesi / admin). Parameter URL `?host=1` tidak lagi dipercaya.
+    $isHost = ! empty($isHost);
+    // Mode demo hanya untuk PIN DEMO99; parameter URL (mode/team/bots) tidak berlaku di sesi asli.
+    $isDemo = (bool) ($isDemo ?? (($roomCode ?? '') === 'DEMO99'));
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -21,16 +24,19 @@
 @vite(['resources/js/app.js'])
 <script>
   window.MV_CONFIG = {
-    mode: "{{ request('mode', ($roomCode ?? '') === 'DEMO99' ? 'demo' : 'reverb') }}",
+    mode: "{{ $isDemo ? 'demo' : 'reverb' }}",
     room: "{{ $roomCode }}",
+    // Sub-Room aktif: channel realtime khusus arena (mis. ".a2"), ditentukan server.
+    arenaSuffix: "{{ $arenaChannelSuffix ?? '' }}",
+    arena: {{ (int) ($viewArena ?? 0) }},
     host: {{ $isHost ? 'true' : 'false' }},
     userId: {{ $currentUser->id ?? (session('participant_id') ?? 0) }},
     name: "{{ $pName }}",
     char: "{{ request('char', '') }}",
-    team: {{ (int) request('team', ($player->team ?? 0)) }},
+    team: {{ $isDemo ? (int) request('team', ($player->team ?? 0)) : (int) ($player->team ?? 0) }},
     teams: {{ $teamCount }},
     teamSize: {{ $teamSize }},
-    bots: {{ ($roomCode ?? '') === 'DEMO99' ? 'true' : (request('bots') === '1' || request('bots') === 'true' ? 'true' : 'false') }},
+    bots: {{ $isDemo && request('bots') !== '0' ? 'true' : 'false' }},
     assetBase: "{{ asset('asset-kelompok-games/assets') }}/",
     lobbyUrl: "{{ route('game.leave', ['room_code' => $roomCode ?: 'DEMO99']) }}",
     questions: @json($questions ?? []),
@@ -44,7 +50,7 @@
             'Accept': 'application/json',
             'X-CSRF-TOKEN': csrfMeta.content
           },
-          body: JSON.stringify(Object.assign({ room: "{{ $roomCode }}" }, hasil))
+          body: JSON.stringify(Object.assign({ room: "{{ $roomCode }}", arena: {{ (int) ($viewArena ?? 0) }} }, hasil))
         }).catch(err => console.log('Save result skipped:', err));
       }
     }
@@ -274,5 +280,6 @@ function finish() {
 
 <!-- Host Leaderboard & Controls -->
 @include('game.partials.host-game-controls')
+@include('partials.game.session-watch', ['roomCode' => $roomCode, 'isHost' => $isHost])
 </body>
 </html>

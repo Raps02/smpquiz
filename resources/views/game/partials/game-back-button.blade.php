@@ -193,9 +193,14 @@
 </style>
 
 <div class="qm-game-exit-hud {{ !empty($inlineHud) ? 'is-inline' : '' }}" id="qmGameExitHud" data-inline="{{ !empty($inlineHud) ? '1' : '0' }}">
-    <button type="button" class="qm-btn-game-exit" id="qmBtnOpenExitModal" title="{{ !empty($isHost) ? 'Kembali ke Monitor Guru' : 'Keluar Game ke Dashboard' }}">
-        <i class="bi {{ !empty($isHost) ? 'bi-display text-primary' : 'bi-door-open-fill text-danger' }}"></i>
-        <span>{{ !empty($isHost) ? 'Ke Monitor Guru' : 'Kembali / Keluar' }}</span>
+    @php
+        $exitRoomCode = $room->code ?? $room->room_code ?? ($room_code ?? null);
+        // Guru di sesi sungguhan kembali ke monitor; preview (DEMO99) tidak punya halaman monitor.
+        $toMonitor = !empty($isHost) && !empty($exitRoomCode) && $exitRoomCode !== 'DEMO99';
+    @endphp
+    <button type="button" class="qm-btn-game-exit" id="qmBtnOpenExitModal" title="{{ $toMonitor ? 'Kembali ke Monitor Guru' : 'Keluar Game ke Dashboard' }}">
+        <i class="bi {{ $toMonitor ? 'bi-display text-primary' : 'bi-door-open-fill text-danger' }}"></i>
+        <span>{{ $toMonitor ? 'Ke Monitor Guru' : 'Kembali / Keluar' }}</span>
     </button>
 </div>
 
@@ -203,21 +208,17 @@
 <div class="qm-exit-modal-backdrop" id="qmExitModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="qmExitModalTitle">
     <div class="qm-exit-modal-box">
         <div class="qm-exit-icon-wrap">
-            {{ !empty($isHost) ? '📊' : '🚪' }}
+            {{ $toMonitor ? '📊' : '🚪' }}
         </div>
-        <h3 class="qm-exit-title" id="qmExitModalTitle">{{ !empty($isHost) ? 'Kembali ke Monitor Guru?' : 'Keluar dari Permainan?' }}</h3>
+        <h3 class="qm-exit-title" id="qmExitModalTitle">{{ $toMonitor ? 'Kembali ke Monitor Guru?' : 'Keluar dari Permainan?' }}</h3>
         <p class="qm-exit-desc">
-            {{ !empty($isHost) ? 'Sesi permainan murid tetap berjalan. Kamu bisa kembali ke halaman pantauan Monitor Guru kapan saja.' : 'Permainan sedang berlangsung. Jika kamu keluar sekarang, progres sesi ini mungkin tidak tersimpan. Yakin ingin kembali ke Dashboard?' }}
+            {{ $toMonitor ? 'Sesi permainan murid tetap berjalan. Kamu bisa kembali ke halaman pantauan Monitor Guru kapan saja.' : 'Jawaban yang sudah terkirim tetap tersimpan sebagai nilaimu. Yakin ingin keluar dari permainan?' }}
         </p>
         <div class="qm-exit-actions">
             <button type="button" class="qm-btn-cancel" id="qmBtnCancelExit">
                 Lanjut Main
             </button>
-            @php
-                $exitRoomCode = $room->code ?? $room->room_code ?? ($room_code ?? 'DEMO99');
-                $isRealHostSession = !empty($isHost) && !empty($exitRoomCode) && $exitRoomCode !== 'DEMO99';
-            @endphp
-            @if($isRealHostSession)
+            @if($toMonitor)
                 <a href="{{ route('game.teacher-monitor', $exitRoomCode) }}" class="qm-btn-confirm" id="qmBtnConfirmExit" style="background:#4F46E5;">
                     <i class="bi bi-display"></i> Ke Monitor Guru
                 </a>

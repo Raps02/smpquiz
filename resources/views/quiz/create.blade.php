@@ -1,489 +1,231 @@
 @extends('layouts.dashboard')
 
-@section('title', isset($quiz) ? 'Edit Paket Kuis: ' . $quiz->title : 'Editor Soal Kuis & AI Generator')
-@section('page_title', isset($quiz) ? 'Edit Paket Soal' : 'Editor & Generator Soal')
-@section('page_subtitle', isset($quiz) ? 'Perbarui identitas paket dan butir-butir pertanyaan kuis' : 'Tambah butir soal kuis dengan generator AI Gemini, impor Excel, atau penyuntingan manual')
+@section('title', isset($quiz) ? 'Edit paket: ' . $quiz->title : 'Buat paket soal')
+@section('page_title', isset($quiz) ? 'Edit paket soal' : 'Buat paket soal')
+@section('page_subtitle', 'Tulis soal manual, impor dari Excel, atau buat dengan AI')
+
+@push('styles')
+<style>
+    .q-tab-btn { min-width: 40px; min-height: 40px; padding: 0 .75rem; border-radius: var(--radius-md); border: 1px solid rgb(var(--c-line-strong)); background: rgb(var(--c-sheet)); color: rgb(var(--c-ink-2)); font-weight: 600; font-size: .875rem; font-variant-numeric: tabular-nums; }
+    .q-tab-btn:hover { background: rgb(var(--c-sheet-muted)); color: rgb(var(--c-ink)); }
+    .q-tab-btn[aria-current="true"] { background: rgb(var(--c-green-solid)); border-color: rgb(var(--c-green-solid)); color: rgb(var(--c-on-green)); }
+</style>
+@endpush
 
 @section('content')
-<div class="max-w-7xl mx-auto space-y-6 pb-12">
+@php
+    $optionMeta = [
+        'A' => 'bg-[#D64545]',
+        'B' => 'bg-[#2F6FD0]',
+        'C' => 'bg-[#C98A00]',
+        'D' => 'bg-[#1F8A5B]',
+    ];
+@endphp
+<div class="space-y-6">
 
-    <!-- Top Action Bar: Kembali, Unduh Format, Import Excel, Generate AI & Simpan -->
-    <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/90 shadow-sm">
-        <a href="{{ route('quiz.index') }}" class="min-h-[44px] inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 px-4 py-2 rounded-xl transition-colors shrink-0">
-            <i data-lucide="arrow-left" class="w-4 h-4" aria-hidden="true"></i>
-            <span>Kembali ke Bank Soal</span>
-        </a>
-
-        <!-- Toolbar Tombol Aksi (Wajib: Unduh Format Excel, Import Excel, Generate AI, Ringkasan) -->
-        <div class="flex flex-wrap items-center gap-2.5">
-            <!-- 2. Import dari Excel -->
-            <button type="button" class="btnOpenModalImportExcel min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300 border border-slate-200 text-slate-700 font-bold rounded-2xl text-xs transition-colors inline-flex items-center gap-1.5 shadow-xs">
-                <i data-lucide="upload" class="w-3.5 h-3.5 text-brand-emerald" aria-hidden="true"></i>
-                <span>Import Excel</span>
-            </button>
-
-            <!-- 3. Generate Soal dari AI (rulesmembuatsoal.md) -->
-            <button type="button" class="btnOpenModalAI min-h-[44px] px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold rounded-2xl text-xs transition-transform active:scale-95 shadow-sm inline-flex items-center gap-1.5">
-                <i data-lucide="cpu" class="w-3.5 h-3.5 fill-white" aria-hidden="true"></i>
-                <span>Generate via AI</span>
-            </button>
-
-            <!-- 4. Simpan Seluruh Paket Soal -->
-            <button type="button" id="btnSaveQuestionPackage" class="min-h-[44px] px-5 py-2.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white font-black rounded-2xl text-xs sm:text-sm transition-transform active:scale-95 shadow-md inline-flex items-center gap-2">
-                <i data-lucide="check" class="w-4 h-4 stroke-[3]" aria-hidden="true"></i>
-                <span>Simpan Paket Soal</span>
-            </button>
+    <!-- Aksi halaman -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <a href="{{ route('quiz.index') }}" class="text-sm font-semibold text-ink-2 hover:text-ink">Kembali ke bank soal</a>
+        <div class="flex items-center gap-2">
+            <details class="ui-menu">
+                <summary class="ui-btn ui-btn-secondary">Lainnya</summary>
+                <div class="ui-menu-panel">
+                    <button type="button" class="btnOpenModalImportExcel ui-menu-item">Impor dari Excel</button>
+                    <button type="button" class="btnOpenModalAI ui-menu-item">Buat soal dengan AI</button>
+                </div>
+            </details>
+            <button type="button" id="btnSaveQuestionPackage" class="ui-btn ui-btn-primary">Simpan paket</button>
         </div>
     </div>
 
     @if(Auth::user()?->role === 'guru' && (!isset($subjects) || $subjects->isEmpty()))
-        <div class="p-4 sm:p-5 rounded-3xl bg-amber-50 border-2 border-amber-300 text-amber-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <i data-lucide="triangle-alert" class="w-5 h-5 stroke-[2.5]"></i>
-                </div>
-                <div>
-                    <h4 class="text-xs sm:text-sm font-black text-amber-950">Anda Belum Memiliki Mata Pelajaran Aktif</h4>
-                    <p class="text-xs text-amber-800 font-medium">Untuk menjaga kesesuaian kurikulum sekolah, Anda harus memiliki mata pelajaran yang disetujui Administrator sebelum membuat kuis.</p>
-                </div>
+        <div class="flex flex-col gap-3 rounded-lg border border-marker/60 bg-marker-tint p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p class="text-sm font-semibold text-ink">Belum ada mata pelajaran yang disetujui</p>
+                <p class="mt-0.5 text-[13px] text-ink-2">Paket soal hanya bisa dibuat untuk mata pelajaran yang sudah disetujui admin.</p>
             </div>
-            <a href="{{ route('settings.index') }}" class="min-h-[42px] px-4 py-2 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-extrabold rounded-xl shrink-0 inline-flex items-center gap-1.5 shadow-xs transition-transform active:scale-95">
-                <i data-lucide="circle-plus" class="w-4 h-4"></i>
-                <span>Ajukan Mapel Sekarang</span>
-            </a>
+            <a href="{{ route('settings.index') }}" class="ui-btn ui-btn-secondary ui-btn-sm shrink-0">Ajukan mata pelajaran</a>
         </div>
     @endif
 
-    <!-- Informasi Identitas Paket Soal (Header Form) -->
-    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-4">
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-            <span class="text-xs font-black uppercase tracking-wider text-slate-500">
-                Informasi Paket Kuis
-            </span>
-            <span class="text-xs font-bold text-brand-emerald bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200" id="totalQuestionsCountBadge">
-                Total: 1 Butir Soal
-            </span>
+    <!-- Identitas paket -->
+    <section class="ui-card p-5 sm:p-6" aria-labelledby="identitasPaketJudul">
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <h2 id="identitasPaketJudul" class="ui-section-title text-base font-bold text-ink"><span class="ui-section-icon" aria-hidden="true"><i data-lucide="notebook-pen"></i></span>Identitas paket</h2>
+            <span id="totalQuestionsCountBadge" class="num text-[13px] text-ink-3">1 soal</span>
         </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-            <!-- Judul Materi -->
-            <div class="md:col-span-6 space-y-1.5">
-                <label for="packageTitleInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Judul Paket Materi Kuis
-                </label>
-                <input 
-                    type="text" 
-                    id="packageTitleInput" 
-                    value="{{ isset($quiz) ? $quiz->title : '' }}"
-                    placeholder="Contoh: Matematika Dasar Kelas 7 - Bilangan Bulat"
-                    class="w-full min-h-[46px] p-3 bg-slate-50 border-2 border-slate-200 rounded-2xl text-xs sm:text-sm font-bold text-slate-900 outline-none focus:bg-white focus:border-brand-emerald focus:ring-4 focus:ring-emerald-500/10 transition-all"
-                >
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
+            <div class="md:col-span-6">
+                <label for="packageTitleInput" class="ui-label">Judul paket</label>
+                <input type="text" id="packageTitleInput" value="{{ isset($quiz) ? $quiz->title : '' }}" placeholder="Contoh: Matematika Kelas 7, Bilangan Bulat" class="ui-input">
             </div>
-
-            <!-- Mata Pelajaran -->
-            <div class="md:col-span-4 space-y-1.5">
-                <label for="packageSubjectSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Mata Pelajaran & Jenjang
-                </label>
-                <div class="relative select-dropdown-wrapper">
-                    <select id="packageSubjectSelect" class="w-full min-h-[46px] px-3.5 pr-8 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-2xl text-xs sm:text-sm font-bold text-slate-800 outline-none focus:bg-white focus:border-brand-emerald transition-all appearance-none cursor-pointer">
+            <div class="md:col-span-4">
+                <label for="packageSubjectSelect" class="ui-label">Mata pelajaran</label>
+                <div class="select-dropdown-wrapper">
+                    <select id="packageSubjectSelect" class="ui-select">
                         @if(isset($subjects) && $subjects->count() > 0)
                             @foreach($subjects as $subj)
-                                @if(isset($quiz) && $quiz->subject === $subj->name)
-                                    <option value="{{ $subj->name }}" selected>{{ $subj->name }}{{ $subj->code ? ' (' . $subj->code . ')' : '' }}</option>
-                                @else
-                                    <option value="{{ $subj->name }}">{{ $subj->name }}{{ $subj->code ? ' (' . $subj->code . ')' : '' }}</option>
-                                @endif
+                                <option value="{{ $subj->name }}"@if(isset($quiz) && $quiz->subject === $subj->name) selected @endif>{{ $subj->name }}{{ $subj->code ? ' (' . $subj->code . ')' : '' }}</option>
                             @endforeach
                         @elseif(Auth::user()?->role === 'guru')
-                            <option value="" disabled selected>Belum memiliki mata pelajaran yang diampu</option>
+                            <option value="" disabled selected>Belum ada mata pelajaran</option>
                         @else
-                            <option value="IPA Terpadu" {{ (isset($quiz) && $quiz->subject === 'IPA Terpadu') ? 'selected' : '' }}>IPA Terpadu</option>
-                            <option value="Matematika" {{ (isset($quiz) && $quiz->subject === 'Matematika') ? 'selected' : '' }}>Matematika</option>
-                            <option value="Bahasa Inggris" {{ (isset($quiz) && $quiz->subject === 'Bahasa Inggris') ? 'selected' : '' }}>Bahasa Inggris</option>
-                            <option value="Pendidikan Agama Islam" {{ (isset($quiz) && $quiz->subject === 'Pendidikan Agama Islam') ? 'selected' : '' }}>Pendidikan Agama Islam</option>
+                            @foreach(['IPA Terpadu', 'Matematika', 'Bahasa Inggris', 'Pendidikan Agama Islam'] as $fallbackSubject)
+                                <option value="{{ $fallbackSubject }}"@if(isset($quiz) && $quiz->subject === $fallbackSubject) selected @endif>{{ $fallbackSubject }}</option>
+                            @endforeach
                         @endif
                     </select>
-                    <i data-lucide="chevron-down" class="dropdown-chevron-icon w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-300 transform-gpu" aria-hidden="true"></i>
                 </div>
             </div>
-
-            <!-- Durasi Default -->
-            <div class="md:col-span-2 space-y-1.5">
-                <label for="packageDefaultTimer" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Timer Standar
-                </label>
-                <div class="relative select-dropdown-wrapper">
-                    <select id="packageDefaultTimer" class="w-full min-h-[46px] px-3.5 pr-8 py-2.5 bg-slate-50 border-2 border-slate-200 rounded-2xl text-xs sm:text-sm font-bold text-slate-800 outline-none focus:bg-white focus:border-brand-emerald transition-all appearance-none cursor-pointer">
-                        <option value="15">15 Detik</option>
-                        <option value="20" selected>20 Detik</option>
-                        <option value="30">30 Detik</option>
-                        <option value="60">60 Detik</option>
+            <div class="md:col-span-2">
+                <label for="packageDefaultTimer" class="ui-label">Waktu standar</label>
+                <div class="select-dropdown-wrapper">
+                    <select id="packageDefaultTimer" class="ui-select">
+                        <option value="15">15 detik</option>
+                        <option value="20" selected>20 detik</option>
+                        <option value="30">30 detik</option>
+                        <option value="60">60 detik</option>
                     </select>
-                    <i data-lucide="chevron-down" class="dropdown-chevron-icon w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-300 transform-gpu" aria-hidden="true"></i>
                 </div>
             </div>
         </div>
-    </div>
+    </section>
 
-    <!-- Panel Ringkasan Soal (Pemeriksaan Rapi Hasil Import Excel / AI) -->
-    <div id="questionSummaryCard" class="hidden bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden transition-all duration-300">
-        <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-emerald-100 text-brand-emerald flex items-center justify-center">
-                    <i data-lucide="table" class="w-4 h-4"></i>
-                </div>
-                <div>
-                    <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">
-                        Ringkasan Butir Soal Terbaca (<span id="summaryTableCount">1</span> Soal)
-                    </h3>
-                    <p class="text-[11px] text-slate-500">Periksa seluruh pertanyaan, pilihan A-D, dan kunci jawaban. Klik baris mana pun untuk langsung menyunting.</p>
-                </div>
+    <!-- Ringkasan semua soal (muncul setelah impor / AI) -->
+    <section id="questionSummaryCard" class="ui-card hidden overflow-hidden" aria-labelledby="ringkasanJudul">
+        <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+            <div>
+                <h2 id="ringkasanJudul" class="ui-section-title text-sm font-bold text-ink"><span class="ui-section-icon" aria-hidden="true"><i data-lucide="list-checks"></i></span><span>Semua soal (<span id="summaryTableCount" class="num">1</span>)</span></h2>
+                <p class="text-[13px] text-ink-3">Klik baris untuk menyunting soal tersebut.</p>
             </div>
-            <button type="button" id="btnCloseSummaryCard" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors" title="Tutup ringkasan">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
+            <button type="button" id="btnCloseSummaryCard" class="ui-btn ui-btn-ghost ui-btn-sm">Tutup</button>
         </div>
-        <div class="overflow-x-auto max-h-80 overflow-y-auto">
-            <table class="w-full text-left border-collapse text-xs">
-                <thead class="bg-slate-100/80 text-slate-700 font-extrabold uppercase text-[10px] tracking-wider sticky top-0 z-10 border-b border-slate-200">
+        <div class="max-h-80 overflow-auto">
+            <table class="w-full border-collapse text-left text-[13px]">
+                <thead class="sticky top-0 z-10 border-b border-line bg-sheet text-ink-3">
                     <tr>
-                        <th class="py-2.5 px-3 w-12 text-center">No</th>
-                        <th class="py-2.5 px-3 min-w-[220px]">Pertanyaan</th>
-                        <th class="py-2.5 px-3 min-w-[120px]">Opsi A</th>
-                        <th class="py-2.5 px-3 min-w-[120px]">Opsi B</th>
-                        <th class="py-2.5 px-3 min-w-[120px]">Opsi C</th>
-                        <th class="py-2.5 px-3 min-w-[120px]">Opsi D</th>
-                        <th class="py-2.5 px-3 w-20 text-center">Kunci</th>
-                        <th class="py-2.5 px-3 w-16 text-center">Durasi</th>
-                        <th class="py-2.5 px-3 w-24 text-center">Aksi</th>
+                        <th scope="col" class="w-10 px-3 py-2.5 font-medium">No</th>
+                        <th scope="col" class="min-w-[220px] px-3 py-2.5 font-medium">Pertanyaan</th>
+                        <th scope="col" class="min-w-[110px] px-3 py-2.5 font-medium">A</th>
+                        <th scope="col" class="min-w-[110px] px-3 py-2.5 font-medium">B</th>
+                        <th scope="col" class="min-w-[110px] px-3 py-2.5 font-medium">C</th>
+                        <th scope="col" class="min-w-[110px] px-3 py-2.5 font-medium">D</th>
+                        <th scope="col" class="px-3 py-2.5 text-center font-medium">Kunci</th>
+                        <th scope="col" class="px-3 py-2.5 text-center font-medium">Waktu</th>
+                        <th scope="col" class="px-3 py-2.5"><span class="sr-only">Aksi</span></th>
                     </tr>
                 </thead>
-                <tbody id="summaryTableBody" class="divide-y divide-slate-100 text-slate-700 font-medium">
-                    <!-- Populated dynamically -->
-                </tbody>
+                <tbody id="summaryTableBody" class="divide-y divide-line text-ink-2"></tbody>
             </table>
         </div>
-    </div>
+    </section>
 
-    <!-- Navigasi Butir Soal (Bento Pills Navigator) -->
-    <div class="flex items-center gap-2 p-3 bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-x-auto" id="questionTabsContainer">
-        <!-- Dynamic populated question buttons -->
-        <button type="button" class="q-tab-btn px-4 py-2 rounded-2xl text-xs font-black transition-all bg-brand-emerald text-white shadow-xs shrink-0" data-index="0">
-            Soal 1
-        </button>
-        <button type="button" id="btnAddNewQuestion" class="px-4 py-2 rounded-2xl text-xs font-extrabold text-slate-600 hover:text-brand-emerald hover:bg-emerald-50 border border-dashed border-slate-300 transition-colors inline-flex items-center gap-1.5 shrink-0">
-            <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
-            <span>Tambah Butir Soal</span>
-        </button>
-    </div>
+    <!-- Navigasi nomor soal -->
+    <nav id="questionTabsContainer" class="flex flex-wrap items-center gap-1.5" aria-label="Nomor soal">
+        <button type="button" class="q-tab-btn shrink-0" data-index="0">1</button>
+        <button type="button" id="btnAddNewQuestion" class="ui-btn ui-btn-ghost ui-btn-sm shrink-0 text-school">Tambah soal</button>
+    </nav>
 
-    <!-- Layout Grid: Form Soal di Kiri (Span 7), Pratinjau Interaktif di Kanan (Span 5) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- Kolom Kiri: Form Editor Butir Soal (Span 7) -->
-        <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
-            
-            <div class="flex items-center justify-between pb-4 border-b border-slate-100">
-                <div class="flex items-center gap-2.5">
-                    <span id="currentQuestionBadge" class="w-8 h-8 rounded-xl bg-emerald-100 text-brand-emerald font-black text-xs flex items-center justify-center">
-                        1
-                    </span>
-                    <h2 class="text-base font-extrabold text-slate-900" id="currentQuestionTitle">
-                        Pertanyaan Nomor 1
-                    </h2>
-                </div>
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
 
+        <!-- Editor soal -->
+        <section class="ui-card space-y-5 p-5 sm:p-6 lg:col-span-7" aria-labelledby="currentQuestionTitle">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-base font-bold text-ink" id="currentQuestionTitle">Soal nomor 1</h2>
+                <span id="currentQuestionBadge" class="sr-only">1</span>
                 <div class="flex items-center gap-2">
-                    <button type="button" id="btnDeleteCurrentQuestion" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors" title="Hapus Soal Ini" aria-label="Hapus Soal Ini">
-                        <i data-lucide="trash-2" class="w-4 h-4" aria-hidden="true"></i>
-                    </button>
-                    <div class="flex items-center gap-1.5 pl-2 border-l border-slate-200">
-                        <label for="timeLimit" class="text-xs font-bold text-slate-500">Durasi:</label>
-                        <div class="relative select-dropdown-wrapper">
-                            <select id="timeLimit" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 pr-7 py-1.5 text-xs font-bold text-slate-700 outline-none focus:border-brand-emerald appearance-none cursor-pointer">
-                                <option value="10">10 Detik</option>
-                                <option value="15">15 Detik</option>
-                                <option value="20" selected>20 Detik</option>
-                                <option value="30">30 Detik</option>
-                                <option value="60">60 Detik</option>
-                            </select>
-                            <i data-lucide="chevron-down" class="dropdown-chevron-icon w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-300 transform-gpu" aria-hidden="true"></i>
-                        </div>
+                    <label for="timeLimit" class="text-[13px] text-ink-3">Waktu</label>
+                    <div class="select-dropdown-wrapper">
+                        <select id="timeLimit" class="ui-select min-h-[36px] py-1.5 text-[13px]">
+                            <option value="10">10 detik</option>
+                            <option value="15">15 detik</option>
+                            <option value="20" selected>20 detik</option>
+                            <option value="30">30 detik</option>
+                            <option value="60">60 detik</option>
+                        </select>
                     </div>
+                    <button type="button" id="btnDeleteCurrentQuestion" class="ui-btn ui-btn-ghost ui-btn-sm text-danger">Hapus soal</button>
                 </div>
             </div>
 
-            <!-- Media / Gambar Soal (Opsional) -->
-            <div class="space-y-2 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
-                <div class="flex items-center justify-between">
-                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                        <i data-lucide="image" class="w-4 h-4 text-brand-emerald" aria-hidden="true"></i>
-                        <span>Gambar Soal (Opsional)</span>
+            <div>
+                <label for="questionInput" class="ui-label">Pertanyaan</label>
+                <textarea id="questionInput" rows="3" placeholder="Tulis pertanyaan di sini" class="ui-textarea"></textarea>
+            </div>
+
+            <!-- Gambar (opsional) -->
+            <div>
+                <p class="ui-label">Gambar <span class="font-normal text-ink-3">(opsional)</span></p>
+                <div id="imagePreviewContainer" class="relative mb-2 hidden items-center justify-center rounded-lg border border-line bg-sheet-muted p-2 [&:not(.hidden)]:flex">
+                    <img id="imagePreviewElement" src="" alt="Gambar soal" class="max-h-44 max-w-full rounded-md object-contain">
+                    <button type="button" id="btnRemoveQuestionImage" class="ui-btn ui-btn-secondary ui-btn-sm absolute right-2 top-2">Hapus gambar</button>
+                </div>
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <label class="ui-btn ui-btn-secondary ui-btn-sm shrink-0 cursor-pointer">
+                        <span id="btnUploadImageLabel">Pilih file</span>
+                        <input type="file" id="questionImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only">
                     </label>
-                    <span class="text-[11px] text-slate-400">File lokal atau tautan URL online</span>
-                </div>
-
-                <!-- Preview Gambar Terpasang (Bila Ada) -->
-                <div id="imagePreviewContainer" class="hidden relative rounded-xl overflow-hidden bg-slate-900 border border-slate-300 group max-h-48 flex items-center justify-center p-2">
-                    <img id="imagePreviewElement" src="" alt="Lampiran Gambar Soal" class="max-h-44 max-w-full object-contain rounded-lg">
-                    <button type="button" id="btnRemoveQuestionImage" class="absolute top-2 right-2 p-1.5 bg-rose-600/90 hover:bg-rose-700 text-white rounded-lg shadow-md transition-colors" title="Hapus Gambar" aria-label="Hapus Gambar">
-                        <i data-lucide="trash-2" class="w-4 h-4" aria-hidden="true"></i>
-                    </button>
-                </div>
-
-                <!-- Controls: Tombol Upload File & Input URL -->
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <!-- Tombol Unggah File Lokal -->
-                    <label class="cursor-pointer min-h-[38px] px-3.5 py-2 bg-white hover:bg-emerald-50 hover:text-emerald-800 hover:border-brand-emerald border border-slate-200 rounded-xl text-xs font-bold text-slate-700 transition-colors inline-flex items-center justify-center gap-1.5 shrink-0 shadow-xs">
-                        <i data-lucide="upload" class="w-3.5 h-3.5 text-brand-emerald" aria-hidden="true"></i>
-                        <span id="btnUploadImageLabel">Pilih File Gambar</span>
-                        <input type="file" id="questionImageFileInput" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
-                    </label>
-
-                    <span class="text-xs text-slate-400 text-center font-bold hidden sm:inline">atau</span>
-
-                    <!-- Input Tautan Online URL -->
-                    <div class="relative flex-1">
-                        <input 
-                            type="url" 
-                            id="questionImageUrlInput" 
-                            placeholder="Tempel tautan URL gambar (https://...)" 
-                            class="w-full min-h-[38px] pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-brand-emerald placeholder:text-slate-400 transition-all"
-                        >
-                        <i data-lucide="link" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
-                    </div>
+                    <span class="hidden text-[13px] text-ink-3 sm:inline">atau</span>
+                    <label for="questionImageUrlInput" class="sr-only">Tautan gambar</label>
+                    <input type="url" id="questionImageUrlInput" placeholder="Tempel tautan gambar (https://…)" class="ui-input min-h-[36px] py-1.5 text-[13px]">
                 </div>
             </div>
 
-            <!-- Teks Pertanyaan -->
-            <div class="space-y-2">
-                <label for="questionInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Teks Pertanyaan Soal
-                </label>
-                <textarea 
-                    id="questionInput" 
-                    rows="3" 
-                    placeholder="Tuliskan butir soal di sini..."
-                    class="w-full p-4 bg-slate-50 border-2 border-slate-200 rounded-2xl text-xs sm:text-sm font-semibold text-slate-900 outline-none focus:bg-white focus:border-brand-emerald focus:ring-4 focus:ring-emerald-500/10 transition-all placeholder:font-normal placeholder:text-slate-400"
-                ></textarea>
-            </div>
-
-            <!-- 4 Opsi Jawaban dengan Penjelasan Micro-Learning AI Privat (rulesgame.md) -->
-            <div class="space-y-4">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <span class="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                            Pilihan Jawaban & Penjelasan AI Privat
-                        </span>
-                        <span class="text-[11px] text-slate-500">Pilih radio button sebagai kunci jawaban benar</span>
-                    </div>
-                    <span class="text-[11px] text-brand-emerald font-extrabold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        ● Radio = Kunci Benar
-                    </span>
-                </div>
-
-                <!-- Opsi A (Merah) -->
-                <div class="p-3.5 bg-rose-50/50 border-2 border-rose-200/80 rounded-2xl focus-within:border-rose-400 transition-colors space-y-2">
-                    <div class="flex items-center gap-3">
-                        <input type="radio" name="correct_answer" value="A" id="correctA" class="w-5 h-5 text-rose-600 focus:ring-rose-500 cursor-pointer" checked>
-                        <div class="w-7 h-7 rounded-lg bg-rose-500 text-white font-black text-xs flex items-center justify-center shrink-0">
-                            ▲
+            <!-- Pilihan jawaban -->
+            <fieldset class="space-y-3">
+                <legend class="ui-label">Pilihan jawaban</legend>
+                <p class="ui-hint -mt-1 mb-1">Tandai satu pilihan sebagai kunci. Penjelasan muncul di HP siswa setelah menjawab.</p>
+                @foreach($optionMeta as $code => $color)
+                    <div class="rounded-lg border border-line p-3 focus-within:border-school">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[13px] font-bold text-white {{ $color }}" aria-hidden="true">{{ $code }}</span>
+                            <label for="option{{ $code }}" class="sr-only">Pilihan {{ $code }}</label>
+                            <input type="text" id="option{{ $code }}" value="" placeholder="Pilihan {{ $code }}" class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-3 focus:ring-0">
+                            <label class="flex shrink-0 cursor-pointer items-center gap-1.5 text-[13px] text-ink-2">
+                                <input type="radio" name="correct_answer" value="{{ $code }}" id="correct{{ $code }}" class="h-4 w-4 accent-[rgb(var(--c-green))]" {{ $code === 'A' ? 'checked' : '' }}>
+                                Kunci
+                            </label>
                         </div>
-                        <input 
-                            type="text" 
-                            id="optionA" 
-                            value="" 
-                            placeholder="Opsi Jawaban A" 
-                            class="flex-1 bg-transparent border-none text-xs sm:text-sm font-bold text-slate-900 outline-none"
-                        >
+                        <label for="explanation{{ $code }}" class="sr-only">Penjelasan pilihan {{ $code }}</label>
+                        <input type="text" id="explanation{{ $code }}" value="" placeholder="Penjelasan bila siswa memilih {{ $code }}" class="mt-2 w-full rounded-md border border-line bg-paper px-2.5 py-2 text-[13px] text-ink-2 outline-none placeholder:text-ink-3 focus:border-school">
                     </div>
-                    <!-- Penjelasan Privat Opsi A -->
-                    <div class="pl-10">
-                        <input 
-                            type="text" 
-                            id="explanationA" 
-                            value="" 
-                            placeholder="Penjelasan santai AI jika murid memilih opsi A..." 
-                            class="w-full text-[11px] p-2 bg-white/80 border border-rose-200 rounded-xl text-slate-700 outline-none focus:bg-white focus:border-rose-400"
-                        >
-                    </div>
-                </div>
+                @endforeach
+            </fieldset>
+        </section>
 
-                <!-- Opsi B (Biru) -->
-                <div class="p-3.5 bg-blue-50/50 border-2 border-blue-200/80 rounded-2xl focus-within:border-blue-400 transition-colors space-y-2">
-                    <div class="flex items-center gap-3">
-                        <input type="radio" name="correct_answer" value="B" id="correctB" class="w-5 h-5 text-blue-600 focus:ring-blue-500 cursor-pointer">
-                        <div class="w-7 h-7 rounded-lg bg-blue-500 text-white font-black text-xs flex items-center justify-center shrink-0">
-                            ◆
-                        </div>
-                        <input 
-                            type="text" 
-                            id="optionB" 
-                            value="" 
-                            placeholder="Opsi Jawaban B" 
-                            class="flex-1 bg-transparent border-none text-xs sm:text-sm font-bold text-slate-900 outline-none"
-                        >
+        <!-- Pratinjau layar HP siswa -->
+        <aside class="lg:col-span-5 lg:sticky lg:top-24" aria-labelledby="pratinjauJudul">
+            <h2 id="pratinjauJudul" class="ui-section-title mb-2 text-sm font-semibold text-ink-2"><span class="ui-section-icon" aria-hidden="true"><i data-lucide="smartphone"></i></span>Pratinjau di HP siswa</h2>
+            <div class="mx-auto max-w-sm rounded-[28px] border border-line bg-[#111827] p-3">
+                <div class="flex min-h-[460px] flex-col justify-between gap-3 rounded-[20px] bg-[#182234] p-4 text-[#ECEEF3]">
+                    <div class="flex items-center justify-between text-[13px]">
+                        <span id="previewQuestionNum" class="font-semibold">Soal 1 / 1</span>
+                        <span id="previewTimerBadge" class="num rounded-full bg-white/10 px-2 py-0.5 font-semibold">20 dtk</span>
                     </div>
-                    <!-- Penjelasan Privat Opsi B -->
-                    <div class="pl-10">
-                        <input 
-                            type="text" 
-                            id="explanationB" 
-                            value="" 
-                            placeholder="Penjelasan santai AI jika murid memilih opsi B..." 
-                            class="w-full text-[11px] p-2 bg-white/80 border border-blue-200 rounded-xl text-slate-700 outline-none focus:bg-white focus:border-blue-400"
-                        >
-                    </div>
-                </div>
 
-                <!-- Opsi C (Kuning) -->
-                <div class="p-3.5 bg-amber-50/50 border-2 border-amber-200/80 rounded-2xl focus-within:border-amber-400 transition-colors space-y-2">
-                    <div class="flex items-center gap-3">
-                        <input type="radio" name="correct_answer" value="C" id="correctC" class="w-5 h-5 text-amber-600 focus:ring-amber-500 cursor-pointer">
-                        <div class="w-7 h-7 rounded-lg bg-amber-500 text-white font-black text-xs flex items-center justify-center shrink-0">
-                            ●
+                    <div class="rounded-xl bg-white/5 p-3.5">
+                        <div id="previewQuestionImageContainer" class="mb-2.5 hidden items-center justify-center overflow-hidden rounded-lg bg-black/30 p-1 [&:not(.hidden)]:flex">
+                            <img id="previewQuestionImage" src="" alt="Gambar soal" class="max-h-32 w-auto rounded-md object-contain">
                         </div>
-                        <input 
-                            type="text" 
-                            id="optionC" 
-                            value="" 
-                            placeholder="Opsi Jawaban C" 
-                            class="flex-1 bg-transparent border-none text-xs sm:text-sm font-bold text-slate-900 outline-none"
-                        >
+                        <p id="previewQuestionText" class="text-center text-sm font-semibold leading-relaxed">Pertanyaan akan tampil di sini.</p>
                     </div>
-                    <!-- Penjelasan Privat Opsi C -->
-                    <div class="pl-10">
-                        <input 
-                            type="text" 
-                            id="explanationC" 
-                            value="" 
-                            placeholder="Penjelasan santai AI jika murid memilih opsi C..." 
-                            class="w-full text-[11px] p-2 bg-white/80 border border-amber-200 rounded-xl text-slate-700 outline-none focus:bg-white focus:border-amber-400"
-                        >
-                    </div>
-                </div>
 
-                <!-- Opsi D (Hijau) -->
-                <div class="p-3.5 bg-emerald-50/50 border-2 border-emerald-200/80 rounded-2xl focus-within:border-emerald-400 transition-colors space-y-2">
-                    <div class="flex items-center gap-3">
-                        <input type="radio" name="correct_answer" value="D" id="correctD" class="w-5 h-5 text-brand-emerald focus:ring-brand-emerald cursor-pointer">
-                        <div class="w-7 h-7 rounded-lg bg-emerald-500 text-white font-black text-xs flex items-center justify-center shrink-0">
-                            ■
-                        </div>
-                        <input 
-                            type="text" 
-                            id="optionD" 
-                            value="" 
-                            placeholder="Opsi Jawaban D" 
-                            class="flex-1 bg-transparent border-none text-xs sm:text-sm font-bold text-slate-900 outline-none"
-                        >
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach($optionMeta as $code => $color)
+                            <button type="button" class="preview-choice-btn flex min-h-[60px] flex-col items-center justify-center rounded-lg p-2.5 text-center text-white transition-transform active:scale-[0.97] {{ $color }}" data-code="{{ $code }}">
+                                <span class="text-[11px] font-semibold opacity-80">{{ $code }}</span>
+                                <span id="previewOpt{{ $code }}" class="max-w-full truncate text-[13px] font-bold">Pilihan {{ $code }}</span>
+                            </button>
+                        @endforeach
                     </div>
-                    <!-- Penjelasan Privat Opsi D -->
-                    <div class="pl-10">
-                        <input 
-                            type="text" 
-                            id="explanationD" 
-                            value="" 
-                            placeholder="Penjelasan santai AI jika murid memilih opsi D..." 
-                            class="w-full text-[11px] p-2 bg-white/80 border border-emerald-200 rounded-xl text-slate-700 outline-none focus:bg-white focus:border-emerald-400"
-                        >
+
+                    <div id="previewAIFeedbackBox" class="rounded-lg border border-white/10 bg-white/5 p-3" aria-live="polite">
+                        <p id="previewAIFeedbackText" class="text-[13px] leading-snug text-[#A9B1C2]">Ketuk salah satu pilihan untuk melihat penjelasan yang akan diterima siswa.</p>
                     </div>
                 </div>
             </div>
-
-        </div>
-
-        <!-- Kolom Kanan: Pratinjau Interaktif Layar Siswa & AI Feedback Box (Span 5) -->
-        <div class="lg:col-span-5 space-y-4">
-            
-            <div class="flex items-center justify-between px-2">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                    <i data-lucide="smartphone" class="w-4 h-4 text-brand-emerald" aria-hidden="true"></i>
-                    Simulasi Layar HP Murid
-                </span>
-                <span class="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                    Live Micro-Learning
-                </span>
-            </div>
-
-            <!-- Frame Mockup Smartphone -->
-            <div class="bg-slate-950 p-4 rounded-[2.5rem] shadow-2xl border-4 border-slate-800 max-w-sm mx-auto">
-                <!-- Notch / Camera Bar -->
-                <div class="w-24 h-4 bg-slate-800 rounded-full mx-auto mb-3"></div>
-
-                <!-- Layar Ponsel Siswa -->
-                <div class="bg-slate-900 rounded-2xl p-4 min-h-[500px] flex flex-col justify-between border border-slate-800 text-white relative overflow-hidden">
-                    
-                    <!-- Top Status Bar Siswa -->
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-extrabold text-slate-200" id="previewQuestionNum">Soal 1 / 1</span>
-                            <span class="font-mono font-black text-brand-yellow bg-yellow-500/20 px-2 py-0.5 rounded-full" id="previewTimerBadge">20s</span>
-                        </div>
-                        <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                            <div class="bg-brand-emerald h-full w-full rounded-full transition-all duration-300"></div>
-                        </div>
-                    </div>
-
-                    <!-- Kartu Pertanyaan Live -->
-                    <div class="bg-slate-800/90 p-3.5 rounded-2xl border border-slate-700 my-auto shadow-sm">
-                        <!-- Pratinjau Gambar Soal Siswa -->
-                        <div id="previewQuestionImageContainer" class="hidden mb-2.5 text-center rounded-xl overflow-hidden bg-slate-950/60 border border-slate-700/60 max-h-36 flex items-center justify-center p-1">
-                            <img id="previewQuestionImage" src="" alt="Gambar Soal Siswa" class="max-h-32 w-auto object-contain rounded-lg">
-                        </div>
-                        <p id="previewQuestionText" class="text-xs sm:text-sm font-extrabold text-white text-center leading-relaxed">
-                            Tuliskan butir soal di form sebelah kiri...
-                        </p>
-                    </div>
-
-                    <!-- 4 Tombol Pilihan Jawaban HP Siswa (Interaktif Test Klik) -->
-                    <div class="grid grid-cols-2 gap-2 my-2">
-                        <!-- Opsi A (Merah) -->
-                        <button type="button" class="preview-choice-btn p-3 bg-rose-500 hover:bg-rose-600 text-white rounded-xl shadow-xs text-center flex flex-col items-center justify-center min-h-[64px] active:scale-95 transition-all" data-code="A">
-                            <span class="text-[10px] opacity-80">▲ Opsi A</span>
-                            <span id="previewOptA" class="font-black text-xs truncate max-w-full">Opsi A</span>
-                        </button>
-
-                        <!-- Opsi B (Biru) -->
-                        <button type="button" class="preview-choice-btn p-3 bg-blue-500 hover:bg-blue-600 text-white rounded-xl shadow-xs text-center flex flex-col items-center justify-center min-h-[64px] active:scale-95 transition-all" data-code="B">
-                            <span class="text-[10px] opacity-80">◆ Opsi B</span>
-                            <span id="previewOptB" class="font-black text-xs truncate max-w-full">Opsi B</span>
-                        </button>
-
-                        <!-- Opsi C (Kuning) -->
-                        <button type="button" class="preview-choice-btn p-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-xs text-center flex flex-col items-center justify-center min-h-[64px] active:scale-95 transition-all" data-code="C">
-                            <span class="text-[10px] opacity-80">● Opsi C</span>
-                            <span id="previewOptC" class="font-black text-xs truncate max-w-full">Opsi C</span>
-                        </button>
-
-                        <!-- Opsi D (Hijau) -->
-                        <button type="button" class="preview-choice-btn p-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl shadow-xs text-center flex flex-col items-center justify-center min-h-[64px] active:scale-95 transition-all" data-code="D">
-                            <span class="text-[10px] opacity-80">■ Opsi D</span>
-                            <span id="previewOptD" class="font-black text-xs truncate max-w-full">Opsi D</span>
-                        </button>
-                    </div>
-
-                    <!-- Killer Feature: Kotak Penjelasan Privat AI Saat Salah Menjawab (rulesgame.md) -->
-                    <div id="previewAIFeedbackBox" class="p-3 bg-slate-800 border border-slate-700 rounded-2xl space-y-1 transition-all">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-[10px] font-black uppercase text-brand-yellow flex items-center gap-1">
-                                <i data-lucide="cpu" class="w-3 h-3 text-brand-yellow" aria-hidden="true"></i>
-                                <span>Private AI Feedback:</span>
-                            </span>
-                        </div>
-                        <p id="previewAIFeedbackText" class="text-[11px] text-slate-300 leading-snug">
-                            Klik salah satu tombol pilihan di atas untuk menguji simulasi feedback AI yang akan muncul privat di HP murid!
-                        </p>
-                    </div>
-
-                </div>
-            </div>
-
-        </div>
-
+        </aside>
     </div>
-
 </div>
 @endsection
 
@@ -604,55 +346,17 @@
                 const hasImage = Boolean(q.gambar);
 
                 return `
-                    <tr class="hover:bg-slate-50 transition-colors cursor-pointer ${isCurrent ? 'bg-emerald-50/50 font-bold' : ''}" data-row-idx="${idx}">
-                        <td class="py-2.5 px-3 text-center font-mono font-extrabold ${isCurrent ? 'text-brand-emerald' : 'text-slate-500'}">
-                            ${idx + 1}
+                    <tr class="cursor-pointer hover:bg-sheet-muted ${isCurrent ? 'bg-school-tint/50' : ''}" data-row-idx="${idx}">
+                        <td class="num px-3 py-2.5 font-semibold ${isCurrent ? 'text-school' : 'text-ink-3'}">${idx + 1}</td>
+                        <td class="max-w-[280px] px-3 py-2.5">
+                            <div class="line-clamp-2 text-ink ${isCurrent ? 'font-semibold' : ''}">${escapeHtml(q.pertanyaan || '-')}</div>
+                            ${hasImage ? '<div class="mt-0.5 text-xs text-ink-3">Ada gambar</div>' : ''}
                         </td>
-                        <td class="py-2.5 px-3 max-w-[280px]">
-                            <div class="line-clamp-2 text-slate-800 ${isCurrent ? 'font-black text-emerald-950' : ''}">
-                                ${escapeHtml(q.pertanyaan || '-')}
-                            </div>
-                            ${hasImage ? `
-                                <div class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-brand-emerald bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                                    <i data-lucide="image" class="w-3 h-3"></i>
-                                    <span>Bergambar</span>
-                                </div>
-                            ` : ''}
-                        </td>
-                        <td class="py-2.5 px-3 max-w-[130px] truncate text-slate-600 ${q.kunci === 'A' ? 'font-black text-rose-700 bg-rose-50/60 rounded' : ''}">
-                            ▲ ${escapeHtml(getOptText('A'))}
-                        </td>
-                        <td class="py-2.5 px-3 max-w-[130px] truncate text-slate-600 ${q.kunci === 'B' ? 'font-black text-blue-700 bg-blue-50/60 rounded' : ''}">
-                            ◆ ${escapeHtml(getOptText('B'))}
-                        </td>
-                        <td class="py-2.5 px-3 max-w-[130px] truncate text-slate-600 ${q.kunci === 'C' ? 'font-black text-amber-700 bg-amber-50/60 rounded' : ''}">
-                            ● ${escapeHtml(getOptText('C'))}
-                        </td>
-                        <td class="py-2.5 px-3 max-w-[130px] truncate text-slate-600 ${q.kunci === 'D' ? 'font-black text-emerald-700 bg-emerald-50/60 rounded' : ''}">
-                            ■ ${escapeHtml(getOptText('D'))}
-                        </td>
-                        <td class="py-2.5 px-3 text-center">
-                            <span class="inline-block px-2.5 py-1 rounded-lg font-mono font-black text-xs ${
-                                q.kunci === 'A' ? 'bg-rose-100 text-rose-700 border border-rose-200' :
-                                q.kunci === 'B' ? 'bg-blue-100 text-blue-700 border border-blue-200' :
-                                q.kunci === 'C' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
-                                'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                            }">
-                                ${q.kunci}
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-500">
-                            ${q.durasi || 20}s
-                        </td>
-                        <td class="py-2.5 px-3 text-center">
-                            <div class="inline-flex items-center gap-1">
-                                <button type="button" class="btn-summary-jump p-1.5 hover:bg-emerald-100 text-slate-500 hover:text-brand-emerald rounded-lg transition-colors" data-index="${idx}" title="Sunting soal ini">
-                                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                                </button>
-                                <button type="button" class="btn-summary-del p-1.5 hover:bg-rose-100 text-slate-400 hover:text-rose-600 rounded-lg transition-colors" data-index="${idx}" title="Hapus soal ini">
-                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                </button>
-                            </div>
+                        ${['A', 'B', 'C', 'D'].map(code => `<td class="max-w-[130px] truncate px-3 py-2.5 ${q.kunci === code ? 'font-semibold text-school' : ''}">${escapeHtml(getOptText(code))}</td>`).join('')}
+                        <td class="px-3 py-2.5 text-center font-semibold text-school">${escapeHtml(q.kunci)}</td>
+                        <td class="num px-3 py-2.5 text-center text-ink-3">${escapeHtml(q.durasi || 20)} dtk</td>
+                        <td class="whitespace-nowrap px-3 py-2.5 text-right">
+                            <button type="button" class="btn-summary-del rounded-md px-2 py-1 text-xs font-semibold text-danger hover:bg-danger-tint" data-index="${idx}">Hapus</button>
                         </td>
                     </tr>
                 `;
@@ -734,10 +438,10 @@
             questionsData.forEach((q, idx) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = `q-tab-btn px-4 py-2 rounded-2xl text-xs font-black transition-all shrink-0 ${
-                    idx === currentIndex ? 'bg-brand-emerald text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`;
-                btn.textContent = `Soal ${idx + 1}`;
+                btn.className = 'q-tab-btn shrink-0';
+                btn.textContent = `${idx + 1}`;
+                btn.setAttribute('aria-label', `Soal ${idx + 1}`);
+                if (idx === currentIndex) btn.setAttribute('aria-current', 'true');
                 btn.dataset.index = idx;
 
                 btn.addEventListener('click', () => {
@@ -752,7 +456,7 @@
             });
 
             if (totalCountBadge) {
-                totalCountBadge.textContent = `Total: ${questionsData.length} Butir Soal`;
+                totalCountBadge.textContent = `${questionsData.length} soal`;
             }
             if (summaryBadgeCount) {
                 summaryBadgeCount.textContent = questionsData.length;
@@ -793,7 +497,7 @@
             if (!data) return;
 
             qBadge.textContent = `${idx + 1}`;
-            qTitle.textContent = `Pertanyaan Nomor ${idx + 1}`;
+            qTitle.textContent = `Soal nomor ${idx + 1}`;
             qInput.value = data.pertanyaan || '';
             timerSelect.value = data.durasi || 20;
 
@@ -849,7 +553,7 @@
 
             if (prevQNum) prevQNum.textContent = `Soal ${currentIndex + 1} / ${questionsData.length}`;
             if (prevQText) prevQText.textContent = qInput.value.trim() || 'Tuliskan butir soal di form sebelah kiri...';
-            if (prevTimerBadge) prevTimerBadge.textContent = `${timerSelect.value}s`;
+            if (prevTimerBadge) prevTimerBadge.textContent = `${timerSelect.value} dtk`;
             
             if (prevOptA) prevOptA.textContent = optA.value.trim() || 'Opsi A';
             if (prevOptB) prevOptB.textContent = optB.value.trim() || 'Opsi B';
@@ -951,13 +655,8 @@
                 const selectedOpt = currentData.pilihan.find(p => p.kode === code);
                 const isCorrect = (code === currentData.kunci);
 
-                if (isCorrect) {
-                    prevAIFeedbackBox.className = 'p-3 bg-emerald-950/80 border border-emerald-500 rounded-2xl space-y-1 transition-all';
-                    prevAIFeedbackText.innerHTML = `<span class="text-emerald-400 font-bold">✓ Jawaban Tepat!</span> ${selectedOpt.penjelasan || 'Hebat, konsep jawabanmu sudah benar!'}`;
-                } else {
-                    prevAIFeedbackBox.className = 'p-3 bg-rose-950/80 border border-rose-500 rounded-2xl space-y-1 transition-all';
-                    prevAIFeedbackText.innerHTML = `<span class="text-rose-400 font-bold">✗ Belum Tepat.</span> ${selectedOpt.penjelasan || 'Perhatikan konsep dasar materi ini kembali ya!'}`;
-                }
+                prevAIFeedbackBox.className = 'rounded-lg border p-3 ' + (isCorrect ? 'border-[#3FB98A] bg-[#3FB98A]/10' : 'border-[#F97066] bg-[#F97066]/10');
+                prevAIFeedbackText.textContent = (isCorrect ? 'Benar. ' : 'Belum tepat. ') + ((selectedOpt && selectedOpt.penjelasan) || (isCorrect ? 'Jawabanmu sudah tepat.' : 'Coba pelajari lagi konsep ini.'));
             });
         });
 
@@ -1148,13 +847,7 @@
 
             const originalHtml = saveBtn.innerHTML;
             saveBtn.disabled = true;
-            saveBtn.innerHTML = `
-                <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                </svg>
-                <span>Menyimpan ke Database...</span>
-            `;
+            saveBtn.textContent = 'Menyimpan…';
 
             try {
                 const saveUrl = "{{ isset($quiz) ? route('quiz.update', $quiz->id) : route('quiz.store') }}";

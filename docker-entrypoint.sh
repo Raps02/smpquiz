@@ -20,8 +20,9 @@ if [ -z "$APP_KEY" ]; then
     echo "==> [Laravel] PERINGATAN: APP_KEY belum diset!"
     echo "==> [Laravel] Membuat APP_KEY sementara agar web tetap bisa berjalan..."
     export APP_KEY=$(php artisan key:generate --show)
-    echo "==> [Laravel] Temporary APP_KEY: ${APP_KEY}"
-    echo "==> [Laravel] TIPS: Simpan kunci di atas ke Environment Variables Render Anda!"
+    # Keamanan: nilai APP_KEY tidak dicetak ke log (log deploy dapat dibaca pihak lain).
+    echo "==> [Laravel] TIPS: Buat APP_KEY permanen (php artisan key:generate --show) lalu simpan di Environment Variables Render."
+    echo "==> [Laravel] Tanpa APP_KEY permanen, semua sesi login akan terputus setiap kali deploy."
 fi
 
 # 4. Deteksi dan konfigurasi Database
@@ -76,9 +77,21 @@ until php artisan migrate --force || [ $COUNT -ge $MAX_TRIES ]; do
     fi
 done
 
+# 7b. Admin pertama. Tidak ada pendaftaran mandiri, jadi akun admin dibuat dari
+#     INITIAL_ADMIN_EMAIL + INITIAL_ADMIN_PASSWORD (hanya jika belum ada admin sama sekali).
+#     Admin wajib mengganti kata sandi ini saat pertama masuk; setelah itu hapus kedua variabel dari dashboard.
+if [ -n "$INITIAL_ADMIN_EMAIL" ] && [ -n "$INITIAL_ADMIN_PASSWORD" ]; then
+    echo "==> [Admin] Memastikan akun admin pertama tersedia..."
+    php artisan app:create-admin --if-none --must-change --no-interaction \
+        --name="${INITIAL_ADMIN_NAME:-Administrator Sekolah}" \
+        --email="$INITIAL_ADMIN_EMAIL" \
+        --password="$INITIAL_ADMIN_PASSWORD" || echo "==> [Admin] Gagal membuat admin pertama (cek format email & panjang kata sandi)."
+fi
+
 # 8. Seed data pembelajaran awal (akun guru & paket kuis) jika diaktifkan (default: true)
-if [ "${SEED_ON_DEPLOY:-true}" = "true" ]; then
-    echo "==> [Seeder] Mengisi data awal (guru: guru@smpip.sch.id)..."
+# Keamanan: default dimatikan; seeder juga menolak membuat akun demo saat APP_ENV=production.
+if [ "${SEED_ON_DEPLOY:-false}" = "true" ]; then
+    echo "==> [Seeder] Mengisi data awal pembelajaran..."
     php artisan db:seed --class=EducationalDataSeeder --force || true
 fi
 

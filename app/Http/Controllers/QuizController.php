@@ -235,7 +235,8 @@ class QuizController extends Controller
                 Question::create([
                     'quiz_id' => $quiz->id,
                     'question' => $q['pertanyaan'],
-                    'image' => $q['gambar'] ?? $q['image'] ?? null,
+                    // Keamanan: hanya URL gambar yang aman (anti stored-XSS lewat atribut src / skema javascript:)
+                    'image' => $this->sanitizeQuestionImage($q['gambar'] ?? $q['image'] ?? null),
                     'options' => $q['pilihan'],
                     'correct_answer' => $q['kunci'] ?? 'A',
                     'explanation' => $explanation,
@@ -379,7 +380,8 @@ class QuizController extends Controller
                 Question::create([
                     'quiz_id' => $quiz->id,
                     'question' => $q['pertanyaan'],
-                    'image' => $q['gambar'] ?? $q['image'] ?? null,
+                    // Keamanan: hanya URL gambar yang aman (anti stored-XSS lewat atribut src / skema javascript:)
+                    'image' => $this->sanitizeQuestionImage($q['gambar'] ?? $q['image'] ?? null),
                     'options' => $q['pilihan'],
                     'correct_answer' => $q['kunci'] ?? 'A',
                     'explanation' => $explanation,
@@ -859,6 +861,29 @@ class QuizController extends Controller
     /**
      * Validasi dan sanitasi URL gambar dari file CSV (Anti SSRF / URI Scheme Injection)
      */
+    /**
+     * Gambar soal dari form editor: URL http(s), data URL gambar, atau path lokal aman
+     * (mis. /storage/soal/a.png). Nilai lain (javascript:, kutip, spasi, path traversal) dibuang.
+     */
+    protected function sanitizeQuestionImage(?string $value): ?string
+    {
+        if ($value === null || trim($value) === '') {
+            return null;
+        }
+
+        $value = trim($value);
+
+        if ($safe = $this->sanitizeImageUrl($value)) {
+            return preg_match('/["\'<>]/', $safe) ? null : $safe;
+        }
+
+        if (! str_contains($value, '..') && preg_match('#^/?[A-Za-z0-9_\-./]+\.(png|jpe?g|webp|gif|svg)$#i', $value)) {
+            return $value;
+        }
+
+        return null;
+    }
+
     protected function sanitizeImageUrl(?string $url): ?string
     {
         if (empty($url)) {

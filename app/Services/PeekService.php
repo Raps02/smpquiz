@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\GameSession;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * Layar Monitor Guru untuk game solo: heartbeat online murid & fitur "Intip 1 Siswa".
+ *
+ * Semua data bersifat sementara dan disimpan di cache (bukan database):
+ * - heartbeat murid (online / terakhir aktif),
+ * - target intip (murid yang sedang dilihat guru) — kedaluwarsa sendiri bila guru menutup monitor,
+ * - frame layar terakhir dari murid yang diintip.
+ */
+class PeekService
+{
+    /** Murid dianggap online bila heartbeat terakhir < N detik. */
+    public const ONLINE_WINDOW_SECONDS = 15;
+
+    /** Target intip hidup selama guru masih menarik frame (diperpanjang setiap polling). */
+    public const TARGET_TTL_SECONDS = 12;
+
+    public const FRAME_TTL_SECONDS = 20;
+
+    /** Batas ukuran data URL frame (≈ 350 KB). */
+    public const MAX_FRAME_BYTES = 350_000;
+
+    private static function key(GameSession $session, string $suffix): string
+    {
+        return 'peek:'.$session->id.':'.$suffix;
+    }
+
+    public static function heartbeat(GameSession $session, int $participantId): void
+    {
+        Cache::put(self::key($session, 'hb:'.$participantId), time(), self::ONLINE_WINDOW_SECONDS * 4);
+    }
+
+    public static function lastSeen(GameSession $session, int $participantId): ?int
+    {
+        $ts = Cache::get(self::key($session, 'hb:'.$participantId));
+
+        return $ts ? (int) $ts : null;
+    }
+
+    public static function isOnline(GameSession $session, int $participantId): bool
+    {
+        $ts = self::lastSeen($session, $participantId);
+
+        return $ts !== null && (time() - $ts) <= self::ONLINE_WINDOW_SECONDS;
+    }
+
+    public static function setTarget(GameSession $session, ?int $participantId): void
+    {
+        if ($participantId === null) {
+            Cache::forget(self::key($session, 'target'));
+
+            return;
+        }
+
+        Cache::put(self::key($session, 'target'), $participantId, self::TARGET_TTL_SECONDS);
+    }
+
+    public static function target(GameSession $session): ?int
+    {
+        $id = Cache::get(self::key($session, 'target'));
+
+        return $id ? (int) $id : null;
+    }
+
+    /** Perpanjang masa hidup target selama guru masih membuka panel intip. */
+    public static function touchTarget(GameSession $session): void
+    {
+        $id = self::target($session);
+        if ($id !== null) {
+            Cache::put(self::key($session, 'target'), $id, self::TARGET_TTL_SECONDS);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    public static function storeFrame(GameSession $session, int $participantId, ?string $image, array $meta): void
+    {
+        Cache::put(self::key($session, 'frame:'.$participantId), [
+            'image' => $image,
+            'meta' => $meta,
+            'at' => time(),
+        ], self::FRAME_TTL_SECONDS);
+    }
+
+    /**
+     * @return array{image: ?string, meta: array<string, mixed>, at: int}|null
+     */
+    public static function frame(GameSession $session, int $participantId): ?array
+    {
+        $frame = Cache::get(self::key($session, 'frame:'.$participantId));
+
+        return is_array($frame) ? $frame : null;
+    }
+
+    /**
+     * Validasi data URL JPEG/PNG/WebP dari klien. Mengembalikan null bila tidak valid.
+     */
+    public static function sanitizeImage(?string $image): ?string
+    {
+        if (! is_string($image) || $image === '' || strlen($image) > self::MAX_FRAME_BYTES) {
+            return null;
+        }
+
+        if (! preg_match('#^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$#', $image)) {
+            return null;
+        }
+
+        return $image;
+    }
+}

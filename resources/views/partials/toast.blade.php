@@ -1,113 +1,59 @@
-<!-- Toast Notification Container (M3 / Mobbin Pattern) -->
-<div id="toastContainer" class="fixed top-5 right-5 z-[9999] flex flex-col gap-3 pointer-events-none max-w-sm w-full px-4 sm:px-0" aria-live="polite" aria-atomic="true">
+<!-- Notifikasi singkat (toast). Warna garis kiri menandai jenis: hijau sukses, merah gagal, kuning peringatan, abu info. -->
+<div id="toastContainer" class="pointer-events-none fixed inset-x-4 bottom-4 z-[9999] flex flex-col gap-2 sm:inset-x-auto sm:bottom-auto sm:right-6 sm:top-20 sm:w-[360px]" aria-live="polite" aria-atomic="false">
     @if(session('success'))
-        <div class="toast-item pointer-events-auto flex items-start gap-3 p-4 bg-white border border-emerald-200 text-slate-800 rounded-2xl shadow-xl ring-1 ring-emerald-500/10 transform transition-all duration-300 translate-y-0 opacity-100" role="alert">
-            <div class="w-8 h-8 rounded-xl bg-emerald-100 text-brand-emerald flex items-center justify-center shrink-0">
-                <i data-lucide="circle-check" class="w-5 h-5 text-emerald-600" aria-hidden="true"></i>
-            </div>
-            <div class="flex-1 text-sm font-semibold pt-1">
-                {{ session('success') }}
-            </div>
-            <button type="button" class="text-slate-400 hover:text-slate-600 p-1" onclick="this.closest('.toast-item').remove()" aria-label="Tutup notifikasi">
-                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
-            </button>
+        <div class="toast-item pointer-events-auto flex items-start gap-3 rounded-lg border border-line border-l-4 border-l-school bg-sheet px-4 py-3 shadow-lg shadow-black/10" role="status">
+            <p class="flex-1 text-sm font-medium text-ink">{{ session('success') }}</p>
+            <button type="button" class="-my-1 -mr-2 rounded-md px-2 py-1 text-[13px] font-semibold text-ink-3 hover:text-ink" onclick="this.closest('.toast-item').remove()">Tutup</button>
         </div>
     @endif
 
     @if(session('error') || $errors->any())
-        <div class="toast-item pointer-events-auto flex items-start gap-3 p-4 bg-white border border-rose-200 text-slate-800 rounded-2xl shadow-xl ring-1 ring-rose-500/10 transform transition-all duration-300 translate-y-0 opacity-100" role="alert">
-            <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-                <i data-lucide="triangle-alert" class="w-5 h-5 text-rose-600" aria-hidden="true"></i>
-            </div>
-            <div class="flex-1 text-sm font-semibold pt-1">
-                {{ session('error') ?? $errors->first() }}
-            </div>
-            <button type="button" class="text-slate-400 hover:text-slate-600 p-1" onclick="this.closest('.toast-item').remove()" aria-label="Tutup notifikasi">
-                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
-            </button>
+        <div class="toast-item pointer-events-auto flex items-start gap-3 rounded-lg border border-line border-l-4 border-l-danger bg-sheet px-4 py-3 shadow-lg shadow-black/10" role="alert">
+            <p class="flex-1 text-sm font-medium text-ink">{{ session('error') ?? $errors->first() }}</p>
+            <button type="button" class="-my-1 -mr-2 rounded-md px-2 py-1 text-[13px] font-semibold text-ink-3 hover:text-ink" onclick="this.closest('.toast-item').remove()">Tutup</button>
         </div>
     @endif
 </div>
 
 <script>
-    (function() {
-        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function () {
+        const stripe = { success: 'border-l-school', error: 'border-l-danger', warning: 'border-l-marker', info: 'border-l-line-strong' };
 
-        window.showToast = function(message, type = 'success', duration = 3500) {
+        window.showToast = function (message, type = 'success', duration = 3500) {
             const container = document.getElementById('toastContainer');
             if (!container) return;
 
             const toast = document.createElement('div');
-            toast.className = 'toast-item pointer-events-auto flex items-start gap-3 p-4 bg-white rounded-2xl shadow-xl border transform transition-all duration-300 opacity-0 ' + (
-                prefersReduced ? '' : 'translate-x-8'
-            );
-            toast.setAttribute('role', 'alert');
+            toast.className = 'toast-item pointer-events-auto flex items-start gap-3 rounded-lg border border-line border-l-4 bg-sheet px-4 py-3 shadow-lg shadow-black/10 opacity-0 translate-y-1 transition duration-150 ease-out ' + (stripe[type] || stripe.info);
+            toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
-            let iconName = 'circle-check';
-            let iconBg = 'bg-emerald-100 text-emerald-600';
-            let borderClass = 'border-emerald-200 ring-1 ring-emerald-500/10';
+            const text = document.createElement('p');
+            text.className = 'flex-1 text-sm font-medium text-ink';
+            text.textContent = String(message ?? '');
 
-            if (type === 'error') {
-                iconName = 'triangle-alert';
-                iconBg = 'bg-rose-100 text-rose-600';
-                borderClass = 'border-rose-200 ring-1 ring-rose-500/10';
-            } else if (type === 'info') {
-                iconName = 'info';
-                iconBg = 'bg-blue-100 text-blue-600';
-                borderClass = 'border-blue-200 ring-1 ring-blue-500/10';
-            } else if (type === 'warning') {
-                iconName = 'circle-alert';
-                iconBg = 'bg-amber-100 text-amber-600';
-                borderClass = 'border-amber-200 ring-1 ring-amber-500/10';
-            }
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = '-my-1 -mr-2 rounded-md px-2 py-1 text-[13px] font-semibold text-ink-3 hover:text-ink';
+            close.textContent = 'Tutup';
 
-            toast.classList.add(...borderClass.split(' '));
-
-            toast.innerHTML = `
-                <div class="w-8 h-8 rounded-xl ${iconBg} flex items-center justify-center shrink-0">
-                    <i data-lucide="${iconName}" class="w-4 h-4" aria-hidden="true"></i>
-                </div>
-                <div class="flex-1 text-sm font-semibold text-slate-800 pt-1 leading-snug">
-                    ${message}
-                </div>
-                <button type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg" aria-label="Tutup notifikasi">
-                    <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
-                </button>
-            `;
-
+            toast.append(text, close);
             container.appendChild(toast);
-            if (typeof lucide !== 'undefined') {
-                lucide.createIcons();
-            }
+            requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-1'));
 
-            // Animate in
-            requestAnimationFrame(() => {
-                toast.classList.remove('opacity-0', 'translate-x-8');
-                toast.classList.add('opacity-100', 'translate-x-0');
-            });
-
-            // Close button
-            const closeBtn = toast.querySelector('button');
-            if (closeBtn) {
-                closeBtn.addEventListener('click', () => dismissToast(toast));
-            }
-
-            // Auto dismiss
-            const timer = setTimeout(() => dismissToast(toast), duration);
-
-            function dismissToast(el) {
+            const dismiss = () => {
                 clearTimeout(timer);
-                el.classList.add('opacity-0', prefersReduced ? 'opacity-0' : 'translate-x-8');
-                setTimeout(() => el.remove(), 300);
-            }
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 160);
+            };
+            close.addEventListener('click', dismiss);
+            const timer = setTimeout(dismiss, duration);
         };
 
-        // Auto dismiss existing session toasts
-        document.querySelectorAll('.toast-item').forEach(toast => {
+        document.querySelectorAll('#toastContainer .toast-item').forEach(toast => {
             setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-x-8');
-                setTimeout(() => toast.remove(), 300);
-            }, 4000);
+                toast.classList.add('opacity-0', 'transition', 'duration-150');
+                setTimeout(() => toast.remove(), 160);
+            }, 4500);
         });
     })();
 </script>

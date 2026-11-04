@@ -288,7 +288,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
 }
 </style>
 </head>
-<body class="bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
+<body>
 
 <canvas id="game"></canvas>
 
@@ -355,7 +355,6 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
     <span class="lbl px">GERBANG:</span>
     <div class="bubbles" id="bubbles"></div>
   </div>
-  @if(empty($isHost))
   <div class="hud-tr panel">
     <div class="chip gold px">⭐ <span id="hudScore">0</span></div>
     <div class="chip time px" id="timeChip">⏱ <span id="hudTime">0:00</span></div>
@@ -364,33 +363,6 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixela
     <button type="button" class="ibtn fs" id="fsBtn" title="Layar penuh">⛶</button>
     <button type="button" class="ibtn exit" id="pauseBtn" title="Jeda / Menu">⏏</button>
   </div>
-  @else
-  <!-- Mode Host / Guru: Kontrol utilitas diintegrasikan ke dalam satu flex bar bersama Host Controls tanpa tumpang tindih -->
-  <div class="hud-tr panel" id="hostLabirinUtilityPanel" style="display:inline-flex;align-items:center;gap:6px;padding:0;background:transparent;border:none;box-shadow:none;">
-    <div class="chip time px" id="timeChip" style="height:32px;padding:0 9px;font-size:0.85rem;background:rgba(15,23,42,0.92);border:1.5px solid rgba(255,255,255,0.16);border-radius:10px;">⏱ <span id="hudTime">0:00</span></div>
-    <button type="button" class="ibtn" id="soundBtn" title="Suara" style="width:32px;height:32px;border-radius:10px;font-size:0.85rem;">🔊</button>
-    <button type="button" class="ibtn fs" id="fsBtn" title="Layar penuh" style="width:32px;height:32px;border-radius:10px;font-size:0.85rem;">⛶</button>
-    <!-- Hidden elements untuk menjaga kompatibilitas script engine tanpa duplikasi visual -->
-    <span id="hudScore" style="display:none;">0</span>
-    <span id="hintBadge" style="display:none;">0</span>
-    <button type="button" id="hintBtn" style="display:none;"></button>
-    <button type="button" id="pauseBtn" style="display:none;"></button>
-  </div>
-  <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      const hostBar = document.getElementById('hostGameHudBar');
-      const utilPanel = document.getElementById('hostLabirinUtilityPanel');
-      if (hostBar && utilPanel) {
-        const lbBtn = document.getElementById('btnHostOpenLeaderboard');
-        if (lbBtn) {
-          hostBar.insertBefore(utilPanel, lbBtn);
-        } else {
-          hostBar.appendChild(utilPanel);
-        }
-      }
-    });
-  </script>
-  @endif
   <div class="hud-bl panel">
     <span><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> Jalan</span>
     <span><span class="kbd">SHIFT</span> Lari</span>
@@ -438,6 +410,18 @@ const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribu
 const QUESTIONS = @json($questions ?? []);
 const ASSET_BASE = "{{ asset('asset-labirin-kuis') }}/";
 const IS_HOST = {{ !empty($isHost) ? 'true' : 'false' }};
+// Mode penonton: guru di sesi asli hanya melihat & mengawasi, tidak bermain (demo tetap bisa dimainkan).
+const IS_SPECTATOR = IS_HOST && !!ROOM_DATA.code && ROOM_DATA.code !== 'DEMO99';
+let spectateTargetId = null;
+// Sub-Room / Multi-Arena: murid hanya melihat teman di arena yang sama (data dari server).
+const SUB_ROOMS_ON = {{ (! empty($room->sub_rooms_enabled) && (int) ($room->sub_rooms_count ?? 1) > 1) ? 'true' : 'false' }};
+const SUB_ROOMS_COUNT = {{ max(1, (int) ($room->sub_rooms_count ?? 1)) }};
+const MY_ARENA = {{ max(1, (int) ($room->arena_id ?? 1)) }};
+let spectatorArena = 0; // 0 = semua arena (penonton guru)
+function sameArena(op){
+  if(IS_SPECTATOR) return spectatorArena === 0 || Number(op.arena || 1) === spectatorArena;
+  return !SUB_ROOMS_ON || op.arena === undefined || Number(op.arena) === MY_ARENA;
+}
 
 function getRoomSeed(levelIndex = 0) {
     const code = String(ROOM_DATA.code || '12345');
@@ -741,7 +725,8 @@ function normalize(q){
 let QALL = [], QPOOL = [];
 async function loadQuestions(){
   if(Array.isArray(QUESTIONS) && QUESTIONS.length > 0){
-    const qs = QUESTIONS.map(normalize).filter(q => q.text && q.opts.length >= 2);
+    // idx = urutan soal asli dari guru, dipakai server untuk menilai jawaban.
+    const qs = QUESTIONS.map((q, i) => Object.assign(normalize(q), { idx: i })).filter(q => q.text && q.opts.length >= 2);
     if(qs.length) return qs;
   }
   return DEFAULT_QUESTIONS.map(normalize);
@@ -758,31 +743,37 @@ const MY_PLAYER_ID = "{{ auth()->check() ? 'host-' . auth()->id() : (session('pa
 async function sendProgressUpdate(score, stage) {
     if (!ROOM_DATA.code || IS_HOST) return;
     broadcastMyPosition(true);
-    try {
-        const resp = await fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/sync-progress`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': CSRF_TOKEN
-            },
-            body: JSON.stringify({
-                score: score,
-                tasks_completed: stage
-            })
-        });
+}
+
+// Nilai dihitung server dari nomor soal & pilihan (soal yang sama hanya dinilai sekali).
+// Pengiriman diulang otomatis bila koneksi putus sesaat (1, 2, 4, 8, 16 detik).
+function submitAnswerToServer(q, answerIndex, attempt = 0) {
+    if (IS_HOST || typeof q.idx !== 'number' || !ROOM_DATA.code || ROOM_DATA.code === 'DEMO99') return;
+    fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/submit-task`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': CSRF_TOKEN
+        },
+        body: JSON.stringify({ task_id: `q_${q.idx}`, option_index: answerIndex, answer_index: answerIndex }) // format API yang berlaku; nilai dihitung server
+    }).then(async resp => {
+        if (resp.status >= 500 || resp.status === 429) throw new Error(`HTTP ${resp.status}`);
         if (resp.ok) {
             const data = await resp.json();
             if (data.my_rank) window.myCurrentRank = data.my_rank;
             if (data.total_participants) window.myTotalParticipants = data.total_participants;
         }
-    } catch (e) {
-        console.warn('Sync progress error:', e);
-    }
+    }).catch(e => {
+        if (attempt < 5) setTimeout(() => submitAnswerToServer(q, answerIndex, attempt + 1), 1000 * 2 ** attempt);
+        else console.warn('Jawaban gagal terkirim:', e);
+    });
 }
 
+let syncLoopStarted = false;
 function startSyncLoop() {
-    if (!ROOM_DATA.code) return;
+    if (!ROOM_DATA.code || syncLoopStarted) return;
+    syncLoopStarted = true;
     initRealtimeSync();
 }
 
@@ -800,9 +791,11 @@ function initRealtimeSync() {
 
             gameChannel.here((members) => {
                 members.forEach(m => {
+                    if (m.role === 'host') return; // guru = penonton, tidak punya karakter
                     if (String(m.id) !== String(MY_PLAYER_ID)) {
                         otherPlayers[m.id] = {
                             id: m.id,
+                            arena: m.arena,
                             name: m.name || 'Teman',
                             char: m.avatar || 'siswa_putra_1',
                             x: 24,
@@ -817,9 +810,11 @@ function initRealtimeSync() {
             });
 
             gameChannel.joining((m) => {
+                if (m.role === 'host') return;
                 if (String(m.id) !== String(MY_PLAYER_ID)) {
                     otherPlayers[m.id] = {
                         id: m.id,
+                        arena: m.arena,
                         name: m.name || 'Teman',
                         char: m.avatar || 'siswa_putra_1',
                         x: 24,
@@ -837,12 +832,14 @@ function initRealtimeSync() {
             });
 
             gameChannel.listenForWhisper('player-move', (data) => {
-                if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID)) return;
-                otherPlayers[data.id] = Object.assign(otherPlayers[data.id] || {}, data);
+                if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID) || data.isHost) return;
+                otherPlayers[data.id] = Object.assign(otherPlayers[data.id] || {}, data, { seenAt: Date.now() });
             });
 
             gameChannel.listenForWhisper('gate-opened', (data) => {
-                if (!data) return;
+                if (!data || IS_SPECTATOR) return;
+                if (data.level !== undefined && data.level !== selLevel) return;
+                if (SUB_ROOMS_ON && data.arena !== undefined && Number(data.arena) !== MY_ARENA) return;
                 if (G && Array.isArray(G.gates) && data.gateIndex !== undefined && G.gates[data.gateIndex]) {
                     G.gates[data.gateIndex].state = 'open';
                 }
@@ -870,7 +867,7 @@ function initRealtimeSync() {
 }
 
 function broadcastMyPosition(force = false) {
-    if (!gameChannel || !player || !running) return;
+    if (IS_SPECTATOR || !gameChannel || !player || !running) return;
     const now = performance.now();
     if (!force && now - lastMoveBroadcast < 80) return; // ~12 fps untuk koordinat mulus
     lastMoveBroadcast = now;
@@ -884,15 +881,19 @@ function broadcastMyPosition(force = false) {
         char: player.char,
         isHost: IS_HOST,
         name: player.name,
+        level: selLevel,
+        arena: MY_ARENA,
         stage: G ? G.gates.filter(g => g.state === 'open').length : 0,
         score: G ? G.score : 0
     });
 }
 
 function broadcastGateOpened(gateIndex) {
-    if (!gameChannel) return;
+    if (!gameChannel || IS_SPECTATOR) return;
     gameChannel.whisper('gate-opened', {
         gateIndex: gateIndex,
+        level: selLevel,
+        arena: MY_ARENA,
         by: player ? player.name : CURRENT_PLAYER_NAME
     });
 }
@@ -1292,6 +1293,7 @@ function facingTarget(){
   return null;
 }
 function interact(){
+  if(IS_SPECTATOR) return; // penonton tidak bisa membuka gerbang / peti
   if(!running || paused || modalOpen) return;
   const t = facingTarget();
   if(!t) return;
@@ -1337,7 +1339,7 @@ function openQuiz(target){
   const root = $('overlayRoot');
   root.innerHTML = `<div class="overlay"><div class="modal">
     <span class="tag ${isGate?'':'chest'} px">${isGate ? `🚪 GERBANG KUIS #${target.obj.n}` : '🎁 PETI MISTERI · 1 kesempatan'}</span>
-    ${q.image ? `<div style="text-align:center;margin-bottom:12px;"><img src="${q.image.startsWith('http') || q.image.startsWith('/') ? q.image : '/storage/' + q.image}" style="max-height:180px;max-width:100%;border-radius:12px;border:1px solid rgba(255,255,255,0.2);"></div>` : ''}
+    ${q.image ? `<div style="text-align:center;margin-bottom:12px;"><img src="${esc(q.image.startsWith('http') || q.image.startsWith('data:image/') || q.image.startsWith('/') ? q.image : '/storage/' + q.image)}" style="max-height:180px;max-width:100%;border-radius:12px;border:1px solid rgba(255,255,255,0.2);"></div>` : ''}
     <div class="qtext">${esc(q.text)}</div>
     <div class="opts">${q.opts.map((o,i)=>`<button type="button" class="opt" data-i="${i}"><span class="k">${'ABCDE'[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>
     <div class="fb" id="fb"></div>
@@ -1355,56 +1357,41 @@ function answer(i){
   const {q, target, btns} = QUIZ;
   const ok = i===q.ans;
   btns.forEach(b=>b.disabled=true);
-  btns[i]?.classList.add(ok ? 'ok' : 'bad');
+  btns[q.ans]?.classList.add('ok');
+  if(!ok) btns[i].classList.add('bad');
   G.answers.push({soal:q.text, pilihan:q.opts[i], kunci:q.opts[q.ans], benar:ok, sumber:target.kind, pembahasan:q.why});
+  submitAnswerToServer(q, i);
   const fb = $('fb');
+  const why = q.why ? `<br><span style="font-weight:600;font-size:0.92rem;color:#e2e8f0;margin-top:4px;display:block;">💡 Pembahasan: ${esc(q.why)}</span>` : '';
   const o = target.obj;
   const wx = o.tx*TILE+8, wy = o.ty*TILE+4;
   if(target.kind==='gate'){
     if(ok){
-      fb.className='fb show ok'; fb.innerHTML = `✅ Jawaban Tersimpan! Gerbang #${o.n} terbuka (+100 skor). Pembahasan lengkap dapat dilihat di akhir labirin.`;
+      fb.className='fb show ok'; fb.innerHTML = `✅ Benar! Gerbang #${o.n} terbuka. +100 skor!${why}`;
       o.state='open'; o.flash=1; G.score+=100; SFX.good(); setTimeout(SFX.gate,250);
       burst(wx,wy,['#fbbf24','#4ade80','#60a5fa','#f472b6'],28); floater(wx,wy-6,'+100','#fde68a');
     } else {
-      fb.className='fb show bad'; fb.innerHTML = `✓ Jawaban Tersimpan (0 skor). Gerbang #${o.n} tetap dibuka agar kamu bisa lanjut! Pembahasan lengkap dapat kamu tinjau di akhir labirin.`;
-      o.state='open'; SFX.bad(); setTimeout(SFX.gate,250);
-      burst(wx,wy,['#f87171','#ef4444'],14); floater(wx,wy-6,'+0 skor','#fca5a5');
+      fb.className='fb show bad'; fb.innerHTML = `❌ Kurang tepat. Kunci jawaban: <b>${esc(q.opts[q.ans])}</b>. Waktu berkurang −10 detik!${why}`;
+      o.shake=0.5; G.timeLeft=Math.max(1,G.timeLeft-10); SFX.bad(); floater(wx,wy-6,'−10 dtk','#fca5a5');
     }
   } else {
     if(ok){
-      fb.className='fb show ok'; fb.innerHTML = `✅ Jawaban Tersimpan! Peti terbuka (+50 skor & +20 detik). Pembahasan lengkap ada di akhir labirin.`;
+      fb.className='fb show ok'; fb.innerHTML = `✅ Benar! Peti terbuka: +50 skor & bonus +20 detik!${why}`;
       o.state='open'; G.score+=50; G.timeLeft+=20; SFX.good();
       burst(wx,wy,['#fbbf24','#fde68a','#a78bfa'],24); floater(wx,wy-6,'+20 dtk','#bbf7d0');
     } else {
-      fb.className='fb show bad'; fb.innerHTML = `✓ Jawaban Tersimpan (0 skor). Peti terkunci. Pembahasan lengkap dapat kamu tinjau di akhir labirin.`;
+      fb.className='fb show bad'; fb.innerHTML = `❌ Kurang tepat. Kunci jawaban: <b>${esc(q.opts[q.ans])}</b>. Peti terkunci.${why}`;
       o.state='fail'; SFX.bad();
     }
   }
   updateHUD();
   const gatesOpen = G.gates.filter(gg=>gg.state==='open').length;
   sendProgressUpdate(G.score, gatesOpen);
-  if (target.kind === 'gate') {
+  if (target.kind === 'gate' && ok) {
     const gateIndex = G.gates.indexOf(o);
     if (gateIndex >= 0) {
       broadcastGateOpened(gateIndex);
-      if (!IS_HOST && CFG.roomCode && CFG.roomCode !== 'DEMO99') {
-        fetch(`/game/${encodeURIComponent(CFG.roomCode)}/submit-task`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
-          },
-          body: JSON.stringify({
-            task_id: `q_${gateIndex}`,
-            student_name: player?.name || CFG.playerName,
-            option_index: i,
-            is_correct: ok,
-            points: ok ? 100 : 0,
-            time_taken: 10
-          })
-        }).catch(() => {});
-      }
+      // Jawaban sudah dikirim per soal lewat submitAnswerToServer (nomor soal, bukan nomor gerbang).
     }
   }
 
@@ -1461,6 +1448,7 @@ function floater(x,y,text,color='#fff'){
 function update(dt){
   if(!running || paused || modalOpen) return;
   G.t += dt;
+  if(IS_SPECTATOR){ updateSpectator(dt); return; }
   if(!IS_HOST){
     G.timeLeft -= dt;
     if(G.timeLeft <= 0){ G.timeLeft = 0; updateTime(); endLevel(false); return; }
@@ -1532,6 +1520,86 @@ function update(dt){
   }
 }
 
+/* ================= MODE PENONTON (GURU) ================= */
+// Pemain lain hanya ditampilkan bila berada di level yang sama (data lama tanpa level tetap tampil).
+function isVisibleOther(op){
+  return !!op && typeof op.x === 'number' && (op.level === undefined || op.level === selLevel) && sameArena(op);
+}
+
+function updateSpectator(dt){
+  const target = spectateTargetId ? otherPlayers[spectateTargetId] : null;
+  if(target && typeof target.x === 'number'){
+    if(target.level !== undefined && target.level !== selLevel){
+      startLevel(target.level); // pindah ke level murid yang sedang diikuti
+      return;
+    }
+    player.x = target.x; player.y = target.y;
+  } else {
+    // Kamera bebas: tembus dinding, dibatasi area peta
+    let mx = 0, my = 0;
+    if(keys.up) my -= 1;
+    if(keys.down) my += 1;
+    if(keys.left) mx -= 1;
+    if(keys.right) mx += 1;
+    if(analogInput && (analogInput.x !== 0 || analogInput.y !== 0)){ mx = analogInput.x; my = analogInput.y; }
+    const spd = keys.sprint ? 220 : 130;
+    player.x = Math.max(0, Math.min(G.W*TILE, player.x + mx*spd*dt));
+    player.y = Math.max(0, Math.min(G.H*TILE, player.y + my*spd*dt));
+  }
+  player.target = null;
+  for(const g of G.gates){
+    if(g.shake>0) g.shake -= dt*2;
+    if(g.flash>0) g.flash -= dt*2;
+  }
+}
+
+function setupSpectatorPanel(){
+  if(!IS_SPECTATOR || document.getElementById('spectatorPanel')) return;
+  const panel = document.createElement('div');
+  panel.id = 'spectatorPanel';
+  panel.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9000;width:250px;max-height:46vh;overflow:auto;background:rgba(15,23,42,.92);color:#f8fafc;border:1.5px solid rgba(255,255,255,.15);border-radius:14px;padding:10px;font:600 12px Nunito,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45)';
+  panel.innerHTML = '<div style="font-weight:900;font-size:13px;margin-bottom:4px">👁 Mode Penonton Guru</div>'
+    + '<div style="color:#94a3b8;font-size:11px;margin-bottom:8px">Klik nama murid untuk mengikuti. Kamera bebas: tombol arah / WASD.</div>'
+    + '<button type="button" id="spectatorFreeBtn" style="width:100%;margin-bottom:6px;padding:6px 8px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-weight:800;cursor:pointer">🎥 Kamera Bebas</button>'
+    + (SUB_ROOMS_ON ? '<div id="spectatorArenaBar" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px"></div>' : '')
+    + '<div id="spectatorList"></div>';
+  document.body.appendChild(panel);
+  renderSpectatorArenaBar();
+  document.getElementById('spectatorFreeBtn').onclick = () => { spectateTargetId = null; renderSpectatorList(); };
+  setInterval(renderSpectatorList, 1000);
+  renderSpectatorList();
+}
+
+function renderSpectatorArenaBar(){
+  const bar = document.getElementById('spectatorArenaBar');
+  if(!bar) return;
+  const opts = [0]; for(let a=1;a<=SUB_ROOMS_COUNT;a++) opts.push(a);
+  bar.innerHTML = opts.map(a => `<button type="button" data-arena="${a}" style="flex:1;padding:4px 6px;border-radius:8px;border:1px solid ${spectatorArena===a?'#22d3ee':'#334155'};background:${spectatorArena===a?'rgba(34,211,238,.18)':'#0f172a'};color:#f8fafc;font-weight:800;cursor:pointer;font-size:11px">${a===0?'Semua':'Arena '+a}</button>`).join('');
+  bar.querySelectorAll('[data-arena]').forEach(b => { b.onclick = () => { spectatorArena = Number(b.getAttribute('data-arena')); renderSpectatorArenaBar(); renderSpectatorList(); }; });
+}
+
+function renderSpectatorList(){
+  const list = document.getElementById('spectatorList');
+  if(!list) return;
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const players = Object.values(otherPlayers).filter(op => op && !op.isHost && sameArena(op))
+    .sort((a,b) => (b.score||0) - (a.score||0));
+  if(!players.length){
+    list.innerHTML = '<div style="color:#94a3b8;padding:6px 2px">Belum ada murid yang bergerak di labirin.</div>';
+    return;
+  }
+  list.innerHTML = players.map(op => {
+    const active = String(op.id) === String(spectateTargetId);
+    const lvl = op.level !== undefined && LEVELS[op.level] ? LEVELS[op.level].name : '-';
+    return `<button type="button" data-spec-id="${esc(op.id)}" style="display:flex;width:100%;justify-content:space-between;gap:6px;margin-bottom:4px;padding:6px 8px;border-radius:9px;border:1px solid ${active ? '#f59e0b' : '#334155'};background:${active ? 'rgba(245,158,11,.18)' : '#0f172a'};color:#f8fafc;cursor:pointer;text-align:left">`
+      + `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${active ? '🎯 ' : ''}${esc(op.name)}</span>`
+      + `<span style="color:#fde68a;white-space:nowrap">${SUB_ROOMS_ON ? 'A' + esc(op.arena || 1) + ' · ' : ''}Lv ${esc(lvl)} · 🚪${op.stage||0} · ${op.score||0}</span></button>`;
+  }).join('');
+  list.querySelectorAll('[data-spec-id]').forEach(btn => {
+    btn.onclick = () => { spectateTargetId = btn.getAttribute('data-spec-id'); renderSpectatorList(); };
+  });
+}
+
 /* ================= RENDER ================= */
 let camX = 0, camY = 0;
 function render(){
@@ -1594,10 +1662,10 @@ function render(){
     ctx.drawImage(IMG[`objek/lentera_${f}`], l.tx*TILE+8 - 5, l.ty*TILE - 14);
   }
 
-  drawPlayer();
+  if(!IS_SPECTATOR) drawPlayer();
   for(const id in otherPlayers){
     const op = otherPlayers[id];
-    if(!op || typeof op.x !== 'number') continue;
+    if(!isVisibleOther(op)) continue;
     drawOtherPlayer(op);
   }
 
@@ -1628,10 +1696,10 @@ function render(){
       fogCtx.fillStyle=gr; fogCtx.beginPath(); fogCtx.arc(sx,sy,R,0,Math.PI*2); fogCtx.fill();
     };
     // Cahaya karakter kecil & redup (seperti lilin kecil, hanya menerangi sekitar tubuh karakter)
-    hole(player.x, player.y-8, 20 + Math.sin(T*3)*1, 0.15);
+    if(!IS_SPECTATOR) hole(player.x, player.y-8, 20 + Math.sin(T*3)*1, 0.15);
     for(const id in otherPlayers){
       const op = otherPlayers[id];
-      if(!op || typeof op.x !== 'number') continue;
+      if(!isVisibleOther(op)) continue;
       hole(op.x, op.y-8, 16, 0.15);
     }
     // Lentera dinding labirin & pintu finish
@@ -1642,20 +1710,22 @@ function render(){
   }
   ctx.setTransform(1,0,0,1,0,0);
 
-  // Label nama pemain sendiri
+  // Label nama pemain sendiri (penonton tidak punya karakter)
   const px = ox + player.x*S, py = oy + (player.y-25)*S;
-  ctx.font = `800 ${S>2?12:11}px Nunito, sans-serif`;
-  const myTag = (IS_HOST ? '👑 ' : '') + player.name + (IS_HOST ? ' (Guru)' : '');
-  const tw = ctx.measureText(myTag).width;
-  ctx.fillStyle = IS_HOST ? 'rgba(217,119,6,.95)' : 'rgba(37,99,235,.92)';
-  roundRect(ctx, px-tw/2-8, py-16, tw+16, 18, 9); ctx.fill();
-  ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(myTag, px, py-6.5);
-  ctx.textBaseline='alphabetic';
+  if(!IS_SPECTATOR){
+    ctx.font = `800 ${S>2?12:11}px Nunito, sans-serif`;
+    const myTag = (IS_HOST ? '👑 ' : '') + player.name + (IS_HOST ? ' (Guru)' : '');
+    const tw = ctx.measureText(myTag).width;
+    ctx.fillStyle = IS_HOST ? 'rgba(217,119,6,.95)' : 'rgba(37,99,235,.92)';
+    roundRect(ctx, px-tw/2-8, py-16, tw+16, 18, 9); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(myTag, px, py-6.5);
+    ctx.textBaseline='alphabetic';
+  }
 
-  // Label nama pemain lain (murid / host)
+  // Label nama pemain lain (murid)
   for(const id in otherPlayers){
     const op = otherPlayers[id];
-    if(!op || typeof op.x !== 'number') continue;
+    if(!isVisibleOther(op)) continue;
     const opx = ox + op.x*S, opy = oy + (op.y-25)*S;
     ctx.font = `800 ${S>2?11:10}px Nunito, sans-serif`;
     const opTag = (op.isHost ? '👑 ' : '') + op.name + (op.isHost ? ' (Guru)' : '');
@@ -1666,7 +1736,7 @@ function render(){
     ctx.textBaseline='alphabetic';
   }
 
-  if(player.emote){
+  if(player.emote && !IS_SPECTATOR){
     const s = S*1.2, im = player.emote.img, a = Math.min(1, player.emote.t*3);
     ctx.globalAlpha=a; ctx.imageSmoothingEnabled=false;
     ctx.drawImage(im, px-im.width*s/2, py-20-im.height*s - Math.sin((2.2-player.emote.t)*8)*2, im.width*s, im.height*s);
@@ -1674,7 +1744,7 @@ function render(){
   }
 
   const pr = $('prompt');
-  if(player.target && !modalOpen){
+  if(player.target && !modalOpen && !IS_SPECTATOR){
     const o = player.target.obj;
     pr.classList.remove('hidden');
     pr.style.left = (ox+(o.tx*TILE+8)*S)+'px'; pr.style.top = (oy+(o.ty*TILE-10)*S)+'px';
@@ -1738,20 +1808,21 @@ function drawMinimap(){
   // Titik posisi murid / host lain di minimap
   for(const id in otherPlayers){
     const op = otherPlayers[id];
-    if(!op || typeof op.x !== 'number') continue;
-    mctx.fillStyle = op.isHost ? '#fbbf24' : '#38bdf8';
+    if(!isVisibleOther(op)) continue;
+    mctx.fillStyle = String(op.id) === String(spectateTargetId) ? '#f59e0b' : '#38bdf8';
     mctx.fillRect(Math.floor(op.x/TILE)*ms-1, Math.floor((op.y-3)/TILE)*ms-1, ms+2, ms+2);
   }
 }
 
 /* ================= HUD ================= */
 function updateHUD(){
-  if(!IS_HOST){
+  if(IS_HOST){
     const sc = $('hudScore');
-    if(sc) sc.textContent = G.score;
+    if(sc && sc.parentElement) sc.parentElement.innerHTML = '👑 <span>HOST</span>';
+  } else {
+    $('hudScore').textContent = G.score;
   }
-  const hb = $('hintBadge');
-  if(hb) hb.textContent = G.hints;
+  $('hintBadge').textContent = G.hints;
   const next = G.gates.find(o=>o.state==='locked');
   $('bubbles').innerHTML = G.gates.map(o=>`<div class="bub ${o.state==='open'?'open':(o===next?'next':'')}">${o.state==='open'?'✓':o.n}</div>`).join('') +
     `<div class="bub ${next?'':'next'}" title="Finish">🏁</div>`;
@@ -1783,7 +1854,7 @@ async function startLevel(li){
   if(IS_HOST){
     player.name = (CFG.playerName || 'Guru (Host)').slice(0,16);
     $('hudName').textContent = player.name + ' (Guru)';
-    $('hudLevel').textContent = '👑 Host Pengawas';
+    $('hudLevel').textContent = IS_SPECTATOR ? `👁 Mode Penonton · Level ${LEVELS[li].name}` : '👑 Host Pengawas';
   } else {
     player.name = ($('nameInput').value.trim() || CFG.playerName || 'Pemain').slice(0,16);
     $('hudName').textContent = player.name;
@@ -1798,6 +1869,7 @@ async function startLevel(li){
   running = true; paused = false; modalOpen = false;
   updateHUD(); updateTime();
   startSyncLoop();
+  setupSpectatorPanel();
   const th = THEMES[selTheme] || THEMES.taman;
   if(IS_HOST){
     toast('👑 Bergabung sebagai Host / Guru · Mode Jelajah Bebas');
@@ -1866,7 +1938,7 @@ function endLevel(win){
       <div class="stat"><b>${acc}%</b><span>AKURASI</span></div>
       <div class="stat"><b>${G.starsGot}</b><span>BINTANG</span></div>
     </div>
-    ${G.answers.length ? `<div style="font-weight:800;margin-top:12px;text-align:left;font-size:0.95rem;color:#facc15">📖 Pembahasan & Kunci Jawaban Lengkap:</div><div class="wrong-list" style="max-height:180px;overflow-y:auto;text-align:left;margin-top:6px">${G.answers.map((a, idx)=>`<div class="wrong-item" style="border-left:4px solid ${a.benar?'#22c55e':'#ef4444'};margin-bottom:8px"><b>#${idx+1}. ${esc(a.soal)}</b><br><span style="color:${a.benar?'#86efac':'#f87171'}">Jawabanmu: ${esc(a.pilihan)} (${a.benar?'BENAR ✓':'KURANG TEPAT ✗'})</span> · Kunci: <b style="color:#fde047">${esc(a.kunci)}</b>${a.pembahasan?`<br><span style="color:#cbd5e1;font-size:0.85rem;display:block;margin-top:2px">💡 Pembahasan: ${esc(a.pembahasan)}</span>`:''}</div>`).join('')}</div>` : ''}
+    ${wrong.length?`<div style="font-weight:800;margin-top:10px">📚 Evaluasi Soal yang Belum Tepat:</div><div class="wrong-list">${wrong.map(a=>`<div class="wrong-item">${esc(a.soal)}<br><span style="color:#f87171">Jawabanmu: ${esc(a.pilihan)}</span> · Kunci: <em>${esc(a.kunci)}</em>${a.pembahasan?`<br><span style="color:#94a3b8;font-size:0.85rem">${esc(a.pembahasan)}</span>`:''}</div>`).join('')}</div>`:''}
     <div class="row">
       <a href="{{ Auth::check() ? route('games.index') : url('/') }}" class="btn ghost" style="text-decoration:none;">{{ Auth::check() ? '🎮 Katalog Game' : '🏠 Ke Beranda' }}</a>
       <button type="button" class="btn ${hasNext?'ghost':''}" id="again">🔁 Main Lagi</button>
@@ -1977,7 +2049,7 @@ function loop(now){
   $('loading').classList.add('hidden');
   buildMenu(); setupTouch();
   if(IS_HOST){
-    fogOn = true;
+    fogOn = !IS_SPECTATOR; // penonton melihat seluruh labirin
     startLevel(0);
   } else {
     showMenu();

@@ -7,821 +7,388 @@
     <title>Lobi Proyektor: PIN {{ $session->room_code }} - SMP Islam Parung</title>
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
     @include('partials.prevent-back-cache')
-    
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@700;900&display=swap" rel="stylesheet">
-    
-    <!-- Lucide Icons CDN -->
+    @include('partials.design-system')
     <script src="https://unpkg.com/lucide@latest"></script>
-
-    <!-- QRCode.js Library (Local Client-Side Fallback) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-
-    <!-- Tailwind CSS (Support CDN Fallback) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Plus Jakarta Sans', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    },
-                    colors: {
-                        brand: {
-                            emerald: '#047857',
-                            emeraldHover: '#065F46',
-                            emeraldDark: '#064E3B',
-                            yellow: '#EAB308',
-                            yellowHover: '#CA8A04',
-                            dark: '#0F172A',
-                            surface: '#F8FAFC'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    @include('partials.tailwind-theme')
 
     <style>
-        .pop-in {
-            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-        }
-        @keyframes popIn {
-            0% { transform: scale(0.6); opacity: 0; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-        .fade-out {
-            transition: all 0.3s ease-out;
-            opacity: 0 !important;
-            transform: scale(0.7) !important;
-        }
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: rgba(15, 23, 42, 0.6);
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(51, 65, 85, 0.8);
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(4, 120, 87, 0.8);
-        }
+        .pop-in { animation: popIn .35s cubic-bezier(.34, 1.56, .64, 1) both; }
+        @keyframes popIn { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .fade-out { transition: opacity .25s ease-out, transform .25s ease-out; opacity: 0 !important; transform: scale(.85) !important; }
+
+        .lobby-view-btn { min-height: 36px; padding: 0 .75rem; border-radius: 8px; font-size: .8125rem; font-weight: 600; color: rgb(var(--c-ink-3)); white-space: nowrap; }
+        .lobby-view-btn:hover { color: rgb(var(--c-ink)); }
+        .lobby-view-btn[aria-pressed="true"] { background: rgb(var(--c-sheet)); color: rgb(var(--c-ink)); box-shadow: 0 1px 2px rgb(var(--c-shadow) / .15); }
+        .lobby-choice[aria-pressed="true"] { border-color: rgb(var(--c-green)); background: rgb(var(--c-green-tint)); color: rgb(var(--c-ink)); }
+
+        /* Teks berwarna terang dari template JS: gelapkan saat tema terang agar tetap terbaca */
+        html:not(.dark) .qm-lobby :is(.text-emerald-300, .text-emerald-400) { color: rgb(4 120 87); }
+        html:not(.dark) .qm-lobby :is(.text-rose-300, .text-rose-400) { color: rgb(190 18 60); }
+        html:not(.dark) .qm-lobby :is(.text-sky-300, .text-sky-400, .text-blue-300, .text-blue-400) { color: rgb(3 105 161); }
+        html:not(.dark) .qm-lobby :is(.text-amber-300, .text-amber-400) { color: rgb(180 83 9); }
+        html:not(.dark) .qm-lobby :is(.text-orange-300, .text-orange-400) { color: rgb(194 65 12); }
+        html:not(.dark) .qm-lobby :is(.text-purple-300, .text-purple-400, .text-indigo-300, .text-indigo-400) { color: rgb(109 40 217); }
+        html:not(.dark) .qm-lobby :is(.text-teal-300, .text-teal-400, .text-cyan-300, .text-cyan-400) { color: rgb(15 118 110); }
+        html:not(.dark) .qm-lobby :is(.text-pink-300, .text-pink-400) { color: rgb(190 24 93); }
+
+        @media (hover: none) { .btnKickParticipant { opacity: 1 !important; } }
     </style>
 </head>
-<body class="bg-slate-950 font-sans text-white antialiased min-h-screen flex flex-col justify-between selection:bg-brand-emerald selection:text-white p-3 sm:p-5 lg:p-7 relative overflow-x-hidden">
+<body class="qm-lobby flex min-h-screen flex-col bg-paper font-sans text-ink antialiased">
+    @php
+        $rawPin = (string) $session->room_code;
+        $displayPin = strlen($rawPin) === 6 ? substr($rawPin, 0, 3) . ' ' . substr($rawPin, 3) : $rawPin;
+        $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=8&data=' . urlencode($joinUrl);
+        // Setelah kuis dimulai, pengaturan lobi dikunci (server juga menolak perubahan, HTTP 423).
+        $lobbyLocked = in_array($session->status, ['playing', 'finished'], true);
+        $lockedCtrlClass = 'opacity-50 cursor-not-allowed';
+        $isPlaying = $session->status === 'playing';
+    @endphp
 
-    <!-- Glowing Background Ambient Spheres -->
-    <div class="fixed top-0 left-1/4 w-[32rem] h-[32rem] bg-brand-emerald/15 rounded-full blur-[140px] pointer-events-none"></div>
-    <div class="fixed bottom-0 right-1/4 w-[30rem] h-[30rem] bg-brand-yellow/10 rounded-full blur-[140px] pointer-events-none"></div>
-
-    <!-- ========================================== -->
-    <!-- 1. TOP HEADER: LOGO, JUDUL & AKSI HOST     -->
-    <!-- ========================================== -->
-    <header class="flex flex-wrap items-center justify-between gap-4 relative z-20 pb-4 border-b border-slate-900/90">
-        <div class="flex items-center gap-3 sm:gap-4">
-            <a href="{{ route('game.leave', ['room_code' => $session->room_code]) }}" onclick="event.preventDefault(); window.location.replace(this.href);" class="min-h-[46px] min-w-[46px] flex items-center justify-center rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-all shadow-sm active:scale-95" title="Kembali ke Dashboard">
-                <i data-lucide="arrow-left" class="w-5 h-5" aria-hidden="true"></i>
-            </a>
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[10px] font-black uppercase tracking-wider">
-                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-                        <i data-lucide="radio" class="w-3 h-3 text-rose-500" aria-hidden="true"></i>
-                        Lobi Layar Proyektor Kuis
-                    </span>
-                    @if(!empty($session->class_name))
-                        <span class="text-xs text-slate-500 hidden sm:inline">&bull;</span>
-                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 text-[10px] font-black uppercase tracking-wider">
-                            <i data-lucide="graduation-cap" class="w-3 h-3 text-amber-400"></i>
-                            <span>Kelas {{ $session->class_name }}</span>
-                        </span>
-                    @endif
-                    <span class="text-xs text-slate-400 font-semibold hidden sm:inline">&bull;</span>
-                    <span class="text-xs text-slate-400 font-bold hidden sm:inline">
-                        Mode {{ $session->mode === 'pvp_kelompok' ? 'Kelompok Tim' : 'Individu' }}
-                    </span>
+    <!-- Kepala -->
+    <header class="sticky top-0 z-30 border-b border-line bg-paper/95 backdrop-blur">
+        <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div class="flex min-w-0 items-center gap-3">
+                <a href="{{ route('game.leave', ['room_code' => $session->room_code]) }}" onclick="event.preventDefault(); window.location.replace(this.href);" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Kembali ke dashboard" title="Kembali ke dashboard">
+                    <i data-lucide="arrow-left" class="h-5 w-5" aria-hidden="true"></i>
+                </a>
+                <div class="min-w-0">
+                    <p class="text-[13px] text-ink-3">Lobi Layar Proyektor · {{ $session->mode === 'pvp_kelompok' ? 'Kelompok' : 'Individu' }}@if(!empty($session->class_name)) · Kelas {{ $session->class_name }}@endif</p>
+                    <h1 class="truncate font-display text-lg font-bold text-ink sm:text-2xl">{{ $session->quiz_title ?? 'Kuis Interaktif SMP Islam Parung' }}</h1>
                 </div>
-                <h1 class="text-base sm:text-xl font-black text-white truncate max-w-sm sm:max-w-xl mt-0.5">
-                    {{ $session->quiz_title ?? 'Kuis Interaktif SMP Islam Parung' }}
-                </h1>
             </div>
-        </div>
-
-        <div class="flex items-center gap-2.5">
-            <!-- Counter Siswa Terhubung -->
-            <div class="px-4 py-2 rounded-2xl bg-slate-900 border border-slate-800 text-xs sm:text-sm font-extrabold text-slate-200 flex items-center gap-2.5 shadow-sm">
-                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-                <span id="studentCountBadge">{{ $participants->count() }} Siswa Bergabung</span>
+            <div class="flex items-center gap-1.5">
+                <span class="mr-1 inline-flex items-center gap-2 rounded-full border border-line bg-sheet px-3 py-1.5 text-sm font-semibold text-ink">
+                    <span class="relative flex h-2 w-2" aria-hidden="true">
+                        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-school opacity-60"></span>
+                        <span class="relative inline-flex h-2 w-2 rounded-full bg-school"></span>
+                    </span>
+                    <span id="studentCountBadge" class="num">{{ $participants->count() }} Siswa Bergabung</span>
+                </span>
+                <button type="button" data-theme-toggle class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Ganti tema">
+                    <i data-lucide="moon" class="qm-theme-moon h-5 w-5" aria-hidden="true"></i>
+                    <i data-lucide="sun" class="qm-theme-sun h-5 w-5" aria-hidden="true"></i>
+                </button>
+                <button type="button" id="btnFullscreen" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Layar penuh" title="Layar penuh (F11)">
+                    <i data-lucide="maximize" class="h-5 w-5" aria-hidden="true"></i>
+                </button>
             </div>
-
-            <!-- Tombol Masuk ke Game (Host) -->
-            <a href="{{ route('game.play', ['room_code' => $session->room_code]) }}" class="min-h-[46px] px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center gap-2 shadow-lg shadow-yellow-500/20 active:scale-95 transition-transform" title="Masuk ke dalam Game sebagai Host / Guru">
-                <i data-lucide="gamepad-2" class="w-4 h-4 text-slate-950"></i>
-                <span>{{ $session->status === 'playing' ? 'Masuk ke Game (Host)' : 'Uji Coba Game' }}</span>
-            </a>
-
-            <!-- Tombol Layar Penuh (F11) -->
-            <button type="button" id="btnFullscreen" class="min-h-[46px] min-w-[46px] flex items-center justify-center rounded-2xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors shadow-sm" title="Mode Layar Penuh Proyektor (F11)">
-                <i data-lucide="maximize" class="w-4 h-4" aria-hidden="true"></i>
-            </button>
         </div>
     </header>
 
-    <!-- ======================================================== -->
-    <!-- 2. MAIN STAGE: BENTO HERO (PIN, BARCODE/QR & SALIN LINK) -->
-    <!-- ======================================================== -->
-    <main class="flex-grow flex flex-col items-center justify-start my-5 relative z-10 max-w-7xl mx-auto w-full space-y-6">
-        
-        <!-- BENTO CARD: PANDUAN GABUNG SISWA (HIGH VISIBILITY UNTUK PROYEKTOR) -->
-        <div class="w-full bg-slate-900/80 backdrop-blur-md rounded-3xl border-2 border-slate-800 shadow-2xl p-5 sm:p-7 relative overflow-hidden">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                
-                <!-- KOLOM KIRI (7 SPAN): KODE PIN, ALAMAT WEB & TOMBOL SALIN LINK -->
-                <div class="lg:col-span-7 space-y-4 sm:space-y-5">
-                    <div>
-                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2">
-                            <i data-lucide="smartphone" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            <span>Langkah Murid Bergabung (Tanpa Login)</span>
-                        </div>
-                        <h2 class="text-xl sm:text-2xl font-black text-white">
-                            Buka di Browser HP: <span class="text-brand-yellow underline decoration-brand-yellow/50 underline-offset-4">{{ request()->getHttpHost() }}/join</span>
-                        </h2>
-                    </div>
+    <main class="mx-auto w-full max-w-7xl flex-1 space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+        <p id="lobbyGameLockBanner" class="{{ $lobbyLocked ? '' : 'hidden' }} rounded-lg border border-l-4 border-line border-l-danger bg-danger-tint px-3.5 py-2.5 text-sm text-ink" role="status">
+                Kuis sedang berjalan. Ruangan terkunci untuk siswa baru dan pengaturan kelompok/arena tidak bisa diubah. Siswa yang terputus tetap bisa masuk kembali.
+            </p>
 
-                    <!-- KOTAK PIN RAKSASA -->
-                    <div class="p-4 sm:p-5 bg-slate-950/90 rounded-2xl border-2 border-emerald-500/40 shadow-inner flex flex-col sm:flex-row items-center justify-between gap-4 group">
-                        <div class="text-center sm:text-left">
-                            <span class="text-[10px] sm:text-xs uppercase tracking-widest text-slate-400 font-extrabold block">KODE PIN PERMAINAN</span>
-                            @php
-                                $rawPin = (string) $session->room_code;
-                                $displayPin = strlen($rawPin) === 6 ? substr($rawPin, 0, 3) . ' ' . substr($rawPin, 3) : $rawPin;
-                            @endphp
-                            <span id="lobbyPinDisplay" class="font-mono text-4xl sm:text-6xl font-black text-white tracking-[0.18em] select-all cursor-pointer group-hover:text-emerald-300 transition-colors" title="Klik untuk salin PIN">
-                                {{ $displayPin }}
-                            </span>
-                        </div>
-
-                        <button type="button" id="btnCopyPin" class="min-h-[44px] px-4 py-2 bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-extrabold rounded-xl transition-all border border-slate-700 flex items-center gap-1.5 shadow-sm active:scale-95" title="Salin Kode PIN ke Clipboard">
-                            <i data-lucide="copy" class="w-3.5 h-3.5" aria-hidden="true"></i>
+        <!-- Cara bergabung: PIN & QR -->
+        <section class="ui-card p-5 sm:p-7" aria-label="Cara bergabung">
+            <div class="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+                <div class="space-y-4 lg:col-span-8">
+                    <p class="text-base text-ink-2 sm:text-lg">Buka <span class="font-bold text-ink">{{ request()->getHttpHost() }}/join</span> di HP, lalu masukkan PIN:</p>
+                    <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <span id="lobbyPinDisplay" class="num font-display cursor-pointer select-all text-6xl font-extrabold tracking-[0.12em] text-school sm:text-7xl lg:text-8xl" title="Klik untuk salin PIN">{{ $displayPin }}</span>
+                        <button type="button" id="btnCopyPin" class="ui-btn ui-btn-secondary ui-btn-sm">
                             <span id="copyPinText">Salin PIN</span>
                         </button>
                     </div>
-
-                    <!-- ACTION BAR: SALIN LINK & PERBESAR QR -->
-                    <div class="flex flex-wrap items-center gap-3 pt-1">
-                        <!-- 1. Tombol Salin Link (Permintaan Spesifik User) -->
-                        <button type="button" id="btnCopyJoinLink" class="min-h-[46px] px-5 py-2.5 bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs sm:text-sm font-extrabold rounded-2xl transition-transform active:scale-95 shadow-lg shadow-emerald-900/30 inline-flex items-center gap-2 group">
-                            <i data-lucide="link" class="w-4 h-4 group-hover:rotate-45 transition-transform" aria-hidden="true"></i>
-                            <span id="copyLinkBtnText">Salin Link Bergabung</span>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button type="button" id="btnCopyJoinLink" class="ui-btn ui-btn-secondary">
+                            <span id="copyLinkBtnText">Salin link bergabung</span>
                         </button>
-
-                        <!-- 2. Tombol Perbesar Barcode / QR -->
-                        <button type="button" id="btnEnlargeQr" class="min-h-[46px] px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-bold rounded-2xl transition-colors border border-slate-700 inline-flex items-center gap-2 shadow-sm">
-                            <i data-lucide="maximize-2" class="w-4 h-4 text-brand-yellow" aria-hidden="true"></i>
-                            <span>Perbesar Barcode</span>
-                        </button>
-
-                        <div class="text-[11px] text-slate-400 hidden xl:flex items-center gap-1">
-                            <i data-lucide="info" class="w-3.5 h-3.5 text-slate-500" aria-hidden="true"></i>
-                            <span>Kirim link via WhatsApp grup atau Google Classroom</span>
-                        </div>
+                        <button type="button" id="btnEnlargeQr" class="ui-btn ui-btn-ghost">Perbesar QR</button>
                     </div>
                 </div>
 
-                <!-- KOLOM KANAN (5 SPAN): SCAN BARCODE / QR CODE (Permintaan Spesifik User) -->
-                <div class="lg:col-span-5 flex flex-col items-center justify-center p-5 bg-slate-950/70 rounded-2xl border border-slate-800 text-center space-y-3">
-                    <div class="relative group cursor-pointer" id="qrContainer" title="Klik untuk memperbesar tampilan Barcode">
-                        <!-- Frame Putih QR High Contrast -->
-                        <div class="w-44 h-44 sm:w-52 sm:h-52 bg-white p-3 rounded-2xl shadow-xl flex items-center justify-center ring-4 ring-emerald-500/20 group-hover:ring-emerald-500/50 transition-all">
-                            <!-- Image QR Code API -->
-                            @php
-                                $qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=8&data=' . urlencode($joinUrl);
-                            @endphp
-                            <img 
-                                src="{{ $qrApiUrl }}" 
-                                alt="Barcode QR Code Kuis SMP" 
-                                id="qrCodeImage"
-                                class="w-full h-full object-contain rounded-lg"
-                                onerror="this.style.display='none'; document.getElementById('qrcodeFallback').classList.remove('hidden');"
-                            >
-                            <!-- Canvas Fallback via qrcode.js -->
-                            <div id="qrcodeFallback" class="hidden w-full h-full flex items-center justify-center"></div>
-                        </div>
-
-                        <!-- Hover Badge Zoom -->
-                        <span class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-slate-900/90 text-white text-[10px] font-bold flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow">
-                            <i data-lucide="zoom-in" class="w-3 h-3 text-emerald-400" aria-hidden="true"></i>
-                            Perbesar
+                <div class="flex flex-col items-center gap-2 lg:col-span-4">
+                    <button type="button" id="qrContainer" class="rounded-2xl bg-white p-3 shadow-[0_8px_24px_-12px_rgb(var(--c-shadow)/0.4)] ring-1 ring-line transition-transform hover:scale-[1.02]" aria-label="Perbesar kode QR" title="Klik untuk memperbesar">
+                        <span class="flex h-40 w-40 items-center justify-center sm:h-48 sm:w-48">
+                            <img src="{{ $qrApiUrl }}" alt="Kode QR untuk bergabung" id="qrCodeImage" class="h-full w-full object-contain"
+                                 onerror="this.style.display='none'; document.getElementById('qrcodeFallback').classList.remove('hidden');">
+                            <span id="qrcodeFallback" class="hidden h-full w-full items-center justify-center [&:not(.hidden)]:flex"></span>
                         </span>
-                    </div>
-
-                    <div class="space-y-0.5">
-                        <span class="text-xs font-black text-white flex items-center justify-center gap-1.5">
-                            <i data-lucide="camera" class="w-3.5 h-3.5 text-emerald-400" aria-hidden="true"></i>
-                            Scan Barcode Menggunakan Kamera HP
-                        </span>
-                        <p class="text-[11px] text-slate-400 max-w-xs">
-                            Murid cukup mengarahkan kamera HP ke barcode untuk otomatis masuk ke ruang kuis.
-                        </p>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- =================================================================== -->
-        <!-- 3. LIVE PARTICIPANTS BOARD: DAFTAR SISWA & FITUR KELUARKAN PEMAIN  -->
-        <!-- =================================================================== -->
-        <div class="w-full bg-slate-900/60 backdrop-blur-md rounded-3xl border border-slate-800/90 p-5 sm:p-6 space-y-4">
-            
-            <!-- Header Moderasi & Search Input -->
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-slate-800">
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center font-bold">
-                        <i data-lucide="users" class="w-4 h-4" aria-hidden="true"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
-                            <span>Siswa Yang Sudah Masuk di Ruangan</span>
-                            <span class="text-xs font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20" id="liveCountLabel">
-                                {{ $participants->count() }}
-                            </span>
-                        </h3>
-                        <p class="text-[11px] text-slate-400">
-                            Guru dapat mengeluarkan siswa jika menggunakan nama samaran atau nama yang tidak sopan.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-2.5 flex-wrap">
-                    <!-- Toggle View: Grid Siswa, Per Kelompok, Per Arena, & Papan Peringkat / Nilai -->
-                    <div id="groupViewToggleWrapper" class="inline-flex items-center p-1 bg-slate-950 rounded-xl border border-slate-800">
-                        <button type="button" id="btnViewAllGrid" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ $session->status === 'playing' ? 'text-slate-400 hover:text-white' : 'bg-slate-800 text-white' }} transition-all shadow-xs" title="Tampilkan Semua Siswa">
-                            Grid Siswa
-                        </button>
-                        <button type="button" id="btnViewArenas" class="{{ ($session->settings['sub_rooms_enabled'] ?? false) ? '' : 'hidden' }} px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1" title="Tampilkan Kolom Per Sub-Arena">
-                            <span>🏟️ Per Arena</span>
-                        </button>
-                        <button type="button" id="btnViewGroupColumns" class="hidden px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all" title="Tampilkan Kolom Per Kelompok">
-                            Per Kelompok
-                        </button>
-                        <button type="button" id="btnViewLeaderboard" class="px-3 py-1.5 rounded-lg text-xs font-bold {{ $session->status === 'playing' ? 'bg-amber-500 text-slate-950 font-black' : 'text-slate-400 hover:text-white' }} transition-all flex items-center gap-1" title="Tampilkan Papan Peringkat & Nilai">
-                            <span>🏆 Papan Peringkat</span>
-                        </button>
-                    </div>
-
-                    <!-- Input Pencarian Siswa (Untuk Kelas Besar 30+ Siswa) -->
-                    <div class="relative w-full sm:w-56">
-                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true"></i>
-                        <input 
-                            type="text" 
-                            id="searchParticipantInput" 
-                            placeholder="Cari nama siswa..." 
-                            class="w-full pl-9 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs font-semibold text-slate-200 outline-none focus:border-brand-emerald focus:ring-1 focus:ring-brand-emerald transition-all"
-                        >
-                    </div>
-                </div>
-            </div>
-
-            <!-- BANNER SUDDEN DEATH / GRAND FINAL BATTLE -->
-            <div id="suddenDeathBanner" class="hidden mx-2 mb-4 p-4 rounded-2xl bg-gradient-to-r from-amber-950/80 via-slate-900 to-amber-950/80 border-2 border-amber-500/60 shadow-xl text-amber-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0 animate-pulse">
-                        <i data-lucide="swords" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs font-black uppercase tracking-wider text-amber-400 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/30">
-                                ⚡ Mode Sudden Death / Grand Final
-                            </span>
-                            <span id="suddenDeathStatusBadge" class="text-[11px] font-bold text-slate-300">Skor Seri Terdeteksi</span>
-                        </div>
-                        <p id="suddenDeathDesc" class="text-xs text-slate-300 mt-1 leading-snug">
-                            Peringkat teratas memiliki skor kembar atau juara arena siap diadu. Anda dapat mengadu finalis dalam duel penentu 1 soal!
-                        </p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" id="btnTriggerSuddenDeath" class="px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-1.5">
-                        <i data-lucide="flame" class="w-4 h-4 text-slate-950"></i>
-                        <span>Mulai Duel Penentu</span>
                     </button>
-                    <button type="button" id="btnCancelSuddenDeath" class="hidden px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 transition-all">
-                        Batalkan
-                    </button>
+                    <p class="text-[13px] text-ink-3">Atau scan dengan kamera HP</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Papan siswa -->
+        <section class="ui-card p-4 sm:p-6" aria-labelledby="lobbyStudentsTitle">
+            <div class="flex flex-col gap-3 border-b border-line pb-4 lg:flex-row lg:items-center lg:justify-between">
+                <h2 id="lobbyStudentsTitle" class="ui-section-title text-base font-bold text-ink">
+                    <span class="ui-section-icon" aria-hidden="true"><i data-lucide="users"></i></span>
+                    Siswa di ruangan
+                    <span id="liveCountLabel" class="num ui-badge ui-badge-green">{{ $participants->count() }}</span>
+                </h2>
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div id="groupViewToggleWrapper" class="inline-flex flex-wrap gap-1 rounded-xl bg-sheet-muted p-1" role="group" aria-label="Tampilan">
+                        <button type="button" id="btnViewAllGrid" class="lobby-view-btn" aria-pressed="{{ $isPlaying ? 'false' : 'true' }}">Semua siswa</button>
+                        <button type="button" id="btnViewArenas" class="lobby-view-btn {{ ($session->settings['sub_rooms_enabled'] ?? false) ? '' : 'hidden' }}" aria-pressed="false">Per arena</button>
+                        <button type="button" id="btnViewGroupColumns" class="lobby-view-btn hidden" aria-pressed="false">Per kelompok</button>
+                        <button type="button" id="btnViewLeaderboard" class="lobby-view-btn" aria-pressed="{{ $isPlaying ? 'true' : 'false' }}">Papan Peringkat</button>
+                    </div>
+                    <label for="searchParticipantInput" class="sr-only">Cari nama siswa</label>
+                    <input type="search" id="searchParticipantInput" placeholder="Cari nama siswa" class="ui-input sm:w-56" style="min-height:40px">
                 </div>
             </div>
 
-            <!-- CONTAINER KOLOM SUB-ARENA (Sub-Rooms) -->
-            <div id="arenaColumnsContainer" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4 p-2 min-h-[180px] max-h-[460px] overflow-y-auto">
-                <!-- Diisi dinamis oleh JavaScript -->
+            <!-- Sudden death -->
+            <div id="suddenDeathBanner" class="mt-4 hidden flex-col gap-3 rounded-xl border border-marker/60 bg-marker-tint p-4 sm:flex-row sm:items-center sm:justify-between [&:not(.hidden)]:flex">
+                <div class="min-w-0">
+                    <p class="flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
+                        Duel penentu
+                        <span id="suddenDeathStatusBadge" class="text-[13px] font-semibold text-ink-2">Skor seri terdeteksi</span>
+                    </p>
+                    <p id="suddenDeathDesc" class="mt-1 text-sm text-ink-2">Peringkat teratas memiliki skor kembar. Adu finalis dalam duel 1 soal.</p>
+                </div>
+                <div class="flex shrink-0 gap-2">
+                    <button type="button" id="btnTriggerSuddenDeath" class="ui-btn ui-btn-primary ui-btn-sm">Mulai duel</button>
+                    <button type="button" id="btnCancelSuddenDeath" class="ui-btn ui-btn-secondary ui-btn-sm hidden">Batalkan</button>
+                </div>
             </div>
 
-            <!-- GRID KARTU SISWA (DILENGKAPI TOMBOL KELUARKAN PEMAIN) -->
-            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-3.5 min-h-[180px] max-h-[460px] overflow-y-auto p-2 {{ $session->status === 'playing' ? 'hidden' : '' }}" id="participantGrid">
-                
+            <!-- Kolom per sub-arena -->
+            <div id="arenaColumnsContainer" class="mt-4 hidden content-start max-h-[460px] min-h-[180px] grid-cols-1 gap-4 overflow-y-auto md:grid-cols-2 lg:grid-cols-3 [&:not(.hidden)]:grid"></div>
+
+            <!-- Kartu siswa -->
+            <div id="participantGrid" class="mt-4 grid content-start max-h-[480px] min-h-[180px] grid-cols-3 gap-3 overflow-y-auto p-1 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 {{ $isPlaying ? 'hidden' : '' }}">
                 @forelse($participants as $stu)
-                    <div class="participant-card pop-in p-3 bg-slate-950/90 border border-slate-800 hover:border-emerald-500/50 rounded-2xl flex flex-col items-center justify-between text-center shadow-md group transition-all relative overflow-hidden" data-id="{{ $stu->id }}" data-name="{{ strtolower($stu->student_name) }}">
-                        
-                        <!-- TOMBOL KELUARKAN PEMAIN (Pojok Kanan Atas) -->
-                        <button 
-                            type="button" 
-                            class="btnKickParticipant absolute top-2 right-2 w-7 h-7 rounded-lg bg-slate-900/90 hover:bg-rose-600 text-slate-400 hover:text-white transition-all opacity-0 group-hover:opacity-100 flex items-center justify-center border border-slate-800 hover:border-rose-500 shadow-sm z-10 active:scale-90"
-                            data-id="{{ $stu->id }}"
-                            data-name="{{ $stu->student_name }}"
-                            title="Keluarkan {{ $stu->student_name }} dari sesi"
-                        >
-                            <i data-lucide="user-x" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    @php
+                        $rawAvatar = $stu->avatar ?? 'avatar_cowo_1';
+                        $avatarFile = str_ends_with($rawAvatar, '.png') ? $rawAvatar : $rawAvatar . '.png';
+                        $avatarPath = 'avatars/' . $avatarFile;
+                    @endphp
+                    <div class="participant-card pop-in group relative flex flex-col items-center rounded-xl border border-line bg-paper p-2.5 text-center transition-colors hover:border-school/50" data-id="{{ $stu->id }}" data-name="{{ strtolower($stu->student_name) }}">
+                        <button type="button" class="btnKickParticipant absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-sheet text-ink-3 opacity-0 transition-opacity hover:border-danger hover:text-danger focus:opacity-100 group-hover:opacity-100"
+                                data-id="{{ $stu->id }}" data-name="{{ $stu->student_name }}" title="Keluarkan {{ $stu->student_name }}" aria-label="Keluarkan {{ $stu->student_name }}">
+                            <i data-lucide="user-x" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         </button>
-
-                        <!-- Foto Avatar Besar di Atas -->
-                        <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-900 border-2 border-slate-800 group-hover:border-emerald-500/50 group-hover:scale-105 transition-all overflow-hidden flex items-center justify-center shadow-md mb-2 shrink-0">
-                            @php
-                                $rawAvatar = $stu->avatar ?? 'avatar_cowo_1';
-                                $avatarFile = str_ends_with($rawAvatar, '.png') ? $rawAvatar : $rawAvatar . '.png';
-                                $avatarPath = 'avatars/' . $avatarFile;
-                            @endphp
+                        <div class="mb-2 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sheet-muted sm:h-20 sm:w-20">
                             @if(file_exists(public_path($avatarPath)))
-                                <img src="{{ asset($avatarPath) }}" alt="{{ $rawAvatar }}" class="w-full h-full object-cover">
-                            @elseif(str_contains($stu->avatar ?? '', 'char_'))
-                                <span class="text-3xl">🎓</span>
-                            @elseif($stu->avatar)
-                                <span class="text-3xl">{{ $stu->avatar }}</span>
+                                <img src="{{ asset($avatarPath) }}" alt="" class="h-full w-full object-cover">
                             @else
-                                <img src="{{ asset('avatars/avatar_cowo_1.png') }}" alt="Avatar" class="w-full h-full object-cover">
+                                <img src="{{ asset('avatars/avatar_cowo_1.png') }}" alt="" class="h-full w-full object-cover">
                             @endif
                         </div>
-
-                        <!-- Info Nama Siswa & Status di Bawah -->
-                        <div class="w-full truncate px-0.5">
-                            <span class="block text-xs sm:text-sm font-black text-white truncate max-w-full" title="{{ $stu->student_name }}">
-                                {{ $stu->student_name }}
-                            </span>
-                            <div class="flex items-center justify-center gap-1.5 mt-1">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                <span class="text-[10px] text-emerald-400 font-semibold">Siap</span>
-                                @if($stu->team)
-                                    <span class="text-[9px] text-blue-400 font-bold bg-blue-500/10 px-1 rounded">T{{ $stu->team }}</span>
-                                @endif
-                                @if(!empty($stu->score))
-                                    <span class="text-[9px] text-amber-300 font-extrabold bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/30">
-                                        ⭐ {{ $stu->score }} Pts
-                                    </span>
-                                @endif
-                            </div>
+                        <span class="block w-full truncate text-sm font-bold text-ink" title="{{ $stu->student_name }}">{{ $stu->student_name }}</span>
+                        <div class="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[11px]">
+                            @if(!empty($stu->score))<span class="num font-semibold text-ink-2">{{ $stu->score }} poin</span>@endif
+                            <div class="team-badge-slot">@if($stu->team)<span class="font-semibold text-ink-3">Kelompok {{ $stu->team }}</span>@endif</div>
                         </div>
                     </div>
                 @empty
-                    <!-- Empty State: Menunggu Siswa Pertama -->
-                    <div id="emptyStateParticipants" class="col-span-full py-12 text-center space-y-3">
-                        <div class="w-14 h-14 bg-slate-900 rounded-2xl flex items-center justify-center mx-auto text-slate-500 border border-slate-800">
-                            <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-emerald-400" aria-hidden="true"></i>
-                        </div>
-                        <h4 class="text-sm font-extrabold text-slate-200">Menunggu Siswa Pertama Bergabung...</h4>
-                        <p class="text-xs text-slate-400 max-w-sm mx-auto">
-                            Minta siswa membuka <span class="text-brand-yellow font-bold">{{ request()->getHttpHost() }}/join</span> atau scan barcode di atas melalui kamera ponsel mereka.
-                        </p>
+                    <div id="emptyStateParticipants" class="col-span-full py-12 text-center">
+                        <div class="mx-auto h-8 w-8 animate-spin rounded-full border-[3px] border-line border-t-school" aria-hidden="true"></div>
+                        <p class="mt-3 text-sm font-semibold text-ink">Menunggu siswa pertama…</p>
+                        <p class="mt-1 text-sm text-ink-3">Siswa bergabung lewat {{ request()->getHttpHost() }}/join atau scan QR di atas.</p>
                     </div>
                 @endforelse
-
             </div>
 
-            <!-- GRID TAMPILAN PER KELOMPOK (BENTO COLUMNS) -->
-            <div id="groupColumnsGrid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-2 min-h-[180px] max-h-[460px] overflow-y-auto"></div>
+            <!-- Kolom per kelompok -->
+            <div id="groupColumnsGrid" class="mt-4 hidden content-start max-h-[480px] min-h-[180px] grid-cols-1 gap-4 overflow-y-auto sm:grid-cols-2 lg:grid-cols-4 [&:not(.hidden)]:grid"></div>
 
-            <!-- TAMPILAN 3: PAPAN PERINGKAT & NILAI REAL-TIME (LIVE LEADERBOARD) -->
-            <div id="lobbyLeaderboardView" class="{{ $session->status === 'playing' ? '' : 'hidden' }} space-y-4">
-                <!-- Podium Top 3 -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto pt-1" id="lobbyLbPodium">
-                    <!-- Podium 2 -->
-                    <div class="p-3.5 rounded-2xl bg-slate-950/80 border-2 border-slate-700/80 text-center flex flex-col items-center justify-center relative overflow-hidden order-2 sm:order-1">
-                        <span class="text-2xl mb-0.5">🥈</span>
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Peringkat 2</span>
-                        <h4 class="text-xs sm:text-sm font-black text-white mt-1 truncate max-w-full" id="lobbyPodium2Name">-</h4>
-                        <span class="text-base font-black text-slate-300 mt-0.5" id="lobbyPodium2Score">0 Pts</span>
-                    </div>
-                    <!-- Podium 1 -->
-                    <div class="p-4 rounded-3xl bg-gradient-to-b from-amber-500/20 via-slate-950/90 to-slate-950 border-2 border-amber-400 text-center flex flex-col items-center justify-center relative overflow-hidden order-1 sm:order-2 shadow-xl shadow-amber-500/10 -translate-y-1">
-                        <span class="text-3xl mb-0.5">👑</span>
-                        <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider">Juara 1</span>
-                        <h4 class="text-sm sm:text-base font-black text-white mt-1 truncate max-w-full" id="lobbyPodium1Name">-</h4>
-                        <span class="text-xl font-black text-brand-yellow mt-0.5" id="lobbyPodium1Score">0 Pts</span>
-                    </div>
-                    <!-- Podium 3 -->
-                    <div class="p-3.5 rounded-2xl bg-slate-950/80 border-2 border-orange-500/40 text-center flex flex-col items-center justify-center relative overflow-hidden order-3">
-                        <span class="text-2xl mb-0.5">🥉</span>
-                        <span class="text-[10px] font-bold text-orange-400 uppercase tracking-wider">Peringkat 3</span>
-                        <h4 class="text-xs sm:text-sm font-black text-white mt-1 truncate max-w-full" id="lobbyPodium3Name">-</h4>
-                        <span class="text-base font-black text-orange-300 mt-0.5" id="lobbyPodium3Score">0 Pts</span>
-                    </div>
-                </div>
-
-                <!-- Leaderboard Table -->
-                <div class="bg-slate-950/80 rounded-2xl border border-slate-800 overflow-hidden">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs sm:text-sm">
-                            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[10px] sm:text-[11px] font-black border-b border-slate-800">
-                                <tr>
-                                    <th class="py-2.5 px-4 w-16 text-center">Rank</th>
-                                    <th class="py-2.5 px-4">Nama Siswa</th>
-                                    <th class="py-2.5 px-4 w-28 text-center">Arena / Tim</th>
-                                    <th class="py-2.5 px-4 w-28 text-center">Waktu Jawab</th>
-                                    <th class="py-2.5 px-4 w-32 text-right">Nilai / Skor</th>
-                                    <th class="py-2.5 px-4 w-24 text-center">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody id="lobbyLbTableBody" class="divide-y divide-slate-800/60 font-semibold text-slate-200">
-                                <tr>
-                                    <td colspan="6" class="py-6 text-center text-slate-400 font-bold">
-                                        Memuat data nilai & peringkat siswa...
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-    </main>
-
-    <!-- ============================================================ -->
-    <!-- 4. BOTTOM HOST CONTROLLER: KUNCI RUANG, MUSIK & MULAI KUIS   -->
-    <!-- ============================================================ -->
-    <footer class="bg-slate-900/95 backdrop-blur-lg border border-slate-800 rounded-3xl p-3.5 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 relative z-20 max-w-6xl mx-auto w-full shadow-2xl">
-        
-        <div class="flex items-center gap-2.5 w-full sm:w-auto justify-start flex-wrap">
-            <!-- Toggle Kunci Ruang -->
-            <button type="button" id="btnToggleLock" class="min-h-[46px] px-4 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-colors inline-flex items-center gap-2 border border-slate-700 active:scale-95">
-                <span id="lockIconWrapper"><i data-lucide="{{ $session->is_locked ? 'lock' : 'unlock' }}" id="lockIcon" class="w-4 h-4 {{ $session->is_locked ? 'text-rose-400' : 'text-emerald-400' }}" aria-hidden="true"></i></span>
-                <span id="lockText">{{ $session->is_locked ? 'Ruangan Dikunci' : 'Ruangan Terbuka' }}</span>
-            </button>
-
-            <!-- Toggle Musik Ambience -->
-            <button type="button" id="btnToggleMusic" class="min-h-[46px] px-4 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-colors inline-flex items-center gap-2 border border-slate-700 active:scale-95">
-                <span id="musicIconWrapper"><i data-lucide="volume-2" id="musicIcon" class="w-4 h-4 text-amber-400" aria-hidden="true"></i></span>
-                <span id="musicText">Musik Lobi</span>
-            </button>
-
-            <!-- Tombol Atur Kelompok Game -->
-            <button type="button" id="btnOpenGroupModal" class="min-h-[46px] px-4 py-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-xs transition-transform active:scale-95 inline-flex items-center gap-2 border border-blue-400/30 shadow-md shadow-blue-900/30">
-                <i data-lucide="users-round" class="w-4 h-4 text-blue-200" aria-hidden="true"></i>
-                <span id="groupBtnLabel">Atur Kelompok</span>
-                <span id="groupBtnBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white">
-                    4 Tim
-                </span>
-            </button>
-
-            <!-- Tombol Atur Sub-Arena (Otomatis Dihitung dari Murid di Lobi Guru) -->
-            <button type="button" id="btnOpenArenaModal" class="min-h-[46px] px-4 py-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs transition-transform active:scale-95 inline-flex items-center gap-2 border border-emerald-400/30 shadow-md shadow-emerald-900/30">
-                <i data-lucide="layout-grid" class="w-4 h-4 text-emerald-200" aria-hidden="true"></i>
-                <span>Atur Sub-Arena</span>
-                <span id="arenaBtnBadge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white">
-                    Auto: {{ ($session->settings['sub_rooms_enabled'] ?? false) ? (($session->settings['sub_rooms_count'] ?? 1) . ' Arena') : '1 Arena' }}
-                </span>
-            </button>
-        </div>
-
-        <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
-            <!-- Tombol Batal Sesi -->
-            <form action="{{ route('session.close', ['room_code' => $session->room_code]) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan dan menutup sesi ini?');" class="inline">
-                @csrf
-                <button type="submit" class="min-h-[48px] px-4 py-2.5 rounded-2xl bg-slate-800/80 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 font-bold text-xs transition-colors inline-flex items-center justify-center border border-slate-800">
-                    Tutup Sesi
-                </button>
-            </form>
-
-            <!-- Tombol Mulai Kuis Utama / Masuk ke Game jika Sedang Berlangsung -->
-            @if($session->status === 'playing')
-                <a href="{{ route('game.play', ['room_code' => $session->room_code]) }}" id="btnStartGame" class="w-full sm:w-auto min-h-[50px] px-8 py-3 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black rounded-2xl text-sm sm:text-base transition-transform active:scale-95 shadow-xl shadow-yellow-500/25 inline-flex items-center justify-center gap-2.5 group">
-                    <i data-lucide="gamepad-2" class="w-5 h-5 text-slate-950 transition-transform group-hover:scale-110"></i>
-                    <span>Masuk ke Game (Host)</span>
-                    <i data-lucide="arrow-right" class="w-4 h-4 transition-transform group-hover:translate-x-1"></i>
-                </a>
-            @else
-                <form action="{{ route('session.start', ['room_code' => $session->room_code]) }}" method="POST" id="formStartQuiz" class="flex-1 sm:flex-none">
-                    @csrf
-                    <button type="submit" id="btnStartGame" class="w-full sm:w-auto min-h-[50px] px-8 py-3 bg-brand-yellow hover:bg-brand-yellowHover text-slate-950 font-black rounded-2xl text-sm sm:text-base transition-transform active:scale-95 shadow-xl shadow-yellow-500/20 inline-flex items-center justify-center gap-2.5 group">
-                        <span>Mulai Kuis Sekarang</span>
-                        <i data-lucide="play" class="w-4 h-4 fill-slate-950 transition-transform group-hover:translate-x-1" aria-hidden="true"></i>
-                    </button>
-                </form>
-            @endif
-        </div>
-    </footer>
-
-    <!-- ============================================================== -->
-    <!-- 5. MODAL PERBESAR BARCODE / QR CODE (FULLSCREEN LIGHTBOX)       -->
-    <!-- ============================================================== -->
-    <div id="modalQrEnlarged" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xl hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border-2 border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5 shadow-2xl relative">
-            <button type="button" id="btnCloseQrModal" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors">
-                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
-            </button>
-
-            <div>
-                <span class="text-xs font-black uppercase tracking-wider text-emerald-400 block mb-1">
-                    Scan Barcode Kamera HP
-                </span>
-                <h3 class="text-xl font-black text-white">
-                    Masuk ke Ruang Kuis
-                </h3>
-            </div>
-
-            <!-- QR Code Besar -->
-            <div class="w-64 h-64 sm:w-72 sm:h-72 bg-white p-4 rounded-3xl mx-auto shadow-2xl flex items-center justify-center ring-4 ring-emerald-500/20">
-                <img src="{{ $qrApiUrl }}" alt="Barcode QR Code Kuis" class="w-full h-full object-contain">
-            </div>
-
-            <div class="space-y-2">
-                <div class="font-mono text-2xl font-black text-brand-yellow tracking-widest">
-                    PIN: {{ $displayPin }}
-                </div>
-                <p class="text-xs text-slate-400">
-                    Arahkan kamera HP ke barcode untuk otomatis masuk ke ruang tunggu kuis tanpa perlu login.
-                </p>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================== -->
-    <!-- 6. MODAL KONFIRMASI KELUARKAN PEMAIN                          -->
-    <!-- ============================================================== -->
-    <div id="modalConfirmKick" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border-2 border-rose-500/30 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl relative text-center">
-            <div class="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center mx-auto border border-rose-500/20">
-                <i data-lucide="user-x" class="w-6 h-6" aria-hidden="true"></i>
-            </div>
-
-            <div>
-                <h3 class="text-base font-black text-white">
-                    Keluarkan Pemain?
-                </h3>
-                <p class="text-xs text-slate-300 mt-1">
-                    Apakah Anda yakin ingin mengeluarkan <span id="kickTargetName" class="font-bold text-rose-400"></span> dari sesi ini?
-                </p>
-                <p class="text-[11px] text-slate-500 mt-1">
-                    Siswa tersebut akan dikeluarkan dari ruang tunggu dan diminta bergabung kembali menggunakan nama yang pantas.
-                </p>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3 pt-2">
-                <button type="button" id="btnCancelKick" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition-colors">
-                    Batal
-                </button>
-                <button type="button" id="btnExecuteKick" class="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs transition-transform active:scale-95 shadow-md shadow-rose-900/30">
-                    Ya, Keluarkan
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================== -->
-    <!-- 6B. MODAL ATUR PEMBAGIAN KELOMPOK GAME                         -->
-    <!-- ============================================================== -->
-    <div id="modalGroupDivision" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border-2 border-slate-800 rounded-3xl p-6 sm:p-7 max-w-xl w-full space-y-5 shadow-2xl relative">
-            <button type="button" id="btnCloseGroupModal" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors">
-                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
-            </button>
-
-            <!-- Header Modal -->
-            <div class="flex items-center gap-3.5">
-                <div class="w-12 h-12 rounded-2xl bg-blue-500/15 text-blue-400 border border-blue-500/30 flex items-center justify-center shrink-0">
-                    <i data-lucide="users-round" class="w-6 h-6 stroke-[2.5]" aria-hidden="true"></i>
-                </div>
-                <div>
-                    <h3 class="text-base sm:text-lg font-black text-white">
-                        Atur Pembagian Kelompok
-                    </h3>
-                    <p class="text-xs text-slate-400">
-                        Bagi siswa ke dalam kelompok sebelum kuis dimulai (Otomatis atau Murid Memilih).
-                    </p>
-                </div>
-            </div>
-
-            <!-- 1. Pilihan Jumlah Kelompok -->
-            <div class="space-y-2 text-left bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-black uppercase tracking-wider text-slate-300">
-                        1. Tentukan Jumlah Kelompok
-                    </label>
-                    <span class="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20" id="groupModalStudentCount">
-                        {{ $participants->count() }} Siswa Terhubung
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-5 gap-2 pt-1" id="groupCountButtonsContainer">
-                    @foreach([2, 3, 4, 5, 6] as $numG)
-                        <button type="button" class="btnSelectGroupCount py-2.5 px-2 rounded-xl text-xs font-black border transition-all flex flex-col items-center justify-center gap-1 {{ $numG === 4 ? 'bg-blue-600 border-blue-400 text-white shadow-md' : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700' }}" data-count="{{ $numG }}">
-                            <span class="text-base font-black">{{ $numG }}</span>
-                            <span class="text-[10px] font-bold">Tim</span>
-                        </button>
+            <!-- Papan peringkat -->
+            <div id="lobbyLeaderboardView" class="{{ $isPlaying ? '' : 'hidden' }} mt-4 space-y-4">
+                <div class="mx-auto grid max-w-3xl grid-cols-3 items-end gap-3" id="lobbyLbPodium">
+                    @foreach([[2, 'Peringkat 2', 'tone-slate', 'pb-4'], [1, 'Juara 1', 'tone-amber', 'pb-7'], [3, 'Peringkat 3', 'tone-amber', 'pb-3']] as [$pos, $posLabel, $posTone, $posPad])
+                        <div class="flex flex-col items-center rounded-xl border {{ $pos === 1 ? 'border-marker bg-marker-tint' : 'border-line bg-paper' }} px-2 pt-4 text-center {{ $posPad }}">
+                            <span class="ui-stat-icon {{ $posTone }} num !h-9 !w-9 !rounded-full text-sm font-extrabold {{ $pos === 1 ? '!bg-marker !text-[#1c2940]' : '' }}">{{ $pos }}</span>
+                            <span class="mt-1.5 text-[12px] font-semibold text-ink-3">{{ $posLabel }}</span>
+                            <span class="mt-0.5 w-full truncate text-sm font-bold text-ink {{ $pos === 1 ? 'sm:text-base' : '' }}" id="lobbyPodium{{ $pos }}Name">-</span>
+                            <span class="num text-sm font-extrabold {{ $pos === 1 ? 'text-ink sm:text-lg' : 'text-ink-2' }}" id="lobbyPodium{{ $pos }}Score">0 Pts</span>
+                        </div>
                     @endforeach
                 </div>
 
-                <!-- Info Perhitungan Adil (Live Fair Distribution Calculator) -->
-                <div class="mt-3 p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-300 text-xs flex items-start gap-2">
-                    <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5 text-blue-400"></i>
-                    <p id="fairCalculationSummary" class="leading-relaxed">
-                        Menghitung pembagian kapasitas adil...
-                    </p>
+                <div class="relative overflow-x-auto rounded-xl border border-line">
+                    <table class="w-full text-left text-sm">
+                        <thead class="border-b border-line bg-sheet-muted/60 text-[13px] text-ink-3">
+                            <tr>
+                                <th scope="col" class="w-16 px-4 py-2.5 text-center font-medium">#</th>
+                                <th scope="col" class="px-4 py-2.5 font-medium">Nama</th>
+                                <th scope="col" class="hidden w-32 px-4 py-2.5 text-center font-medium sm:table-cell">Arena / Tim</th>
+                                <th scope="col" class="hidden w-28 px-4 py-2.5 text-center font-medium sm:table-cell">Waktu</th>
+                                <th scope="col" class="w-28 px-4 py-2.5 text-right font-medium">Poin</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lobbyLbTableBody" class="divide-y divide-line">
+                            <tr><td colspan="5" class="py-6 text-center text-ink-3">Memuat peringkat…</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
+        </section>
+    </main>
 
-            <!-- 2. Pilihan 2 Aturan Pembagian Kelompok -->
-            <div class="space-y-2 text-left">
-                <label class="text-xs font-black uppercase tracking-wider text-slate-300 block">
-                    2. Pilih Aturan Pembagian Tim
-                </label>
+    <!-- Kendali host -->
+    <div class="sticky bottom-0 z-30 border-t border-line bg-paper/95 backdrop-blur">
+        <div class="mx-auto max-w-7xl px-4 py-3 sm:px-6">
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <!-- Aturan 1: Acak Otomatis -->
-                    <button type="button" id="btnActionRandomGroups" class="p-4 rounded-2xl border-2 border-slate-800 hover:border-emerald-500/60 bg-slate-950 hover:bg-emerald-950/20 text-left transition-all group flex flex-col justify-between min-h-[130px]">
-                        <div>
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center font-bold text-base">
-                                    🎲
-                                </span>
-                                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                    Otomatis
-                                </span>
-                            </div>
-                            <h4 class="text-sm font-black text-white group-hover:text-emerald-300 transition-colors">
-                                Acak Otomatis
-                            </h4>
-                            <p class="text-[11px] text-slate-400 mt-1 leading-snug">
-                                Sistem langsung mengacak seluruh siswa ke kelompok secara adil & seimbang.
-                            </p>
-                        </div>
-                        <span class="text-xs font-extrabold text-emerald-400 mt-2 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                            Acak Sekarang &rarr;
-                        </span>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="btnToggleLock" @if($lobbyLocked) disabled aria-disabled="true" title="Ruangan dikunci otomatis karena kuis sudah dimulai" @else title="Kunci / buka ruangan" @endif class="ui-btn ui-btn-secondary ui-btn-icon {{ $lobbyLocked ? $lockedCtrlClass : '' }}">
+                        <span id="lockIconWrapper"><i data-lucide="{{ ($session->is_locked || $lobbyLocked) ? 'lock' : 'lock-open' }}" id="lockIcon" class="h-5 w-5 {{ ($session->is_locked || $lobbyLocked) ? 'text-danger' : 'text-school' }}" aria-hidden="true"></i></span>
+                        <span id="lockText" class="sr-only">{{ $lobbyLocked ? 'Terkunci · Kuis Berjalan' : ($session->is_locked ? 'Ruangan Dikunci' : 'Ruangan Terbuka') }}</span>
+                    </button>
+                    <button type="button" id="btnToggleMusic" class="ui-btn ui-btn-secondary ui-btn-icon" title="Musik lobi">
+                        <span id="musicIconWrapper"><i data-lucide="volume-x" id="musicIcon" class="h-5 w-5 text-ink-3" aria-hidden="true"></i></span>
+                        <span id="musicText" class="sr-only">Musik Mati</span>
                     </button>
 
-                    <!-- Aturan 2: Murid Memilih Sendiri -->
-                    <button type="button" id="btnActionEnableChoice" class="p-4 rounded-2xl border-2 border-slate-800 hover:border-blue-500/60 bg-slate-950 hover:bg-blue-950/20 text-left transition-all group flex flex-col justify-between min-h-[130px]">
-                        <div>
-                            <div class="flex items-center justify-between mb-2">
-                                <span class="w-8 h-8 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center font-bold text-base">
-                                    🙋
-                                </span>
-                                <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                                    Batas Kuota Adil
-                                </span>
-                            </div>
-                            <h4 class="text-sm font-black text-white group-hover:text-blue-300 transition-colors">
-                                Murid Pilih Sendiri
-                            </h4>
-                            <p class="text-[11px] text-slate-400 mt-1 leading-snug">
-                                Murid memilih kelompok di HP. Kelompok yang penuh otomatis terkunci agar merata.
-                            </p>
+                    <details class="ui-menu">
+                        <summary class="ui-btn ui-btn-secondary">Lainnya</summary>
+                        <div class="ui-menu-panel up !left-0 !right-auto w-64" style="transform-origin: bottom left">
+                            @if(!$isPlaying)
+                                <a href="{{ route('game.play', ['room_code' => $session->room_code]) }}" class="ui-menu-item">Pratinjau layar host</a>
+                            @endif
+                            @if($session->mode === 'pvp_kelompok')
+                                <button type="button" id="btnOpenGroupModal" @if($lobbyLocked) disabled aria-disabled="true" title="Kelompok tidak dapat diubah setelah kuis dimulai" @endif class="ui-menu-item flex w-full items-center justify-between gap-2 {{ $lobbyLocked ? $lockedCtrlClass : '' }}">
+                                    <span id="groupBtnLabel">Atur kelompok</span>
+                                    <span id="groupBtnBadge" class="hidden text-[12px] text-ink-3">4 Tim</span>
+                                </button>
+                            @endif
+                            <button type="button" id="btnOpenArenaModal" @if($lobbyLocked) disabled aria-disabled="true" title="Sub-arena tidak dapat diubah setelah kuis dimulai" @endif class="ui-menu-item flex w-full items-center justify-between gap-2 {{ $lobbyLocked ? $lockedCtrlClass : '' }}">
+                                <span>Atur sub-arena</span>
+                                <span id="arenaBtnBadge" class="text-[12px] text-ink-3">Auto: {{ ($session->settings['sub_rooms_enabled'] ?? false) ? (($session->settings['sub_rooms_count'] ?? 1) . ' Arena') : '1 Arena' }}</span>
+                            </button>
+                            <form action="{{ route('session.close', ['room_code' => $session->room_code]) }}" method="POST" onsubmit="return confirm('Tutup sesi ini? Siswa tidak bisa melanjutkan kuis.');" class="border-t border-line pt-1 mt-1">
+                                @csrf
+                                <button type="submit" class="ui-menu-item is-danger w-full text-left">Tutup sesi</button>
+                            </form>
                         </div>
-                        <span class="text-xs font-extrabold text-blue-400 mt-2 inline-flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                            Buka Pilihan Siswa &rarr;
-                        </span>
-                    </button>
+                    </details>
                 </div>
-            </div>
 
-            <!-- Footer: Reset Kelompok -->
-            <div class="pt-3 border-t border-slate-800 flex items-center justify-between">
-                <button type="button" id="btnResetGroups" class="text-xs font-bold text-rose-400 hover:text-rose-300 transition-colors inline-flex items-center gap-1.5 p-2 rounded-xl hover:bg-rose-500/10">
-                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                    <span>Reset / Batal Kelompok</span>
-                </button>
-
-                <button type="button" id="btnCancelGroupModal" class="min-h-[40px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors">
-                    Tutup
-                </button>
+                @if($isPlaying)
+                    <a href="{{ route('game.play', ['room_code' => $session->room_code]) }}" id="btnStartGame" class="ui-btn ui-btn-primary w-full px-6 text-base sm:w-auto" style="min-height:50px">Masuk ke Game (Host)</a>
+                @else
+                    <form action="{{ route('session.start', ['room_code' => $session->room_code]) }}" method="POST" id="formStartQuiz" class="w-full sm:w-auto">
+                        @csrf
+                        <button type="submit" id="btnStartGame" class="ui-btn ui-btn-primary w-full px-6 text-base sm:w-auto sm:px-8" style="min-height:50px">Mulai kuis</button>
+                    </form>
+                @endif
             </div>
         </div>
     </div>
 
-    <!-- ============================================================== -->
-    <!-- 6C. MODAL PINDAHKAN SISWA KE KELOMPOK LAIN                     -->
-    <!-- ============================================================== -->
-    <div id="modalMoveParticipant" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border-2 border-slate-800 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl relative text-left">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-800">
-                <h4 class="text-sm font-black text-white flex items-center gap-2">
-                    <i data-lucide="arrow-left-right" class="w-4 h-4 text-blue-400"></i>
-                    <span>Pindahkan Kelompok</span>
-                </h4>
-                <button type="button" id="btnCloseMoveModal" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
-                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                </button>
-            </div>
-            <p class="text-xs text-slate-300">
-                Pindahkan <strong id="moveTargetName" class="text-white"></strong> ke kelompok:
-            </p>
-            <div class="grid grid-cols-2 gap-2" id="moveGroupOptionsGrid">
-                <!-- Pilihan tim diinjeksikan via JS -->
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================================================== -->
-    <!-- 6D. MODAL PEMBAGIAN SUB-ARENA (OTOMATIS BERDASARKAN ISI LOBI)   -->
-    <!-- ============================================================== -->
-    <div id="modalArenaDivision" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border-2 border-slate-800 rounded-3xl p-6 sm:p-7 max-w-lg w-full space-y-5 shadow-2xl relative">
-            <button type="button" id="btnCloseArenaModal" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors">
-                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+    <!-- Modal: QR besar -->
+    <div id="modalQrEnlarged" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 [&:not(.hidden)]:flex" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+        <div class="relative w-full max-w-md rounded-2xl border border-line bg-sheet p-6 text-center shadow-2xl sm:p-8">
+            <button type="button" id="btnCloseQrModal" class="ui-btn ui-btn-ghost ui-btn-icon absolute right-3 top-3" aria-label="Tutup">
+                <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
             </button>
-
-            <div>
-                <div class="flex items-center gap-2 mb-1">
-                    <span class="text-xs font-black uppercase tracking-wider text-emerald-400">
-                        Atasi Layar Padat
-                    </span>
-                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold" id="arenaModalStudentCount">
-                        {{ $participants->count() }} Murid Terhubung
-                    </span>
-                </div>
-                <h3 class="text-lg sm:text-xl font-black text-white">
-                    Pembagian Sub-Arena (Sub-Rooms)
-                </h3>
-                <p class="text-xs text-slate-400 mt-1">
-                    Semua murid tetap memakai <strong>1 PIN yang sama</strong> dan leaderboard terpadu di proyektor. Arena dipecah otomatis agar karakter siswa tidak bertumpuk di layar game.
-                </p>
+            <h3 id="qrModalTitle" class="text-lg font-bold text-ink">Scan untuk bergabung</h3>
+            <div class="mx-auto mt-5 flex h-64 w-64 items-center justify-center rounded-2xl bg-white p-4 sm:h-72 sm:w-72">
+                <img src="{{ $qrApiUrl }}" alt="Kode QR untuk bergabung" class="h-full w-full object-contain">
             </div>
+            <p class="num mt-5 text-3xl font-extrabold tracking-[0.12em] text-school">{{ $displayPin }}</p>
+            <p class="mt-1 text-sm text-ink-3">Arahkan kamera HP ke kode QR.</p>
+        </div>
+    </div>
 
-            <!-- Rekomendasi Otomatis Box -->
-            <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-slate-300 space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <span class="font-extrabold text-white flex items-center gap-1.5">
-                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
-                        <span>Hitungan Otomatis Lobi:</span>
-                    </span>
-                    <span id="arenaAutoRecommendationText" class="font-mono font-black text-emerald-400">
-                        {{ App\Http\Controllers\SessionController::calculateAutoArenasCount($participants->count()) }} Arena
-                    </span>
-                </div>
-                <p class="text-[11px] text-slate-400" id="arenaAutoDetailText">
-                    Dihitung otomatis dari {{ $participants->count() }} murid yang ada di lobi saat ini.
-                </p>
-            </div>
-
-            <!-- Pilihan Pembagian Arena -->
-            <div class="space-y-2">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pilih Pembagian Arena:</label>
-                <div class="grid grid-cols-2 gap-2" id="arenaOptionsGrid">
-                    <button type="button" class="btnArenaOption p-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-left transition-all cursor-pointer" data-arena-mode="auto" data-arena-count="0">
-                        <div class="flex items-center justify-between mb-0.5">
-                            <span class="text-xs font-black text-white">⚡ Otomatis</span>
-                            <span class="text-[9px] font-bold text-amber-400 bg-amber-400/20 px-1.5 py-0.2 rounded">Saran</span>
-                        </div>
-                        <span class="text-[10px] text-slate-300 block">Sesuai isi lobi</span>
-                    </button>
-                    <button type="button" class="btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer" data-arena-mode="manual" data-arena-count="1">
-                        <span class="text-xs font-black text-white block mb-0.5">1 Arena</span>
-                        <span class="text-[10px] text-slate-400 block">Semua 1 Layar</span>
-                    </button>
-                    <button type="button" class="btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer" data-arena-mode="manual" data-arena-count="2">
-                        <span class="text-xs font-black text-white block mb-0.5">2 Arena</span>
-                        <span class="text-[10px] text-slate-400 block">&plusmn; 15 Murid / Room</span>
-                    </button>
-                    <button type="button" class="btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer" data-arena-mode="manual" data-arena-count="3">
-                        <span class="text-xs font-black text-white block mb-0.5">3 Arena</span>
-                        <span class="text-[10px] text-slate-400 block">&plusmn; 10 Murid / Room</span>
-                    </button>
-                    <button type="button" class="btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer col-span-2" data-arena-mode="manual" data-arena-count="4">
-                        <span class="text-xs font-black text-white block mb-0.5">4 Arena</span>
-                        <span class="text-[10px] text-slate-400 block">&plusmn; 7-8 Murid / Room (Untuk kelas 35+ siswa)</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800">
-                <button type="button" id="btnCancelArenaModal" class="px-4 py-2 rounded-xl border border-slate-700 text-xs font-bold text-slate-400 hover:text-white transition-colors cursor-pointer">
-                    Tutup
-                </button>
-                <button type="button" id="btnApplyArenaDivision" class="px-5 py-2.5 rounded-xl bg-brand-emerald hover:bg-brand-emeraldHover text-white text-xs font-black shadow-md transition-all active:scale-95 inline-flex items-center gap-1.5 cursor-pointer">
-                    <i data-lucide="check" class="w-4 h-4"></i>
-                    <span>Terapkan Pembagian</span>
-                </button>
+    <!-- Modal: keluarkan siswa -->
+    <div id="modalConfirmKick" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/60 sm:items-center sm:p-4 [&:not(.hidden)]:flex" role="dialog" aria-modal="true" aria-labelledby="kickModalTitle">
+        <div class="w-full max-w-sm rounded-t-2xl border border-line bg-sheet p-6 shadow-2xl sm:rounded-2xl">
+            <h3 id="kickModalTitle" class="text-lg font-bold text-ink">Keluarkan siswa?</h3>
+            <p class="mt-2 text-sm text-ink-2"><span id="kickTargetName" class="font-semibold text-ink"></span> akan dikeluarkan dan diminta bergabung lagi dengan nama yang pantas.</p>
+            <div class="mt-5 grid grid-cols-2 gap-2">
+                <button type="button" id="btnCancelKick" class="ui-btn ui-btn-secondary">Batal</button>
+                <button type="button" id="btnExecuteKick" class="ui-btn ui-btn-danger">Keluarkan</button>
             </div>
         </div>
     </div>
 
-    <!-- ============================================================== -->
-    <!-- 7. FLOATING TOAST NOTIFICATION CONTAINER                       -->
-    <!-- ============================================================== -->
-    <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    @if($session->mode === 'pvp_kelompok')
+    <!-- Modal: atur kelompok -->
+    <div id="modalGroupDivision" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/60 sm:items-center sm:p-4 [&:not(.hidden)]:flex" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
+        <div class="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl border border-line bg-sheet p-5 shadow-2xl sm:rounded-2xl sm:p-7">
+            <button type="button" id="btnCloseGroupModal" class="ui-btn ui-btn-ghost ui-btn-icon absolute right-3 top-3" aria-label="Tutup">
+                <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+            </button>
+            <h3 id="groupModalTitle" class="pr-10 text-lg font-bold text-ink">Atur kelompok</h3>
+            <p class="mt-1 text-sm text-ink-3"><span id="groupModalStudentCount">{{ $participants->count() }} Siswa Terhubung</span></p>
 
-    <!-- ============================================================== -->
-    <!-- 8. PURE VANILLA JS ENGINE                                       -->
-    <!-- ============================================================== -->
+            <p class="ui-label mt-5">Jumlah kelompok</p>
+            <div class="grid grid-cols-5 gap-2" id="groupCountButtonsContainer">
+                @foreach([2, 3, 4, 5, 6] as $numG)
+                    <button type="button" class="btnSelectGroupCount lobby-choice num min-h-[48px] rounded-xl border border-line text-base font-bold text-ink-2 hover:border-line-strong" data-count="{{ $numG }}" aria-pressed="{{ $numG === 4 ? 'true' : 'false' }}">{{ $numG }}</button>
+                @endforeach
+            </div>
+            <p id="fairCalculationSummary" class="mt-3 rounded-lg bg-sheet-muted px-3.5 py-2.5 text-sm text-ink-2">Menghitung pembagian…</p>
+
+            <p class="ui-label mt-5">Cara membagi</p>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <button type="button" id="btnActionRandomGroups" class="ui-lift rounded-xl border border-line bg-paper p-4 text-left hover:border-school">
+                    <span class="block text-sm font-bold text-ink">Acak otomatis</span>
+                    <span class="mt-1 block text-[13px] text-ink-2">Sistem membagi semua siswa secara merata.</span>
+                </button>
+                <button type="button" id="btnActionEnableChoice" class="ui-lift rounded-xl border border-line bg-paper p-4 text-left hover:border-school">
+                    <span class="block text-sm font-bold text-ink">Siswa memilih sendiri</span>
+                    <span class="mt-1 block text-[13px] text-ink-2">Siswa memilih di HP; kelompok penuh otomatis terkunci.</span>
+                </button>
+            </div>
+
+            <div class="mt-5 flex items-center justify-between border-t border-line pt-4">
+                <button type="button" id="btnResetGroups" class="ui-btn ui-btn-ghost ui-btn-sm text-danger">Hapus pembagian</button>
+                <button type="button" id="btnCancelGroupModal" class="ui-btn ui-btn-secondary ui-btn-sm">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: pindah kelompok -->
+    <div id="modalMoveParticipant" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/60 sm:items-center sm:p-4 [&:not(.hidden)]:flex" role="dialog" aria-modal="true" aria-labelledby="moveModalTitle">
+        <div class="relative w-full max-w-sm rounded-t-2xl border border-line bg-sheet p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+            <button type="button" id="btnCloseMoveModal" class="ui-btn ui-btn-ghost ui-btn-icon absolute right-3 top-3" aria-label="Tutup">
+                <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+            </button>
+            <h3 id="moveModalTitle" class="pr-10 text-lg font-bold text-ink">Pindah kelompok</h3>
+            <p class="mt-1 text-sm text-ink-2">Pindahkan <strong id="moveTargetName" class="text-ink"></strong> ke:</p>
+            <div class="mt-4 grid grid-cols-2 gap-2" id="moveGroupOptionsGrid"></div>
+        </div>
+    </div>
+    @endif
+
+    <!-- Modal: sub-arena -->
+    <div id="modalArenaDivision" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/60 sm:items-center sm:p-4 [&:not(.hidden)]:flex" role="dialog" aria-modal="true" aria-labelledby="arenaModalTitle">
+        <div class="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-sheet p-5 shadow-2xl sm:rounded-2xl sm:p-7">
+            <button type="button" id="btnCloseArenaModal" class="ui-btn ui-btn-ghost ui-btn-icon absolute right-3 top-3" aria-label="Tutup">
+                <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+            </button>
+            <h3 id="arenaModalTitle" class="pr-10 text-lg font-bold text-ink">Atur sub-arena</h3>
+            <p class="mt-1 text-sm text-ink-2">Siswa tetap memakai satu PIN dan satu papan peringkat. Arena dipecah agar karakter tidak bertumpuk di layar game.</p>
+
+            <div class="mt-4 rounded-lg bg-school-tint px-3.5 py-3">
+                <p class="flex items-center justify-between gap-3 text-sm">
+                    <span class="font-semibold text-ink">Saran otomatis</span>
+                    <span id="arenaAutoRecommendationText" class="num font-bold text-school">{{ App\Http\Controllers\SessionController::calculateAutoArenasCount($participants->count()) }} Arena</span>
+                </p>
+                <p class="mt-0.5 text-[13px] text-ink-2"><span id="arenaAutoDetailText">Dihitung dari {{ $participants->count() }} siswa di lobi.</span> · <span id="arenaModalStudentCount">{{ $participants->count() }} Murid Terhubung</span></p>
+            </div>
+
+            <p class="ui-label mt-5">Jumlah arena</p>
+            <div class="grid grid-cols-2 gap-2" id="arenaOptionsGrid">
+                @foreach([['auto', 0, 'Otomatis', 'Sesuai isi lobi'], ['manual', 1, '1 arena', 'Semua di satu layar'], ['manual', 2, '2 arena', '± 15 siswa per arena'], ['manual', 3, '3 arena', '± 10 siswa per arena'], ['manual', 4, '4 arena', '± 8 siswa per arena, untuk kelas 35+']] as [$aMode, $aCount, $aTitle, $aDesc])
+                    <button type="button" class="btnArenaOption lobby-choice rounded-xl border border-line p-3 text-left hover:border-line-strong {{ $aCount === 4 ? 'col-span-2' : '' }}" data-arena-mode="{{ $aMode }}" data-arena-count="{{ $aCount }}" aria-pressed="{{ $aMode === 'auto' ? 'true' : 'false' }}">
+                        <span class="block text-sm font-bold text-ink">{{ $aTitle }}</span>
+                        <span class="block text-[13px] text-ink-3">{{ $aDesc }}</span>
+                    </button>
+                @endforeach
+            </div>
+
+            <div class="mt-5 flex justify-end gap-2 border-t border-line pt-4">
+                <button type="button" id="btnCancelArenaModal" class="ui-btn ui-btn-ghost">Tutup</button>
+                <button type="button" id="btnApplyArenaDivision" class="ui-btn ui-btn-primary">Terapkan</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-5 sm:top-20 sm:bottom-auto sm:items-end"></div>
+
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             // Helper Anti-XSS: sanitasi string sebelum disisipkan ke DOM innerHTML
@@ -834,6 +401,49 @@
             const joinUrl = "{{ $joinUrl }}";
             const rawPin = "{{ $session->room_code }}";
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+            // Pengaturan kelompok hanya ada di sesi mode kelompok.
+            const IS_KELOMPOK_SESSION = {{ $session->mode === 'pvp_kelompok' ? 'true' : 'false' }};
+
+            // Status kunci pengaturan lobi (true setelah kuis dimulai). Disinkronkan lewat polling peserta.
+            let lobbyGameLocked = {{ in_array($session->status, ['playing', 'finished'], true) ? 'true' : 'false' }};
+            const LOBBY_LOCKED_MSG = 'Kuis sudah dimulai. Pengaturan lobi dikunci dan tidak dapat diubah lagi.';
+
+            function applyLobbyGameLock(locked) {
+                lobbyGameLocked = Boolean(locked);
+                const banner = document.getElementById('lobbyGameLockBanner');
+                if (banner) banner.classList.toggle('hidden', !lobbyGameLocked);
+
+                ['btnToggleLock', 'btnOpenGroupModal', 'btnOpenArenaModal'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.disabled = lobbyGameLocked;
+                    el.setAttribute('aria-disabled', lobbyGameLocked ? 'true' : 'false');
+                    ['opacity-50', 'cursor-not-allowed'].forEach(c => el.classList.toggle(c, lobbyGameLocked));
+                });
+
+                if (lobbyGameLocked) {
+                    const lockTextEl = document.getElementById('lockText');
+                    const lockIconWrap = document.getElementById('lockIconWrapper');
+                    if (lockTextEl) lockTextEl.textContent = 'Terkunci · Kuis Berjalan';
+                    if (lockIconWrap && !lockIconWrap.dataset.gameLocked) {
+                        lockIconWrap.dataset.gameLocked = '1';
+                        lockIconWrap.innerHTML = '<i data-lucide="lock" id="lockIcon" class="h-5 w-5 text-danger" aria-hidden="true"></i>';
+                        if (typeof lucide !== 'undefined') lucide.createIcons();
+                    }
+                    // Tutup modal pengaturan yang mungkin sedang terbuka
+                    ['modalGroupDivision', 'modalArenaDivision', 'modalMoveParticipant'].forEach(id => {
+                        document.getElementById(id)?.classList.add('hidden');
+                    });
+                }
+            }
+
+            /** Tolak aksi pengaturan bila kuis sudah berjalan. Mengembalikan true jika diblokir. */
+            function blockIfLobbyLocked() {
+                if (!lobbyGameLocked) return false;
+                if (typeof showToast === 'function') showToast(LOBBY_LOCKED_MSG, 'error');
+                return true;
+            }
             const participantsUrl = "{{ route('session.participants', ['room_code' => $session->room_code]) }}";
             const kickUrl = "{{ route('session.participants.kick', ['room_code' => $session->room_code]) }}";
             const toggleLockUrl = "{{ route('session.toggle_lock', ['room_code' => $session->room_code]) }}";
@@ -911,18 +521,11 @@
                 if (!toastContainer) return;
 
                 const toast = document.createElement('div');
-                toast.className = `pop-in pointer-events-auto px-4 py-3 rounded-2xl border text-xs font-bold shadow-xl flex items-center gap-2.5 max-w-sm ${
-                    type === 'success' 
-                        ? 'bg-slate-900 border-emerald-500/40 text-emerald-400' 
-                        : type === 'error'
-                        ? 'bg-slate-900 border-rose-500/40 text-rose-400'
-                        : 'bg-slate-900 border-slate-700 text-slate-200'
-                }`;
-
-                const icon = type === 'success' ? 'circle-check' : type === 'error' ? 'triangle-alert' : 'info';
-                toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+                const accent = type === 'success' ? 'border-l-school' : type === 'error' ? 'border-l-danger' : 'border-l-line-strong';
+                toast.className = `pop-in pointer-events-auto w-full max-w-sm rounded-lg border border-l-4 border-line ${accent} bg-sheet px-4 py-3 text-sm text-ink shadow-lg`;
+                toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+                toast.textContent = String(message ?? '');
                 toastContainer.appendChild(toast);
-                if (typeof lucide !== 'undefined') lucide.createIcons();
 
                 setTimeout(() => {
                     toast.classList.add('fade-out');
@@ -974,16 +577,9 @@
             btnCopyJoinLink?.addEventListener('click', async () => {
                 const ok = await copyToClipboard(joinUrl);
                 if (ok) {
-                    copyLinkBtnText.textContent = '✓ Link Berhasil Disalin!';
-                    btnCopyJoinLink.classList.remove('bg-brand-emerald');
-                    btnCopyJoinLink.classList.add('bg-emerald-600');
-                    showToast('Link kuis berhasil disalin ke clipboard! Bagikan ke grup kelas.', 'success');
-
-                    setTimeout(() => {
-                        copyLinkBtnText.textContent = 'Salin Link Bergabung';
-                        btnCopyJoinLink.classList.remove('bg-emerald-600');
-                        btnCopyJoinLink.classList.add('bg-brand-emerald');
-                    }, 2500);
+                    copyLinkBtnText.textContent = 'Link tersalin';
+                    showToast('Link bergabung disalin. Bagikan ke grup kelas.', 'success');
+                    setTimeout(() => { copyLinkBtnText.textContent = 'Salin link bergabung'; }, 2500);
                 } else {
                     showToast('Gagal menyalin link kuis.', 'error');
                 }
@@ -997,8 +593,8 @@
             async function handleCopyPin() {
                 const ok = await copyToClipboard(rawPin);
                 if (ok) {
-                    if (copyPinText) copyPinText.textContent = '✓ Tersalin';
-                    showToast(`PIN ${rawPin} berhasil disalin ke clipboard!`, 'success');
+                    if (copyPinText) copyPinText.textContent = 'Tersalin';
+                    showToast(`PIN ${rawPin} disalin.`, 'success');
                     setTimeout(() => {
                         if (copyPinText) copyPinText.textContent = 'Salin PIN';
                     }, 2000);
@@ -1111,7 +707,7 @@
                 document.querySelectorAll('.participant-card').forEach(card => {
                     const name = card.getAttribute('data-name') || '';
                     if (name.includes(query)) {
-                        card.style.display = 'flex';
+                        card.style.display = '';
                     } else {
                         card.style.display = 'none';
                     }
@@ -1129,6 +725,10 @@
 
                     cachedParticipants = json.data;
                     currentGroupDivision = json.group_division || null;
+                    if (json.status !== undefined) {
+                        const nowLocked = json.status === 'playing' || json.status === 'finished';
+                        if (nowLocked !== lobbyGameLocked) applyLobbyGameLock(nowLocked);
+                    }
                     if (json.sub_rooms_enabled !== undefined) {
                         subRoomsEnabled = Boolean(json.sub_rooms_enabled);
                     }
@@ -1148,7 +748,7 @@
                     // Perbarui badge tombol dan ringkasan modal arena
                     if (arenaBtnBadge) {
                         arenaBtnBadge.textContent = isAutoArena 
-                            ? `Auto: ${autoArenasCount} Arena` 
+                            ? `Auto: ${autoArenasCount} Arena`
                             : `${subRoomsCount || 1} Arena`;
                     }
                     if (arenaModalStudentCount) {
@@ -1176,31 +776,31 @@
                     if (json.sudden_death && json.sudden_death.is_active && json.sudden_death.status === 'active') {
                         suddenDeathBanner?.classList.remove('hidden');
                         if (suddenDeathStatusBadge) {
-                            suddenDeathStatusBadge.textContent = '⚡ DUEL BERLANGSUNG';
-                            suddenDeathStatusBadge.className = 'text-[11px] font-black uppercase text-amber-300 bg-amber-500/30 px-2 py-0.5 rounded border border-amber-400';
+                            suddenDeathStatusBadge.textContent = 'Sedang berlangsung';
+                            suddenDeathStatusBadge.className = 'ui-badge ui-badge-marker';
                         }
                         if (suddenDeathDesc) {
                             const candNames = (json.data || []).filter(p => (json.sudden_death.candidates || []).includes(p.id)).map(p => escapeHtml(p.student_name)).join(' VS ');
-                            suddenDeathDesc.innerHTML = `Duel penentu 1 soal sedang berlangsung untuk finalis: <strong class="text-white">${candNames || 'Kandidat Seri'}</strong>. Siswa pertama yang menjawab benar keluar sebagai Juara Mutlak!`;
+                            suddenDeathDesc.innerHTML = `Duel penentu 1 soal sedang berlangsung untuk finalis: <strong class="text-ink">${candNames || 'Kandidat seri'}</strong>. Siswa pertama yang menjawab benar keluar sebagai Juara Mutlak!`;
                         }
                         btnTriggerSuddenDeath?.classList.add('hidden');
                         btnCancelSuddenDeath?.classList.remove('hidden');
                     } else if (json.sudden_death && json.sudden_death.winner_id) {
                         suddenDeathBanner?.classList.remove('hidden');
                         if (suddenDeathStatusBadge) {
-                            suddenDeathStatusBadge.textContent = '🏆 JUARA DITEMUKAN';
-                            suddenDeathStatusBadge.className = 'text-[11px] font-black uppercase text-emerald-300 bg-emerald-500/30 px-2 py-0.5 rounded border border-emerald-400';
+                            suddenDeathStatusBadge.textContent = 'Juara ditemukan';
+                            suddenDeathStatusBadge.className = 'ui-badge ui-badge-green';
                         }
                         if (suddenDeathDesc) {
-                            suddenDeathDesc.innerHTML = `Selamat kepada <strong class="text-emerald-300 text-sm">${escapeHtml(json.sudden_death.winner_name || 'Pemenang')}</strong> yang telah memenangkan duel penentu Sudden Death!`;
+                            suddenDeathDesc.innerHTML = `Selamat kepada <strong class="text-school">${escapeHtml(json.sudden_death.winner_name || 'Pemenang')}</strong> yang telah memenangkan duel penentu Sudden Death!`;
                         }
                         btnTriggerSuddenDeath?.classList.add('hidden');
                         btnCancelSuddenDeath?.classList.remove('hidden');
                     } else if (json.has_top_tie) {
                         suddenDeathBanner?.classList.remove('hidden');
                         if (suddenDeathStatusBadge) {
-                            suddenDeathStatusBadge.textContent = 'Skor Puncak Seri';
-                            suddenDeathStatusBadge.className = 'text-[11px] font-bold text-amber-300';
+                            suddenDeathStatusBadge.textContent = 'Skor seri terdeteksi';
+                            suddenDeathStatusBadge.className = 'text-[13px] font-semibold text-ink-2';
                         }
                         if (suddenDeathDesc) {
                             suddenDeathDesc.textContent = 'Terdeteksi skor kembar di peringkat teratas. Anda dapat mengadu finalis dalam duel penentu 1 soal!';
@@ -1233,28 +833,30 @@
                         const strId = String(p.id);
                         const rawAvatar = p.avatar || 'avatar_cowo_1';
                         const fileName = rawAvatar.endsWith('.png') ? rawAvatar : (rawAvatar + '.png');
-                        let avatarMarkup = `<img src="/avatars/${fileName}" alt="Avatar" class="w-full h-full object-cover">`;
+                        let avatarMarkup = `<img src="/avatars/${escapeHtml(fileName)}" alt="" class="h-full w-full object-cover" onerror="this.src='/avatars/avatar_cowo_1.png'">`;
                         if (rawAvatar.includes('char_')) {
-                            avatarMarkup = `<span class="text-3xl">🎓</span>`;
+                            avatarMarkup = `<img src="/avatars/avatar_cowo_1.png" alt="" class="h-full w-full object-cover">`;
                         }
 
                         // Badge kelompok dengan warna identitas
                         let teamBadge = '';
-                        if (p.team && groupPalette[p.team]) {
+                        if (!IS_KELOMPOK_SESSION) {
+                            // Sesi individu: tidak ada badge / tombol pindah kelompok.
+                        } else if (p.team && groupPalette[p.team]) {
                             const pal = groupPalette[p.team];
-                            teamBadge = `<button type="button" class="btnOpenMoveModal mt-1 text-[10px] font-black px-2 py-0.5 rounded-full border ${pal.badge} inline-flex items-center gap-1 active:scale-95 transition-transform" data-id="${p.id}" data-name="${escapeHtml(p.student_name)}" data-team="${p.team}" title="Klik untuk memindahkan kelompok">${pal.label}</button>`;
+                            teamBadge = `<button type="button" class="btnOpenMoveModal mt-1 inline-flex items-center gap-1 rounded-full border border-line bg-sheet px-2 py-0.5 text-[11px] font-semibold text-ink-2 hover:border-line-strong" data-id="${p.id}" data-name="${escapeHtml(p.student_name)}" data-team="${p.team}" title="Pindahkan kelompok"><span class="h-2 w-2 rounded-full" style="background:${pal.hex}"></span>${pal.label}</button>`;
                         } else if (p.team) {
-                            teamBadge = `<button type="button" class="btnOpenMoveModal mt-1 text-[9px] text-blue-400 font-bold bg-blue-500/10 px-1.5 py-0.5 rounded border border-blue-500/20" data-id="${p.id}" data-name="${escapeHtml(p.student_name)}" data-team="${p.team}">T${p.team}</button>`;
+                            teamBadge = `<button type="button" class="btnOpenMoveModal mt-1 rounded-full border border-line bg-sheet px-2 py-0.5 text-[11px] font-semibold text-ink-2" data-id="${p.id}" data-name="${escapeHtml(p.student_name)}" data-team="${p.team}">Kelompok ${p.team}</button>`;
                         }
 
                         let arenaBadge = '';
                         if (subRoomsEnabled && p.arena_id) {
-                            arenaBadge = `<span class="text-[9px] text-cyan-300 font-extrabold bg-cyan-500/15 px-1.5 py-0.5 rounded border border-cyan-500/30">🏟️ Arena ${p.arena_id}</span>`;
+                            arenaBadge = `<span class="font-semibold text-ink-3">Arena ${p.arena_id}</span>`;
                         }
 
                         if (!currentIds.has(strId)) {
                             const newCard = document.createElement('div');
-                            newCard.className = 'participant-card pop-in p-3 bg-slate-950/90 border border-slate-800 hover:border-emerald-500/50 rounded-2xl flex flex-col items-center justify-between text-center shadow-md group transition-all relative overflow-hidden';
+                            newCard.className = 'participant-card pop-in group relative flex flex-col items-center rounded-xl border border-line bg-paper p-2.5 text-center transition-colors hover:border-school/50';
                             newCard.setAttribute('data-id', p.id);
                             newCard.setAttribute('data-name', (p.student_name || '').toLowerCase());
                             newCard.setAttribute('data-team', p.team || '');
@@ -1262,31 +864,16 @@
                             const safeStudentName = escapeHtml(p.student_name || 'Murid');
 
                             newCard.innerHTML = `
-                                <button 
-                                    type="button" 
-                                    class="btnKickParticipant absolute top-2 right-2 w-7 h-7 rounded-lg bg-slate-900/90 hover:bg-rose-600 text-slate-400 hover:text-white transition-all opacity-0 group-hover:opacity-100 flex items-center justify-center border border-slate-800 hover:border-rose-500 shadow-sm z-10 active:scale-90"
-                                    data-id="${p.id}"
-                                    data-name="${safeStudentName}"
-                                    title="Keluarkan ${safeStudentName} dari sesi"
-                                >
-                                    <i data-lucide="user-x" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                                <button type="button" class="btnKickParticipant absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-sheet text-ink-3 opacity-0 transition-opacity hover:border-danger hover:text-danger focus:opacity-100 group-hover:opacity-100"
+                                    data-id="${p.id}" data-name="${safeStudentName}" title="Keluarkan ${safeStudentName}" aria-label="Keluarkan ${safeStudentName}">
+                                    <i data-lucide="user-x" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                 </button>
-                                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-900 border-2 border-slate-800 group-hover:border-emerald-500/50 group-hover:scale-105 transition-all overflow-hidden flex items-center justify-center shadow-md mb-2 shrink-0">
-                                    ${avatarMarkup}
-                                </div>
-                                <div class="w-full truncate px-0.5">
-                                    <span class="block text-xs sm:text-sm font-black text-white truncate max-w-full" title="${safeStudentName}">
-                                        ${safeStudentName}
-                                    </span>
-                                    <div class="flex flex-col items-center justify-center gap-0.5 mt-1">
-                                        <div class="flex items-center gap-1.5 flex-wrap justify-center">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                                            <span class="text-[10px] text-emerald-400 font-semibold">Siap</span>
-                                            ${Number(p.score) > 0 ? `<span class="text-[9px] text-amber-300 font-extrabold bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/30">⭐ ${p.score} Pts</span>` : ''}
-                                            ${arenaBadge}
-                                        </div>
-                                        <div class="team-badge-slot">${teamBadge}</div>
-                                    </div>
+                                <div class="mb-2 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sheet-muted sm:h-20 sm:w-20">${avatarMarkup}</div>
+                                <span class="block w-full truncate text-sm font-bold text-ink" title="${safeStudentName}">${safeStudentName}</span>
+                                <div class="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[11px]">
+                                    ${Number(p.score) > 0 ? `<span class="num font-semibold text-ink-2">${Number(p.score)} poin</span>` : ''}
+                                    ${arenaBadge}
+                                    <div class="team-badge-slot">${teamBadge}</div>
                                 </div>
                             `;
 
@@ -1320,6 +907,7 @@
                 }
             }
 
+            pollParticipants();
             const pollInterval = setInterval(pollParticipants, 2500);
             window.addEventListener('beforeunload', () => clearInterval(pollInterval));
 
@@ -1366,19 +954,20 @@
 
                 let text = '';
                 if (total === 0) {
-                    text = `Belum ada siswa di ruangan. Begitu siswa masuk, sistem akan membagi ke dalam <strong>${k} kelompok</strong> secara adil.`;
+                    text = `Belum ada siswa. Saat siswa masuk, mereka dibagi ke <strong>${k} kelompok</strong> secara merata.`;
                 } else if (rem === 0) {
-                    text = `Total <strong>${total} siswa</strong> dibagi <strong>${k} kelompok</strong>: Setiap kelompok berisi tepat <strong>${base} siswa</strong> (Adil & Merata).`;
+                    text = `<strong>${total} siswa</strong> dibagi <strong>${k} kelompok</strong>: masing-masing <strong>${base} siswa</strong>.`;
                 } else {
                     const higherCount = rem;
                     const lowerCount = k - rem;
-                    text = `Total <strong>${total} siswa</strong> dibagi <strong>${k} kelompok</strong> (Ganjil/Menyesuaikan): <strong>${higherCount} kelompok isi ${base + 1} siswa</strong>, dan <strong>${lowerCount} kelompok isi ${base} siswa</strong> (Selisih hanya 1 siswa).`;
+                    text = `<strong>${total} siswa</strong> dibagi <strong>${k} kelompok</strong>: ${higherCount} kelompok isi ${base + 1} siswa, ${lowerCount} kelompok isi ${base} siswa.`;
                 }
                 if (fairCalculationSummary) fairCalculationSummary.innerHTML = text;
             }
 
             // Buka Modal Kelompok
             btnOpenGroupModal?.addEventListener('click', () => {
+                if (blockIfLobbyLocked()) return;
                 modalGroupDivision?.classList.remove('hidden');
                 updateFairCalculationSummary();
                 if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -1390,12 +979,7 @@
             // Pilih Jumlah Kelompok (2, 3, 4, 5, 6)
             document.querySelectorAll('.btnSelectGroupCount').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    document.querySelectorAll('.btnSelectGroupCount').forEach(b => {
-                        b.classList.remove('bg-blue-600', 'border-blue-400', 'text-white', 'shadow-md');
-                        b.classList.add('bg-slate-900', 'border-slate-800', 'text-slate-400');
-                    });
-                    btn.classList.add('bg-blue-600', 'border-blue-400', 'text-white', 'shadow-md');
-                    btn.classList.remove('bg-slate-900', 'border-slate-800', 'text-slate-400');
+                    document.querySelectorAll('.btnSelectGroupCount').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
 
                     selectedGroupCount = parseInt(btn.getAttribute('data-count')) || 4;
                     updateFairCalculationSummary();
@@ -1411,7 +995,7 @@
 
                 btnActionRandomGroups.disabled = true;
                 const prevHtml = btnActionRandomGroups.innerHTML;
-                btnActionRandomGroups.innerHTML = '<span class="text-xs font-bold text-emerald-400 animate-pulse">Mengacak kelompok...</span>';
+                btnActionRandomGroups.innerHTML = '<span class="text-sm font-semibold text-ink-2">Mengacak kelompok…</span>';
 
                 try {
                     const res = await fetch(randomGroupsUrl, {
@@ -1445,7 +1029,7 @@
             btnActionEnableChoice?.addEventListener('click', async () => {
                 btnActionEnableChoice.disabled = true;
                 const prevHtml = btnActionEnableChoice.innerHTML;
-                btnActionEnableChoice.innerHTML = '<span class="text-xs font-bold text-blue-400 animate-pulse">Membuka pilihan siswa...</span>';
+                btnActionEnableChoice.innerHTML = '<span class="text-sm font-semibold text-ink-2">Membuka pilihan siswa…</span>';
 
                 try {
                     const res = await fetch(enableChoiceUrl, {
@@ -1513,15 +1097,12 @@
                     const isSelected = (selectedArenaMode === 'auto' && mode === 'auto') ||
                                        (selectedArenaMode === 'manual' && mode === 'manual' && selectedArenaCount === count);
 
-                    if (isSelected) {
-                        btn.className = 'btnArenaOption p-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-left transition-all cursor-pointer shadow-sm' + (count === 4 ? ' col-span-2' : '');
-                    } else {
-                        btn.className = 'btnArenaOption p-3 rounded-xl border border-slate-700 bg-slate-800/80 text-left transition-all hover:border-slate-600 cursor-pointer' + (count === 4 ? ' col-span-2' : '');
-                    }
+                    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
                 });
             }
 
             btnOpenArenaModal?.addEventListener('click', () => {
+                if (blockIfLobbyLocked()) return;
                 selectedArenaMode = isAutoArena ? 'auto' : 'manual';
                 selectedArenaCount = isAutoArena ? 0 : subRoomsCount;
                 updateArenaModalOptionsUI();
@@ -1576,7 +1157,7 @@
 
             // Update Status Badge & View Switcher
             function renderGroupUIState() {
-                const isActive = currentGroupDivision && currentGroupDivision.is_active;
+                const isActive = IS_KELOMPOK_SESSION && currentGroupDivision && currentGroupDivision.is_active;
                 if (isActive) {
                     groupViewToggleWrapper?.classList.remove('hidden');
                     groupViewToggleWrapper?.classList.add('inline-flex');
@@ -1605,6 +1186,9 @@
                     }
                 }
 
+                [['all', btnViewAllGrid], ['arenas', btnViewArenas], ['columns', btnViewGroupColumns], ['leaderboard', btnViewLeaderboard]]
+                    .forEach(([k, b]) => b?.setAttribute('aria-pressed', (k === currentViewMode || (k === 'all' && currentViewMode === 'columns' && !isActive)) ? 'true' : 'false'));
+
                 // Sembunyikan semua tampilan terlebih dahulu
                 participantGrid?.classList.add('hidden');
                 groupColumnsGrid?.classList.add('hidden');
@@ -1625,42 +1209,14 @@
                 }
             }
 
-            // View Toggle Click Handlers
-            btnViewAllGrid?.addEventListener('click', () => {
-                currentViewMode = 'all';
-                btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-xs transition-all';
-                if (btnViewArenas) btnViewArenas.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
-                if (btnViewGroupColumns) btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
-                if (btnViewLeaderboard) btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
+            // Toggle tampilan
+            const viewButtons = { all: btnViewAllGrid, arenas: btnViewArenas, columns: btnViewGroupColumns, leaderboard: btnViewLeaderboard };
+            function setViewMode(mode) {
+                currentViewMode = mode;
+                Object.entries(viewButtons).forEach(([k, b]) => b?.setAttribute('aria-pressed', k === mode ? 'true' : 'false'));
                 renderGroupUIState();
-            });
-
-            btnViewArenas?.addEventListener('click', () => {
-                currentViewMode = 'arenas';
-                btnViewArenas.className = 'px-3 py-1.5 rounded-lg text-xs font-black bg-cyan-600 text-white shadow-xs transition-all flex items-center gap-1';
-                if (btnViewAllGrid) btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
-                if (btnViewGroupColumns) btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
-                if (btnViewLeaderboard) btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
-                renderGroupUIState();
-            });
-
-            btnViewGroupColumns?.addEventListener('click', () => {
-                currentViewMode = 'columns';
-                btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-xs transition-all';
-                if (btnViewArenas) btnViewArenas.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
-                if (btnViewAllGrid) btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
-                if (btnViewLeaderboard) btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
-                renderGroupUIState();
-            });
-
-            btnViewLeaderboard?.addEventListener('click', () => {
-                currentViewMode = 'leaderboard';
-                btnViewLeaderboard.className = 'px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-slate-950 shadow-xs transition-all flex items-center gap-1';
-                if (btnViewArenas) btnViewArenas.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all flex items-center gap-1';
-                if (btnViewAllGrid) btnViewAllGrid.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
-                if (btnViewGroupColumns) btnViewGroupColumns.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all';
-                renderGroupUIState();
-            });
+            }
+            Object.entries(viewButtons).forEach(([k, b]) => b?.addEventListener('click', () => setViewMode(k)));
 
             // Sudden Death Button Handlers
             btnTriggerSuddenDeath?.addEventListener('click', async () => {
@@ -1714,15 +1270,15 @@
                 if (!arenaColumnsContainer) return;
                 const arenaKeys = Object.keys(arenas || {});
                 if (arenaKeys.length === 0) {
-                    arenaColumnsContainer.innerHTML = `<div class="col-span-full py-8 text-center text-slate-500 text-xs">Belum ada peserta yang terbagi ke sub-arena.</div>`;
+                    arenaColumnsContainer.innerHTML = `<div class="col-span-full py-8 text-center text-ink-3 text-xs">Belum ada peserta yang terbagi ke sub-arena.</div>`;
                     return;
                 }
 
                 const arenaColors = {
-                    1: { border: 'border-cyan-500/40', bg: 'bg-cyan-500/10', text: 'text-cyan-400', badge: 'bg-cyan-500/20 text-cyan-300' },
-                    2: { border: 'border-indigo-500/40', bg: 'bg-indigo-500/10', text: 'text-indigo-400', badge: 'bg-indigo-500/20 text-indigo-300' },
-                    3: { border: 'border-emerald-500/40', bg: 'bg-emerald-500/10', text: 'text-emerald-400', badge: 'bg-emerald-500/20 text-emerald-300' },
-                    4: { border: 'border-amber-500/40', bg: 'bg-amber-500/10', text: 'text-amber-400', badge: 'bg-amber-500/20 text-amber-300' },
+                    1: { border: 'border-line', bg: 'tone-blue', text: '', badge: 'bg-sheet-muted text-ink-2' },
+                    2: { border: 'border-line', bg: 'tone-violet', text: '', badge: 'bg-sheet-muted text-ink-2' },
+                    3: { border: 'border-line', bg: 'tone-green', text: '', badge: 'bg-sheet-muted text-ink-2' },
+                    4: { border: 'border-line', bg: 'tone-amber', text: '', badge: 'bg-sheet-muted text-ink-2' },
                 };
 
                 let html = '';
@@ -1734,25 +1290,25 @@
 
                     let membersListHtml = '';
                     if (members.length === 0) {
-                        membersListHtml = `<div class="py-6 text-center text-slate-600 text-xs">Belum ada murid di arena ini</div>`;
+                        membersListHtml = `<div class="py-6 text-center text-ink-3 text-xs">Belum ada murid di arena ini</div>`;
                     } else {
                         membersListHtml = `<div class="space-y-2 max-h-72 overflow-y-auto pr-1">` + members.map((m, idx) => {
                             const isLeader = idx === 0 && Number(m.score) > 0;
                             const rawAv = m.avatar || 'avatar_cowo_1';
                             const fName = rawAv.endsWith('.png') ? rawAv : (rawAv + '.png');
                             return `
-                                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900 border ${isLeader ? 'border-amber-400/50 bg-amber-950/20' : 'border-slate-800/80'}">
+                                <div class="flex items-center justify-between p-2 rounded-xl bg-sheet border ${isLeader ? 'border-marker bg-marker-tint' : 'border-line'}">
                                     <div class="flex items-center gap-2 truncate">
-                                        <span class="w-5 text-center text-xs font-mono font-bold ${isLeader ? 'text-amber-400' : 'text-slate-500'}">#${idx + 1}</span>
-                                        <div class="w-7 h-7 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+                                        <span class="w-5 text-center text-xs num font-bold ${isLeader ? 'text-amber-400' : 'text-ink-3'}">#${idx + 1}</span>
+                                        <div class="w-7 h-7 rounded-lg bg-sheet-muted overflow-hidden shrink-0 flex items-center justify-center">
                                             <img src="/avatars/${fName}" alt="Avatar" class="w-full h-full object-cover">
                                         </div>
-                                        <span class="text-xs font-bold text-white truncate max-w-[100px]">${escapeHtml(m.student_name)}</span>
+                                        <span class="text-xs font-bold text-ink truncate max-w-[100px]">${escapeHtml(m.student_name)}</span>
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0">
-                                        <span class="text-[10px] font-mono text-slate-400">${Number(m.total_time || 0).toFixed(1)}s</span>
-                                        <span class="text-xs font-black text-amber-400">${Number(m.score || 0)} Pts</span>
-                                        ${isLeader ? '<span title="Pemimpin Arena" class="text-xs">👑</span>' : ''}
+                                        <span class="text-[10px] num text-ink-3">${Number(m.total_time || 0).toFixed(1)}s</span>
+                                        <span class="text-xs font-bold text-amber-400">${Number(m.score || 0)} Pts</span>
+                                        
                                     </div>
                                 </div>
                             `;
@@ -1760,16 +1316,16 @@
                     }
 
                     html += `
-                        <div class="p-4 rounded-3xl bg-slate-950/90 border-2 ${theme.border} flex flex-col justify-between shadow-xl">
+                        <div class="p-4 rounded-2xl bg-paper border-2 ${theme.border} flex flex-col justify-between shadow-xl">
                             <div class="space-y-3">
-                                <div class="flex items-center justify-between pb-2.5 border-b border-slate-800/80">
+                                <div class="flex items-center justify-between pb-2.5 border-b border-line">
                                     <div class="flex items-center gap-2">
-                                        <div class="w-7 h-7 rounded-lg ${theme.bg} ${theme.text} flex items-center justify-center font-black text-xs">
+                                        <div class="ui-stat-icon ${theme.bg} !h-7 !w-7 !rounded-lg text-xs font-bold">
                                             ${arenaNum}
                                         </div>
-                                        <h4 class="text-xs sm:text-sm font-black text-white">Sub-Arena ${arenaNum}</h4>
+                                        <h4 class="text-xs sm:text-sm font-bold text-ink">Sub-Arena ${arenaNum}</h4>
                                     </div>
-                                    <span class="text-[11px] font-mono font-black px-2 py-0.5 rounded-full ${theme.badge}">
+                                    <span class="text-[11px] num font-bold px-2 py-0.5 rounded-full ${theme.badge}">
                                         ${members.length} Siswa
                                     </span>
                                 </div>
@@ -1813,54 +1369,48 @@
                 if (!tbody) return;
 
                 if (sorted.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">Belum ada siswa yang bergabung di ruangan ini.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-ink-3">Belum ada siswa di ruangan ini.</td></tr>`;
                     return;
                 }
 
                 tbody.innerHTML = sorted.map((s, idx) => {
                     const rank = idx + 1;
-                    const rankBadge = rank === 1 ? '🥇 #1' : (rank === 2 ? '🥈 #2' : (rank === 3 ? '🥉 #3' : `#${rank}`));
-                    const rankClass = rank === 1 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : (rank === 2 ? 'bg-slate-300/20 text-slate-200 border-slate-400/40' : (rank === 3 ? 'bg-orange-500/20 text-orange-300 border-orange-500/40' : 'bg-slate-800 text-slate-400 border-slate-700'));
+                    const rankBadge = rank;
+                    const rankClass = rank <= 3 ? 'bg-marker-tint text-ink border-marker/60' : 'bg-sheet-muted text-ink-3 border-line';
                     const rawAvatar = s.avatar || 'avatar_cowo_1';
                     const fileName = rawAvatar.endsWith('.png') ? rawAvatar : (rawAvatar + '.png');
-                    const teamBadge = s.team ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">Tim ${s.team}</span>` : '';
-                    const arenaBadge = subRoomsEnabled ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">🏟️ Arena ${s.arena_id || 1}</span>` : '';
+                    const teamBadge = s.team ? `<span class="ui-badge">Kelompok ${s.team}</span>` : '';
+                    const arenaBadge = subRoomsEnabled ? `<span class="ui-badge">Arena ${s.arena_id || 1}</span>` : '';
 
                     return `
-                        <tr class="hover:bg-slate-900/60 transition-colors">
+                        <tr class="hover:bg-sheet-muted transition-colors">
                             <td class="py-3 px-4 text-center">
-                                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-xs font-black border ${rankClass}">
+                                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-xs font-bold border ${rankClass}">
                                     ${rankBadge}
                                 </span>
                             </td>
                             <td class="py-3 px-4">
                                 <div class="flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
-                                        <img src="/avatars/${fileName}" alt="Avatar" class="w-full h-full object-cover" onerror="this.src='/avatars/avatar_cowo_1.png'">
+                                    <div class="w-8 h-8 rounded-xl bg-sheet border border-line overflow-hidden flex items-center justify-center shrink-0">
+                                        <img src="/avatars/${escapeHtml(fileName)}" alt="" class="w-full h-full object-cover" onerror="this.src='/avatars/avatar_cowo_1.png'">
                                     </div>
-                                    <span class="font-bold text-white text-xs sm:text-sm">${escapeHtml(s.student_name)}</span>
+                                    <span class="font-bold text-ink text-xs sm:text-sm">${escapeHtml(s.student_name)}</span>
                                 </div>
                             </td>
-                            <td class="py-3 px-4 text-center">
+                            <td class="hidden py-3 px-4 text-center sm:table-cell">
                                 <div class="flex flex-wrap items-center justify-center gap-1">
                                     ${arenaBadge}
                                     ${teamBadge}
-                                    ${!arenaBadge && !teamBadge ? '<span class="text-slate-500 text-xs">-</span>' : ''}
+                                    ${!arenaBadge && !teamBadge ? '<span class="text-ink-3 text-xs">-</span>' : ''}
                                 </div>
                             </td>
-                            <td class="py-3 px-4 text-center">
-                                <span class="font-mono font-bold text-xs text-slate-300 bg-slate-900/90 px-2 py-1 rounded-lg border border-slate-800">${Number(s.total_time || 0).toFixed(1)}s</span>
+                            <td class="hidden py-3 px-4 text-center sm:table-cell">
+                                <span class="num font-bold text-xs text-ink-2 bg-sheet px-2 py-1 rounded-lg border border-line">${Number(s.total_time || 0).toFixed(1)}s</span>
                             </td>
                             <td class="py-3 px-4 text-right">
-                                <span class="font-mono font-black text-amber-400 text-base">${Number(s.score) || 0}</span>
-                                <span class="text-[10px] text-slate-400 font-bold ml-1">Pts</span>
+                                <span class="num text-base font-extrabold text-ink">${Number(s.score) || 0}</span>
                             </td>
-                            <td class="py-3 px-4 text-center">
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                                    Aktif
-                                </span>
-                            </td>
+
                         </tr>
                     `;
                 }).join('');
@@ -1874,7 +1424,7 @@
 
                 let colsHtml = '';
                 for (let i = 1; i <= k; i++) {
-                    const pal = groupPalette[i] || { name: `Kelompok ${i}`, label: `Kelompok ${i}`, colorName: 'Tim', badge: 'bg-slate-800 text-slate-300 border-slate-700', border: 'border-slate-800' };
+                    const pal = groupPalette[i] || { name: `Kelompok ${i}`, label: `Kelompok ${i}`, colorName: 'Tim', badge: 'bg-sheet-muted text-ink-2 border-line-strong', border: 'border-line' };
                     const members = cachedParticipants.filter(p => parseInt(p.team) === i);
                     const grpInfo = groups.find(g => parseInt(g.id) === i);
                     const maxCap = grpInfo ? grpInfo.max_capacity : Math.ceil(studentCount / k);
@@ -1882,20 +1432,20 @@
 
                     let membersList = '';
                     if (members.length === 0) {
-                        membersList = `<div class="py-8 text-center text-slate-600 text-xs font-semibold">Belum ada anggota</div>`;
+                        membersList = `<div class="py-8 text-center text-ink-3 text-xs font-semibold">Belum ada anggota</div>`;
                     } else {
                         membersList = `<div class="space-y-2 max-h-80 overflow-y-auto pr-1">` + members.map(m => {
                             const rawAv = m.avatar || 'avatar_cowo_1';
                             const fName = rawAv.endsWith('.png') ? rawAv : (rawAv + '.png');
                             return `
-                                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900 border border-slate-800/80 hover:border-slate-700 group transition-all">
+                                <div class="flex items-center justify-between p-2 rounded-xl bg-sheet border border-line hover:border-line-strong group transition-all">
                                     <div class="flex items-center gap-2 truncate">
-                                        <div class="w-8 h-8 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
+                                        <div class="w-8 h-8 rounded-lg bg-sheet-muted overflow-hidden shrink-0 flex items-center justify-center">
                                             <img src="/avatars/${fName}" alt="Avatar" class="w-full h-full object-cover">
                                         </div>
-                                        <span class="text-xs font-bold text-white truncate">${escapeHtml(m.student_name)}</span>
+                                        <span class="text-xs font-bold text-ink truncate">${escapeHtml(m.student_name)}</span>
                                     </div>
-                                    <button type="button" class="btnOpenMoveModal text-[10px] font-black px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-400 hover:text-white transition-colors" data-id="${m.id}" data-name="${escapeHtml(m.student_name)}" data-team="${i}" title="Pindahkan ke kelompok lain">
+                                    <button type="button" class="btnOpenMoveModal rounded-lg border border-line px-2 py-1 text-[12px] font-semibold text-ink-2 hover:border-line-strong hover:text-ink" data-id="${m.id}" data-name="${escapeHtml(m.student_name)}" data-team="${i}" title="Pindahkan ke kelompok lain">
                                         Pindah
                                     </button>
                                 </div>
@@ -1904,15 +1454,15 @@
                     }
 
                     colsHtml += `
-                        <div class="p-4 rounded-3xl bg-slate-950/90 border-2 ${pal.border} flex flex-col justify-between shadow-xl">
+                        <div class="p-4 rounded-2xl bg-paper border-2 ${pal.border} flex flex-col justify-between shadow-xl">
                             <div class="space-y-3">
-                                <div class="flex items-center justify-between pb-2.5 border-b border-slate-800/80">
+                                <div class="flex items-center justify-between pb-2.5 border-b border-line">
                                     <div class="flex items-center gap-2">
                                         <span class="w-3 h-3 rounded-full" style="background-color: ${pal.hex}"></span>
-                                        <h4 class="text-xs sm:text-sm font-black text-white">${pal.name}</h4>
+                                        <h4 class="text-xs sm:text-sm font-bold text-ink">${pal.name}</h4>
                                     </div>
-                                    <span class="text-[11px] font-mono font-black px-2 py-0.5 rounded-full ${isFull ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : 'bg-slate-800 text-slate-300 border border-slate-700'}">
-                                        ${members.length}/${maxCap} ${isFull ? '(Penuh)' : ''}
+                                    <span class="text-[11px] num font-bold px-2 py-0.5 rounded-full ${isFull ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30' : 'bg-sheet-muted text-ink-2 border border-line-strong'}">
+                                        ${members.length}/${maxCap}${isFull ? ' penuh' : ''}
                                     </span>
                                 </div>
                                 ${membersList}
@@ -1934,6 +1484,7 @@
                         const pName = btn.getAttribute('data-name');
                         const currentTeam = parseInt(btn.getAttribute('data-team')) || 0;
 
+                        if (blockIfLobbyLocked()) return;
                         if (moveTargetName) moveTargetName.textContent = `"${pName}"`;
 
                         const k = currentGroupDivision ? currentGroupDivision.group_count : 4;
@@ -1942,9 +1493,9 @@
                             const pal = groupPalette[t] || { name: `Kelompok ${t}`, label: `Kelompok ${t}` };
                             const isCurrent = t === currentTeam;
                             optsHtml += `
-                                <button type="button" class="btnExecuteMoveTeam p-2.5 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between ${isCurrent ? 'bg-blue-600/20 border-blue-500 text-blue-300 pointer-events-none' : 'bg-slate-800/90 hover:bg-slate-700 border-slate-700 text-slate-200'}" data-team="${t}">
-                                    <span>${pal.label} (${pal.colorName})</span>
-                                    ${isCurrent ? '<i data-lucide="check" class="w-3.5 h-3.5 text-blue-400"></i>' : ''}
+                                <button type="button" class="btnExecuteMoveTeam p-2.5 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between ${isCurrent ? 'border-school bg-school-tint text-ink pointer-events-none' : 'border-line bg-paper text-ink-2 hover:border-line-strong'}" data-team="${t}">
+                                    <span class="flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full" style="background:${pal.hex || '#64748b'}"></span>${pal.label}</span>
+                                    ${isCurrent ? '<span class="text-[12px] text-school">Saat ini</span>' : ''}
                                 </button>
                             `;
                         }
@@ -2002,6 +1553,7 @@
             const lockText = document.getElementById('lockText');
 
             btnToggleLock?.addEventListener('click', async () => {
+                if (blockIfLobbyLocked()) return;
                 try {
                     const res = await fetch(toggleLockUrl, {
                         method: 'POST',
@@ -2015,10 +1567,13 @@
                         const locked = data.is_locked;
                         lockText.textContent = locked ? 'Ruangan Dikunci' : 'Ruangan Terbuka';
                         if (lockIconWrapper) {
-                            lockIconWrapper.innerHTML = `<i data-lucide="${locked ? 'lock' : 'unlock'}" id="lockIcon" class="w-4 h-4 ${locked ? 'text-rose-400' : 'text-emerald-400'}" aria-hidden="true"></i>`;
+                            lockIconWrapper.innerHTML = `<i data-lucide="${locked ? 'lock' : 'lock-open'}" id="lockIcon" class="h-5 w-5 ${locked ? 'text-danger' : 'text-school'}" aria-hidden="true"></i>`;
                         }
                         showToast(data.message, locked ? 'error' : 'success');
                         if (typeof lucide !== 'undefined') lucide.createIcons();
+                    } else {
+                        if (res.status === 423) applyLobbyGameLock(true);
+                        showToast(data.message || 'Gagal mengubah status ruangan.', 'error');
                     }
                 } catch (err) {
                     showToast('Gagal mengubah status ruangan.', 'error');
@@ -2084,14 +1639,14 @@
                     startChimeRhythm();
                     musicText.textContent = 'Musik Nyala';
                     if (musicIconWrapper) {
-                        musicIconWrapper.innerHTML = `<i data-lucide="volume-2" id="musicIcon" class="w-4 h-4 text-emerald-400" aria-hidden="true"></i>`;
+                        musicIconWrapper.innerHTML = `<i data-lucide="volume-2" id="musicIcon" class="h-5 w-5 text-school" aria-hidden="true"></i>`;
                     }
-                    showToast('Musik latar lobi diaktifkan', 'info');
+                    showToast('Musik lobi menyala.', 'info');
                 } else {
                     stopChimeRhythm();
                     musicText.textContent = 'Musik Mati';
                     if (musicIconWrapper) {
-                        musicIconWrapper.innerHTML = `<i data-lucide="volume-x" id="musicIcon" class="w-4 h-4 text-slate-500" aria-hidden="true"></i>`;
+                        musicIconWrapper.innerHTML = `<i data-lucide="volume-x" id="musicIcon" class="h-5 w-5 text-ink-3" aria-hidden="true"></i>`;
                     }
                 }
                 if (typeof lucide !== 'undefined') lucide.createIcons();

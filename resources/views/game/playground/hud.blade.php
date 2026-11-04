@@ -52,6 +52,11 @@
             <button class="hud-icon-btn" id="btnToggleFullscreen" title="Layar Penuh">
                 <i class="bi bi-arrows-fullscreen"></i>
             </button>
+            @if(!empty($isHost))
+            <a href="{{ route('games.index') }}" class="hud-icon-btn text-danger" title="Kembali ke Katalog Game" onclick="return confirm('Apakah kamu yakin ingin keluar dari permainan?');">
+                <i class="bi bi-box-arrow-right"></i>
+            </a>
+            @endif
         </div>
     </div>
 

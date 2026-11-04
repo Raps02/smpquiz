@@ -3,9 +3,12 @@
     $roomTitle = $room->title ?? $room->quiz_title ?? 'Balap Perahu Beregu - Regatta Kuis';
     $currentUser = auth()->user();
     $pName = $playerName ?? ($currentUser->name ?? (session('student_name') ?? 'Pemain Murid'));
-    $playerTeamId = (int) request('team', ($player->team ?? session('player_team') ?? 2));
+    // Tim & nama di sesi asli dikunci ke data server; ?team= hanya untuk demo DEMO99.
+    $serverTeamId = $player->team ?? session('player_team') ?? 2;
+    $playerTeamId = (int) ($roomCode === 'DEMO99' ? request('team', $serverTeamId) : $serverTeamId);
     if ($playerTeamId < 1 || $playerTeamId > 4) $playerTeamId = 2;
-    $isHostUser = (isset($room) && $currentUser && ($currentUser->id === ($room->teacher_id ?? $room->user_id ?? 0))) || ($currentUser && in_array($currentUser->role ?? '', ['guru', 'admin'])) || request('host') === '1' || (!empty($isHost) && $isHost === true);
+    // Status host ditentukan controller (pemilik sesi / admin). Parameter URL `?host=1` tidak lagi dipercaya.
+    $isHostUser = ! empty($isHost);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -13,6 +16,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>window.qmEsc = window.qmEsc || function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };</script>
     <title>🚣 Balap Perahu Beregu - {{ $roomTitle }} - PIN #{{ $roomCode }} | QuizMaster</title>
     @include('partials.prevent-back-cache')
     @include('partials.broadcasting-config')
@@ -87,7 +91,7 @@
         }
     </style>
 </head>
-<body class="relative w-screen h-screen overflow-hidden select-none bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
+<body class="relative w-screen h-screen overflow-hidden select-none">
 
     <!-- Modal Kustomisasi Tim & Karakter -->
     <div id="lobbyModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-4 overflow-y-auto">
@@ -103,7 +107,7 @@
                         Kustomisasi Tim Perahu & Karakter
                     </h1>
                     <p class="text-slate-300 text-sm mt-1">
-                        Pilih perahu naga berukir dan model karakter pixel-art sebelum memacu dayungan menuju garis Finish 1.000m!
+                        Semua anggota menjawab soal di perangkat masing-masing. Makin banyak jawaban benar tim, makin cepat perahu menuju garis finis 1.000 m.
                     </p>
                 </div>
                 <button id="closeLobbyTopBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold">
@@ -137,9 +141,7 @@
 
             <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-slate-700/80">
                 <div class="text-xs text-slate-400 flex flex-wrap items-center gap-2">
-                    <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-amber-300 font-bold">🎯 Jawab Benar = Semburan Naga Turbo (+100m)</span>
-                    <span>•</span>
-                    <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-emerald-300 font-bold">🏁 Selesai Soal = Garis Finish!</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-amber-300 font-bold">Setiap jawaban benar anggota tim memajukan perahu</span>
                 </div>
                 <button id="startRaceBtn"
                     class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-blue-500 via-indigo-600 to-blue-600 hover:from-blue-400 hover:to-indigo-500 text-white font-extrabold text-base shadow-xl shadow-blue-600/40 border border-blue-300/40 transition transform active:scale-95 flex items-center justify-center gap-2">
@@ -179,7 +181,7 @@
             <!-- Pos Kuis / Lane Switcher Bar -->
             <div class="hud-card rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-xl">
                 <div class="text-[10px] font-extrabold uppercase leading-tight text-slate-300 tracking-wider pr-1">
-                    POS<br>KUIS
+                    KAMERA
                 </div>
                 <div id="laneSwitcherContainer" class="flex items-center gap-1.5"></div>
             </div>
@@ -191,27 +193,17 @@
                     <div id="hudDistanceText" class="text-sm font-extrabold text-sky-300 font-mono">0m / 1000m</div>
                 </div>
                 <div class="text-center px-2 border-r border-slate-700">
-                    <div class="text-[10px] uppercase font-bold text-slate-400">Kecepatan</div>
-                    <div id="hudKnotsText" class="text-sm font-extrabold text-emerald-300 font-mono">0.0 Knot</div>
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Benar Tim</div>
+                    <div id="hudKnotsText" class="text-sm font-extrabold text-emerald-300 font-mono">0</div>
                 </div>
-                <div class="flex items-center gap-1.5 pl-1">
-                    <span class="text-lg">🔥</span>
-                    <div>
-                        <div class="text-[10px] uppercase font-bold text-slate-400">Status Perahu</div>
-                        <div id="hudComboText" class="text-xs font-extrabold text-amber-300">Siap Meluncur</div>
-                    </div>
+                <div class="text-center px-2">
+                    <div class="text-[10px] uppercase font-bold text-slate-400">Posisi</div>
+                    <div id="hudComboText" class="text-sm font-extrabold text-amber-300 font-mono">#1</div>
                 </div>
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 pointer-events-auto ml-auto @if(!empty($isHostUser)) mr-0 lg:mr-[370px] @endif">
-            <button id="triggerDragonVfxBtn"
-                class="hud-card hover:bg-amber-500/30 active:scale-95 transition rounded-2xl px-3.5 py-2.5 text-amber-200 flex items-center gap-1.5 text-xs font-extrabold border-2 border-amber-400 bg-amber-500/20 turbo-glow"
-                title="Pemicu Efek Semburan Naga, Gelombang Kejut & Kembang Api!">
-                <span>🐉</span>
-                <span>Efek Turbo Naga!</span>
-            </button>
-
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto ml-auto">
             <button id="toggleQuizPanelBtn"
                 class="hud-card hover:bg-slate-800/95 active:scale-95 transition rounded-2xl px-3.5 py-2.5 text-white flex items-center gap-2 text-xs font-extrabold border border-sky-400/60 bg-sky-500/10">
                 <span>❓</span>
@@ -229,6 +221,7 @@
                 <span>🚣</span>
                 <span class="hidden md:inline">Ganti Tim</span>
             </button>
+
         </div>
     </div>
 
@@ -236,36 +229,19 @@
     <div id="quizConsoleWrapper" class="fixed bottom-16 md:bottom-4 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-2xl pointer-events-auto transition-all duration-300">
         <div class="hud-card rounded-3xl p-3.5 md:p-4 text-white border-2 border-blue-400/50 shadow-2xl">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-700/80">
-                <div class="flex items-center gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
                     <span id="quizNumberBadge" class="px-2.5 py-1 rounded-xl bg-blue-600 text-white font-extrabold text-xs shadow">
-                        POS DAYUNG #1
-                    </span>
-                    <span id="quizTurnBadge" class="px-2.5 py-1 rounded-xl bg-emerald-500 text-white font-extrabold text-xs shadow uppercase tracking-wide">
-                        🎯 GILIRAN KAMU
+                        SOAL 1
                     </span>
                     <span id="relayStatusBadge" class="text-xs font-bold text-amber-300 flex items-center gap-1">
-                        <span>⚡ Jawab Benar = Semburan Naga Turbo (+100m)</span>
+                        <span>Jawab benar = perahu tim maju</span>
                     </span>
                 </div>
 
-                <div class="flex items-center gap-2.5 ml-auto">
-                    <div class="flex flex-col items-end">
-                        <div class="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1.5">
-                            <span>🏁 Etape:</span>
-                            <span id="quizEtapeLabel" class="text-sky-300 font-extrabold font-mono">Pos 1 / 10</span>
-                        </div>
-                        <div class="w-24 sm:w-32 h-2 rounded-full bg-slate-900 border border-slate-700 overflow-hidden relative mt-0.5">
-                            <div id="quizProgressBar" class="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-emerald-400 transition-all duration-300 rounded-full" style="width: 0%;"></div>
-                        </div>
-                    </div>
-                    <div id="quizEtapeBadge" class="px-2.5 py-1 rounded-xl bg-slate-800/90 border border-amber-400/40 text-amber-300 font-extrabold text-xs flex items-center gap-1 shadow-inner">
-                        <span id="quizEtapePercent">0%</span>
-                    </div>
-                </div>
             </div>
 
             <div id="raceQuestionText" class="text-xs sm:text-sm md:text-base font-bold text-white leading-snug mb-2.5 bg-slate-900/85 px-3.5 py-2.5 rounded-2xl border border-slate-700/90">
-                Memuat soal estafet perahu...
+                Memuat soal...
             </div>
 
             <div id="raceOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
@@ -320,19 +296,7 @@
                 <button id="closeStandingsBtn" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
             </div>
 
-            <div id="standingsList" class="space-y-3 max-h-60 overflow-y-auto pr-1 mb-3"></div>
-
-            <!-- Review Pembahasan & Kunci Jawaban Lengkap (Di Akhir Game) -->
-            <div id="standingsReviewWrap" class="hidden w-full text-left space-y-2 mb-4 border-t border-slate-700 pt-3">
-                <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
-                    <span class="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                        <span>📖</span>
-                        <span>Pembahasan & Kunci Jawaban Lengkap</span>
-                    </span>
-                    <span class="text-[10px] font-bold text-slate-400" id="standingsReviewCount">0 Soal</span>
-                </div>
-                <div id="standingsReviewList" class="space-y-2 max-h-44 overflow-y-auto pr-1 text-xs"></div>
-            </div>
+            <div id="standingsList" class="space-y-3 max-h-80 overflow-y-auto pr-1 mb-5"></div>
 
             <div class="flex items-center justify-between gap-3 pt-3 border-t border-slate-700">
                 <div class="text-xs text-slate-400">
@@ -359,6 +323,10 @@
 
     <!-- Host Leaderboard Controls -->
     @include('game.partials.host-game-controls')
+    @if(!empty($isHostUser))
+        {{-- Statistik tim memenuhi bagian atas; bar kontrol guru turun ke bawah tombol kanan. --}}
+        <style>#hostGameHudBar { top: calc(152px + env(safe-area-inset-top, 0px)) !important; }</style>
+    @endif
 
     <script>
         /* ================= 1. PURE WEB AUDIO SYNTHESIZER ================= */
@@ -411,52 +379,15 @@
         };
 
         /* ================= 2. KONFIGURASI KARAKTER & TIM PERAHU ================= */
+        // Model karakter: seragam sekolah + rompi pelampung warna tim.
         const CREW_AVATARS = [
-            {
-                id: 'jack',
-                name: 'Model Klasik SMP',
-                role: 'Pendayung Utama',
-                skin: '#9c623e',
-                hair: '#422818',
-                shirt: '#2563eb',
-                collar: '#facc15',
-                hatType: 'none',
-                hatColor: '#2563eb'
-            },
-            {
-                id: 'ruby',
-                name: 'Kapten Haluan Ruby',
-                role: 'Pengatur Ritme',
-                skin: '#9c623e',
-                hair: '#3b2214',
-                shirt: '#dc2626',
-                collar: '#facc15',
-                hatType: 'bandana',
-                hatColor: '#ef4444'
-            },
-            {
-                id: 'barnaby',
-                name: 'Penabuh Genderang',
-                role: 'Komando Naga',
-                skin: '#8d5534',
-                hair: '#29170e',
-                shirt: '#0284c7',
-                collar: '#fde047',
-                hatType: 'tricorn',
-                hatColor: '#1e293b'
-            },
-            {
-                id: 'marina',
-                name: 'Navigator Marina',
-                role: 'Ahli Angin Layar',
-                skin: '#a96e46',
-                hair: '#3b2214',
-                shirt: '#0d9488',
-                collar: '#fde047',
-                hatType: 'bandana',
-                hatColor: '#10b981'
-            }
+            { id: 'peci', name: 'Peci Hitam', role: 'Pendayung', skin: '#a0673f', hair: '#2b1a10', hatType: 'peci', hatColor: '#111827' },
+            { id: 'kerudung', name: 'Kerudung Putih', role: 'Pendayung', skin: '#c68a5c', hair: '#2b1a10', hatType: 'hijab', hatColor: '#f1f5f9' },
+            { id: 'topi', name: 'Topi Sekolah', role: 'Pendayung', skin: '#8d5534', hair: '#1f140c', hatType: 'cap', hatColor: '#1e3a8a' },
+            { id: 'kerudung-biru', name: 'Kerudung Biru', role: 'Pendayung', skin: '#b07548', hair: '#2b1a10', hatType: 'hijab', hatColor: '#38bdf8' },
+            { id: 'rambut', name: 'Ikat Kepala', role: 'Pendayung', skin: '#9c623e', hair: '#3b2214', hatType: 'bandana', hatColor: '#dc2626' }
         ];
+        const GURU_AVATAR = { skin: '#a0673f', hair: '#2b1a10', hatType: 'peci', hatColor: '#111827' };
 
         const TEAM_BOATS_CONFIG = [
             {
@@ -469,7 +400,7 @@
                 woodDeck: '#92400e',
                 sailColor: '#ef4444',
                 badgeColor: '#ef4444',
-                crewNames: ['Raka_Kapten', 'Dinda_Dayung', 'Fajar_07', 'Sinta_Merah']
+                crewNames: ['Raka', 'Dinda', 'Fajar', 'Sinta']
             },
             {
                 id: 2,
@@ -481,7 +412,7 @@
                 woodDeck: '#78350f',
                 sailColor: '#3b82f6',
                 badgeColor: '#3b82f6',
-                crewNames: ['Budi_Nakhoda', '{{ $pName }}', 'Citra_Kilat', 'Deni_Samudra']
+                crewNames: ['Budi', 'Ayu', 'Citra', 'Deni']
             },
             {
                 id: 3,
@@ -493,7 +424,7 @@
                 woodDeck: '#78350f',
                 sailColor: '#10b981',
                 badgeColor: '#10b981',
-                crewNames: ['Arya_Zamrud', 'Nadia_12', 'Reza_Ombak', 'Putri_Hijau']
+                crewNames: ['Arya', 'Nadia', 'Reza', 'Putri']
             },
             {
                 id: 4,
@@ -505,8 +436,12 @@
                 woodDeck: '#5c2808',
                 sailColor: '#f59e0b',
                 badgeColor: '#f59e0b',
-                crewNames: ['Galih_Surya', 'Tiara_Emas', 'Bagas_Dayung', 'Laras_09']
-            }
+                crewNames: ['Galih', 'Tiara', 'Bagas', 'Laras']
+            },
+            { id: 5, name: 'Ungu Nusa', motto: 'Bersatu Kita Laju', hullPrimary: '#7c3aed', hullSecondary: '#4c1d95', trimGold: '#fde047', woodDeck: '#78350f', sailColor: '#a78bfa', badgeColor: '#8b5cf6', crewNames: ['Eko', 'Fina', 'Gita', 'Hadi'] },
+            { id: 6, name: 'Jingga Bahari', motto: 'Pantang Mundur', hullPrimary: '#ea580c', hullSecondary: '#7c2d12', trimGold: '#fef08a', woodDeck: '#5c2808', sailColor: '#fb923c', badgeColor: '#f97316', crewNames: ['Indra', 'Juli', 'Kiki', 'Lutfi'] },
+            { id: 7, name: 'Toska Lautan', motto: 'Tenang & Pasti', hullPrimary: '#0e7490', hullSecondary: '#164e63', trimGold: '#fde047', woodDeck: '#78350f', sailColor: '#22d3ee', badgeColor: '#06b6d4', crewNames: ['Maya', 'Nino', 'Omar', 'Prita'] },
+            { id: 8, name: 'Mutiara Merah Muda', motto: 'Cermat & Lincah', hullPrimary: '#be185d', hullSecondary: '#831843', trimGold: '#fde047', woodDeck: '#78350f', sailColor: '#f472b6', badgeColor: '#ec4899', crewNames: ['Qori', 'Rani', 'Sari', 'Tono'] }
         ];
 
         /* ================= 3. SOAL DARI GURU (SERVER BINDING) ================= */
@@ -606,21 +541,33 @@
             RACE_QUESTIONS = DEFAULT_QUESTIONS;
         }
 
-        const TOTAL_QUESTIONS = Math.max(1, RACE_QUESTIONS.length);
-        const METERS_PER_QUESTION = 100;
-        const TRACK_LENGTH_METERS = TOTAL_QUESTIONS * METERS_PER_QUESTION;
+        const TRACK_LENGTH_METERS = 1000;
         const PIXELS_PER_METER = 7.5;
         const START_X = 340;
         const FINISH_X = START_X + TRACK_LENGTH_METERS * PIXELS_PER_METER;
 
         const ROOM_CODE = "{{ $roomCode }}";
         const IS_HOST = {{ $isHostUser ? 'true' : 'false' }};
+        // Mode penonton: guru di sesi asli hanya memantau perahu (tidak menjawab / mengirim emoji).
+        const IS_SPECTATOR = IS_HOST && !!ROOM_CODE && ROOM_CODE !== 'DEMO99';
+        // Sesi asli: perahu (tim) & nama murid mengikuti data server. Giliran mendayung dicocokkan
+        // berdasarkan nama, sehingga mengganti nama/perahu di klien bisa dipakai menjawab atas nama teman.
+        const IDENTITY_LOCKED = !!ROOM_CODE && ROOM_CODE !== 'DEMO99';
+        // Sub-Room aktif: channel realtime khusus arena (mis. ".a2"), ditentukan server.
+        const ARENA_SUFFIX = "{{ $arenaChannelSuffix ?? '' }}";
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const IS_DEMO = !ROOM_CODE || ROOM_CODE === 'DEMO99';
+        const MY_PARTICIPANT_ID = @json(session('participant_id'));
+        const PROGRESS_URL = `/game/${encodeURIComponent(ROOM_CODE)}/sync-progress`;
+        // Guru membuka satu arena Sub-Room (?arena=N): progres hanya dari murid arena itu.
+        const ARENA_FILTER = ARENA_SUFFIX ? (parseInt(ARENA_SUFFIX.replace(/\D/g, ''), 10) || null) : null;
+        const LANE_TOP = 280;
+        const LANE_H = 120;
 
         /* ================= 4. STATE SIMULASI REGATTA ================= */
         const state = {
             player: {
-                name: "{{ $pName }}",
+                name: @json($pName),
                 roomCode: "{{ $roomCode }}",
                 teamId: {{ $playerTeamId }},
                 avatar: CREW_AVATARS[0],
@@ -639,8 +586,10 @@
             raceFinished: false,
             questionIndex: 0,
             quizLocked: false,
-            onlineTeamMembers: [],
-            isMyTurn: true,
+            teamData: {},
+            demoTeams: null,
+            quizStarted: false,
+            myDone: false,
             boats: [],
             guruBoat: {
                 x: START_X + 60,
@@ -691,11 +640,9 @@
         function triggerDragonTurboVFX(boat, customBannerText = null) {
             if (!boat) return;
             SoundFX.playDragonRoar();
-            boat.boostVelocity = Math.min(9.5, boat.boostVelocity + 5.8);
-            boat.comboStreak = Math.max(2, boat.comboStreak + 1);
             boat.dragonBreathTimer = 85;
-            state.screenShake = 14;
-            state.speedLinesTimer = 75;
+            state.screenShake = 8;
+            state.speedLinesTimer = 60;
 
             state.shockwaves.push({
                 x: boat.x + 30,
@@ -729,22 +676,20 @@
                 }
             }
 
-            boat.crew.forEach((m) => {
-                m.emoji = '🔥';
-                m.emojiTimer = 135;
-            });
+            const me = myCrewMember(boat);
+            if (me) { me.emoji = '🔥'; me.emojiTimer = 120; }
 
             spawnFloatingText(
-                boat.x + 20,
-                boat.y - 68,
-                customBannerText || `🐉 SEMBURAN NAGA TURBO! +85m`,
+                boat.x + 200,
+                boat.y - 14,
+                customBannerText || '🐉 Perahu maju!',
                 '#fde047'
             );
         }
 
         function spawnDragonBreathFrame(boat) {
-            const mouthX = boat.x + 126;
-            const mouthY = boat.y - 22;
+            const mouthX = boat.x + 150;
+            const mouthY = boat.y - 50;
             const flameColors = ['#fef08a', '#facc15', '#f97316', '#ef4444', '#38bdf8'];
             for (let i = 0; i < 4; i++) {
                 state.dragonFireParticles.push({
@@ -759,7 +704,191 @@
             }
         }
 
-        /* ================= 6. INISIALISASI PERAHU & LINTASAN ================= */
+        /* ================= 6. TIM, PERAHU & PROGRES ================= */
+        // Alur kelompok: semua anggota menjawab soal di perangkat masing-masing.
+        // Jarak perahu = jawaban benar tim / (anggota x jumlah soal) x 1000 m, jadi besar tim tidak berpengaruh.
+        function hashName(text) {
+            let h = 0;
+            const s = String(text || '');
+            for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+            return h;
+        }
+
+        function teamConfig(teamId) {
+            return TEAM_BOATS_CONFIG.find((c) => c.id === teamId) || TEAM_BOATS_CONFIG[0];
+        }
+
+        function activeTeamIds() {
+            if (IS_DEMO) return [1, 2, 3, 4];
+            const ids = new Set(Object.keys(state.teamData).map(Number).filter((t) => t >= 1 && t <= TEAM_BOATS_CONFIG.length));
+            if (!IS_SPECTATOR) ids.add(state.player.teamId);
+            if (ids.size === 0) { ids.add(1); ids.add(2); }
+            return [...ids].sort((a, b) => a - b);
+        }
+
+        function teamMemberNames(teamId) {
+            const td = state.teamData[teamId];
+            let names = td ? td.members.map((m) => m.name) : (IS_DEMO ? [...teamConfig(teamId).crewNames] : []);
+            const isMine = !IS_SPECTATOR && teamId === state.player.teamId;
+            if (isMine) {
+                const mine = td ? td.members.find((m) => String(m.id) === String(MY_PARTICIPANT_ID) || m.id === 'me') : null;
+                names = names.filter((n) => n !== (mine ? mine.name : state.player.name));
+                names.unshift(state.player.name);
+            }
+            return names;
+        }
+
+        function buildCrew(teamId) {
+            const isMine = !IS_SPECTATOR && teamId === state.player.teamId;
+            return teamMemberNames(teamId).slice(0, SEAT_OFFSETS.length).map((name, i) => ({
+                name,
+                isMainPlayer: isMine && i === 0,
+                avatar: isMine && i === 0 ? state.player.avatar : CREW_AVATARS[hashName(name) % CREW_AVATARS.length],
+                emoji: null,
+                emojiTimer: 0
+            }));
+        }
+
+        function teamCapacity(teamId) {
+            const members = state.teamData[teamId] ? state.teamData[teamId].members.length : 0;
+            return Math.max(1, members) * Math.max(1, RACE_QUESTIONS.length);
+        }
+
+        function myCrewMember(boat) {
+            return boat ? (boat.crew.find((m) => m && m.isMainPlayer) || boat.crew[0]) : null;
+        }
+
+        function syncBoatsWithTeams() {
+            const ids = activeTeamIds();
+            const prev = new Map(state.boats.map((b) => [b.id, b]));
+            state.boats = ids.map((id, idx) => {
+                const cfg = teamConfig(id);
+                const old = prev.get(id);
+                const boat = old || {
+                    ...cfg,
+                    x: START_X,
+                    distanceMeters: 0,
+                    targetMeters: 0,
+                    correct: 0,
+                    speedNow: 0,
+                    boostVelocity: 0,
+                    oarPhase: idx * 1.1,
+                    lastSplashStep: -1,
+                    comboStreak: 0,
+                    dragonBreathTimer: 0,
+                    score: 0,
+                    finishRank: null
+                };
+                const oldCrew = old ? old.crew : [];
+                boat.laneIndex = idx;
+                boat.y = LANE_TOP + idx * LANE_H + 58;
+                boat.crew = buildCrew(id).map((m) => {
+                    const o = oldCrew.find((c) => c && c.name === m.name);
+                    return o ? { ...m, emoji: o.emoji, emojiTimer: o.emojiTimer } : m;
+                });
+                boat.crewTotal = Math.max(boat.crew.length, state.teamData[id] ? state.teamData[id].members.length : 0);
+                return boat;
+            });
+            if (!state.boats.find((b) => b.id === state.focusedLaneId) && state.focusedLaneId !== 5) {
+                state.focusedLaneId = IS_SPECTATOR ? 0 : state.player.teamId;
+            }
+            renderLaneSwitcherBar();
+        }
+
+        function setTeamCorrect(boat, correct, quiet = false) {
+            const prev = boat.correct || 0;
+            boat.correct = correct;
+            boat.score = correct * 100;
+            boat.targetMeters = Math.min(TRACK_LENGTH_METERS, TRACK_LENGTH_METERS * correct / teamCapacity(boat.id));
+            if (quiet || correct <= prev) return;
+            const gained = correct - prev;
+            boat.dragonBreathTimer = Math.max(boat.dragonBreathTimer, 45);
+            spawnWaterSplash(boat.x + 40, boat.y + 18, 10, 1.5);
+            spawnFloatingText(boat.x + 200, boat.y - 14, `+${gained} benar`, '#86efac');
+        }
+
+        // Data tim: { [teamId]: { members: [{id, name}], correct } }
+        function applyTeamData(teams, quiet = false) {
+            state.teamData = teams;
+            syncBoatsWithTeams();
+            state.boats.forEach((b) => setTeamCorrect(b, teams[b.id] ? teams[b.id].correct : 0, quiet));
+        }
+
+        let progressBusy = false;
+        let progressLoaded = false;
+        async function refreshProgress() {
+            if (IS_DEMO || progressBusy) return;
+            progressBusy = true;
+            try {
+                const res = await fetch(PROGRESS_URL, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data || !data.success) return;
+                const arena = ARENA_FILTER || (data.sub_rooms_enabled ? Number(data.my_arena) : null);
+                const teams = {};
+                (data.participants || []).forEach((p) => {
+                    if (arena && Number(p.arena_id) !== arena) return;
+                    const t = Number(p.team);
+                    if (!(t >= 1 && t <= TEAM_BOATS_CONFIG.length)) return;
+                    if (!teams[t]) teams[t] = { members: [], correct: 0 };
+                    teams[t].members.push({ id: p.id, name: String(p.name || 'Murid') });
+                    teams[t].correct += Number(p.tasks_done) || 0;
+                });
+                Object.values(teams).forEach((t) => t.members.sort((a, b) => a.id - b.id));
+                applyTeamData(teams, !progressLoaded);
+                progressLoaded = true;
+            } catch (e) {
+                // Jaringan putus sesaat: coba lagi di putaran berikutnya.
+            } finally {
+                progressBusy = false;
+            }
+        }
+
+        let refreshTimer = null;
+        function scheduleRefresh(delay = 700) {
+            clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(refreshProgress, delay);
+        }
+
+        // Pratinjau DEMO99: 3 tim bot + 3 rekan bot menjawab soal secara acak.
+        function startDemoBots() {
+            const teams = {};
+            TEAM_BOATS_CONFIG.slice(0, 4).forEach((cfg) => {
+                const members = cfg.crewNames.map((n, i) => ({ id: `bot-${cfg.id}-${i}`, name: n, answered: 0, correct: 0 }));
+                if (cfg.id === state.player.teamId) members[0] = { id: 'me', name: state.player.name, answered: 0, correct: 0 };
+                teams[cfg.id] = { members, correct: 0 };
+            });
+            const total = RACE_QUESTIONS.length;
+            const tickBots = (quiet) => {
+                Object.values(teams).forEach((team) => {
+                    team.members.forEach((m) => {
+                        if (m.id === 'me') {
+                            m.correct = state.player.correctCount;
+                        } else if (m.answered < total && Math.random() < 0.16) {
+                            m.answered++;
+                            if (Math.random() < 0.7) m.correct++;
+                        }
+                    });
+                    team.correct = team.members.reduce((sum, m) => sum + m.correct, 0);
+                });
+                applyTeamData(teams, quiet);
+            };
+            state.demoTeams = teams;
+            tickBots(true);
+            setInterval(() => tickBots(false), 1000);
+        }
+
+        // Pratinjau: pindahkan "saya" ke perahu lain saat tim diganti di lobi.
+        function demoMoveMe(newTeamId) {
+            if (!state.demoTeams) return;
+            Object.entries(state.demoTeams).forEach(([tid, team]) => {
+                const idx = team.members.findIndex((m) => m.id === 'me');
+                if (idx >= 0) team.members[idx] = { id: `bot-${tid}-${idx}`, name: teamConfig(Number(tid)).crewNames[idx], answered: 0, correct: 0 };
+            });
+            const target = state.demoTeams[newTeamId];
+            if (target) target.members[0] = { id: 'me', name: state.player.name, answered: 0, correct: state.player.correctCount };
+        }
+
         function initBoatsAndTrack() {
             state.raceFinished = false;
             state.tick = 0;
@@ -770,43 +899,8 @@
             state.fireworks = [];
             state.floatingTexts = [];
 
-            const laneYPositions = [335, 455, 575, 695];
-
-            state.boats = TEAM_BOATS_CONFIG.map((cfg, idx) => {
-                const isPlayerTeam = cfg.id === state.player.teamId;
-                const crewNames = [...cfg.crewNames];
-                if (isPlayerTeam) {
-                    crewNames[1] = state.player.name;
-                }
-
-                return {
-                    ...cfg,
-                    laneIndex: idx,
-                    x: START_X,
-                    y: laneYPositions[idx],
-                    distanceMeters: 0,
-                    targetMeters: 0,
-                    aiQuestionIndex: 0,
-                    aiTimer: 200 + idx * 75 + Math.floor(Math.random() * 60),
-                    baseSpeed: 0,
-                    boostVelocity: 0,
-                    oarPhase: idx * 1.1,
-                    lastSplashStep: -1,
-                    comboStreak: 0,
-                    dragonBreathTimer: 0,
-                    score: 0,
-                    finishRank: null,
-                    crew: [
-                        { name: crewNames[0], role: 'drummer', avatar: CREW_AVATARS[(idx + 1) % 4], emoji: null, emojiTimer: 0 },
-                        { name: crewNames[1], role: 'rower', isMainPlayer: isPlayerTeam, avatar: isPlayerTeam ? state.player.avatar : CREW_AVATARS[0], emoji: null, emojiTimer: 0 },
-                        { name: crewNames[2], role: 'rower', avatar: CREW_AVATARS[(idx + 2) % 4], emoji: null, emojiTimer: 0 },
-                        { name: crewNames[3], role: 'rower', avatar: CREW_AVATARS[(idx + 3) % 4], emoji: null, emojiTimer: 0 }
-                    ]
-                };
-            });
-
+            syncBoatsWithTeams();
             state.guruBoat.x = START_X + 80;
-            state.focusedLaneId = state.player.teamId;
 
             state.coastalProps = [];
             for (let mx = 80; mx < FINISH_X + 600; mx += 165) {
@@ -839,329 +933,391 @@
                 });
             }
 
-            renderLaneSwitcherBar();
-            loadNextQuestion();
-
-            const distEl = document.getElementById('hudDistanceText');
-            if (distEl) distEl.textContent = `0m / ${TRACK_LENGTH_METERS}m`;
-            const miniLeadEl = document.getElementById('minimapLeadText');
-            if (miniLeadEl) miniLeadEl.textContent = `${TRACK_LENGTH_METERS}M`;
-
-            const myBoat = state.boats.find((b) => b.id === state.player.teamId);
-            if (myBoat) {
-                setTimeout(() => {
-                    triggerDragonTurboVFX(myBoat, '🐉 EFEK VISUAL TURBO & CIPRATAN AIR AKTIF!');
-                }, 250);
+            if (!state.quizStarted) {
+                state.quizStarted = true;
+                loadNextQuestion();
             }
         }
 
         /* ================= 7. DRAWING CANVAS ROUTINES ================= */
-        function drawPixelCharacter(ctx, cx, cy, scale, avatar, leanOffset = 0, isDrummer = false, tick = 0) {
+        // Karakter pendayung pixel-art, tampak samping menghadap haluan (kanan).
+        // Grid 16x22; baris 18 ke bawah tertutup lambung perahu saat di atas air.
+        function drawPixelCharacter(ctx, cx, cy, scale, avatar, leanOffset = 0, isDrummer = false, tick = 0, vestColor = null) {
             ctx.save();
             const ox = Math.floor(cx - 8 * scale + leanOffset * scale);
             const oy = Math.floor(cy - 12 * scale);
-
             const px = (x, y, w, h, color) => {
                 ctx.fillStyle = color;
                 ctx.fillRect(ox + x * scale, oy + y * scale, w * scale, h * scale);
             };
 
-            const outline = '#1e1612';
+            const O = '#1b1410';
+            const skin = avatar.skin || '#b07548';
+            const skinShade = avatar.skinShade || 'rgba(0,0,0,0.18)';
+            const hair = avatar.hair || '#2b1a10';
+            const vest = vestColor || avatar.vest || '#2563eb';
+            const shirt = '#f8fafc';
+            const hat = avatar.hatType || 'none';
 
-            px(4, 18, 3, 4, outline);
-            px(9, 18, 3, 4, outline);
-            px(5, 18, 2, 3, '#1e293b');
-            px(9, 18, 2, 3, '#1e293b');
+            // Kaki duduk (terlihat di pratinjau lobi)
+            px(4, 17, 10, 4, O);
+            px(5, 18, 8, 2, '#1e3a8a');
+            px(12, 18, 2, 3, O);
+            px(12, 19, 2, 1, '#334155');
 
-            px(3, 12, 10, 7, outline);
-            px(4, 13, 8, 5, avatar.shirt || '#2563eb');
-            px(7, 13, 2, 4, avatar.collar || '#facc15');
-            px(6, 13, 4, 1, avatar.collar || '#facc15');
+            // Badan: kemeja putih + rompi pelampung warna tim
+            px(4, 10, 9, 8, O);
+            px(5, 11, 7, 6, shirt);
+            px(5, 11, 5, 6, vest);
+            px(5, 16, 5, 1, 'rgba(0,0,0,0.22)');
+            px(6, 12, 3, 1, 'rgba(255,255,255,0.35)');
+            px(7, 13, 1, 1, '#fde047');
+            px(7, 15, 1, 1, '#fde047');
 
-            const armShift = isDrummer ? Math.round(Math.sin(tick * 0.35) * 1.5) : Math.round(leanOffset * 0.6);
-            px(2, 14 + armShift, 2, 3, outline);
-            px(12, 14 - (isDrummer ? armShift : -armShift), 2, 3, outline);
-            px(2, 15 + armShift, 1, 2, avatar.skin || '#9c623e');
-            px(13, 15 - (isDrummer ? armShift : -armShift), 1, 2, avatar.skin || '#9c623e');
+            // Lengan menjulur ke gagang dayung; penabuh mengayun pemukul
+            const swing = isDrummer ? Math.round(Math.sin(tick * 0.35) * 1.5) : 0;
+            px(9, 11 + swing, 5, 3, O);
+            px(10, 12 + swing, 3, 1, shirt);
+            px(13, 11 + swing, 3, 3, O);
+            px(13, 12 + swing, 2, 1, skin);
 
-            px(3, 2, 10, 11, outline);
-            px(2, 4, 12, 8, outline);
-            px(4, 3, 8, 3, avatar.hair || '#422818');
-            px(3, 4, 10, 3, avatar.hair || '#422818');
-            px(3, 6, 10, 6, avatar.skin || '#9c623e');
-            px(3, 6, 2, 2, avatar.hair || '#422818');
-            px(7, 6, 2, 1, avatar.hair || '#422818');
-            px(11, 6, 2, 2, avatar.hair || '#422818');
+            // Kepala (profil kanan)
+            px(4, 0, 8, 1, O);
+            px(3, 1, 10, 8, O);
+            px(4, 9, 8, 1, O);
+            px(4, 1, 8, 8, skin);
+            px(12, 4, 1, 3, O);
+            px(12, 5, 1, 1, skin);
+            px(4, 7, 3, 2, skinShade);
+            px(7, 9, 3, 2, O);
+            px(8, 9, 1, 1, skin);
 
-            px(4, 8, 2, 2, '#181210');
-            px(4, 8, 1, 1, '#ffffff');
-            px(10, 8, 2, 2, '#181210');
-            px(10, 8, 1, 1, '#ffffff');
-
-            px(3, 10, 2, 1, '#f48fb1');
-            px(11, 10, 2, 1, '#f48fb1');
-            px(7, 10, 2, 1, '#6d3d22');
-
-            if (avatar.hatType === 'bandana') {
-                px(3, 4, 10, 2, avatar.hatColor || '#ef4444');
-                px(7, 4, 2, 1, '#fef08a');
-            } else if (avatar.hatType === 'tricorn') {
-                px(1, 2, 14, 2, outline);
-                px(3, 0, 10, 3, outline);
-                px(2, 2, 12, 2, avatar.hatColor || '#1e293b');
-                px(4, 1, 8, 2, avatar.hatColor || '#1e293b');
-                px(6, 2, 4, 1, '#facc15');
+            if (hat === 'hijab') {
+                // Kerudung menutup kepala & bahu, wajah tetap terbuka
+                px(2, 0, 10, 1, O);
+                px(2, 1, 1, 12, O);
+                px(3, 1, 9, 2, avatar.hatColor);
+                px(3, 3, 4, 9, avatar.hatColor);
+                px(3, 10, 8, 3, avatar.hatColor);
+                px(3, 13, 8, 1, O);
+                px(4, 4, 2, 6, 'rgba(0,0,0,0.12)');
+                px(7, 2, 5, 1, avatar.hatColor);
+            } else {
+                // Rambut pendek
+                px(4, 1, 8, 2, hair);
+                px(4, 3, 3, 3, hair);
+                px(11, 2, 1, 1, hair);
+                if (hat === 'peci') {
+                    px(4, -2, 8, 4, O);
+                    px(5, -1, 6, 2, avatar.hatColor || '#111827');
+                    px(5, -1, 6, 1, 'rgba(255,255,255,0.12)');
+                } else if (hat === 'cap') {
+                    px(3, -1, 10, 3, O);
+                    px(4, 0, 8, 1, avatar.hatColor || '#1e3a8a');
+                    px(11, 1, 4, 2, O);
+                    px(12, 1, 3, 1, avatar.hatColor || '#1e3a8a');
+                    px(7, 0, 2, 1, '#fde047');
+                } else if (hat === 'bandana') {
+                    const tail = Math.round(Math.sin(tick * 0.3) * 1);
+                    px(4, 2, 8, 1, avatar.hatColor || '#dc2626');
+                    px(1, 2 + tail, 3, 1, avatar.hatColor || '#dc2626');
+                    px(0, 3 + tail, 2, 1, avatar.hatColor || '#dc2626');
+                }
             }
 
+            // Wajah
+            px(9, 4, 1, 2, '#181210');
+            px(9, 4, 1, 1, '#ffffff');
+            px(8, 6, 1, 1, 'rgba(244,114,182,0.55)');
+            px(10, 7, 2, 1, '#7c2d12');
+
+            ctx.restore();
+        }
+
+        // Posisi duduk 4 pendayung (relatif terhadap pusat perahu)
+        const SEAT_OFFSETS = [-70, -28, 14, 56];
+
+        function drawDragonHead(ctx, x, y, boat, tick, isTurbo) {
+            const jaw = isTurbo ? Math.abs(Math.sin(tick * 0.4)) * 5 : Math.abs(Math.sin(tick * 0.08)) * 2;
+            const O = '#1b1410';
+            ctx.save();
+            // Leher melengkung
+            ctx.fillStyle = O;
+            ctx.beginPath();
+            ctx.moveTo(x - 8, y + 6);
+            ctx.quadraticCurveTo(x + 6, y - 20, x + 6, y - 44);
+            ctx.lineTo(x + 26, y - 46);
+            ctx.quadraticCurveTo(x + 22, y - 14, x + 14, y + 8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = boat.hullPrimary;
+            ctx.beginPath();
+            ctx.moveTo(x - 4, y + 4);
+            ctx.quadraticCurveTo(x + 9, y - 20, x + 9, y - 42);
+            ctx.lineTo(x + 22, y - 43);
+            ctx.quadraticCurveTo(x + 19, y - 14, x + 11, y + 6);
+            ctx.closePath();
+            ctx.fill();
+            // Sisik leher
+            ctx.fillStyle = boat.trimGold;
+            for (let i = 0; i < 4; i++) ctx.fillRect(x + 11 + i, y - 8 - i * 9, 5, 3);
+
+            // Surai emas di tengkuk
+            ctx.fillStyle = boat.trimGold;
+            for (let i = 0; i < 4; i++) {
+                const wave = Math.sin(tick * 0.2 + i) * 2;
+                ctx.beginPath();
+                ctx.moveTo(x + 6, y - 14 - i * 9);
+                ctx.lineTo(x - 8 + wave, y - 18 - i * 9);
+                ctx.lineTo(x + 6, y - 22 - i * 9);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Kepala
+            const hx = x + 4, hy = y - 62;
+            ctx.fillStyle = O;
+            ctx.fillRect(hx - 2, hy - 2, 34, 22);
+            ctx.fillRect(hx + 30, hy + 4, 14, 12);
+            ctx.fillStyle = boat.hullPrimary;
+            ctx.fillRect(hx, hy, 30, 18);
+            ctx.fillRect(hx + 30, hy + 6, 12, 8);
+            // Moncong atas & rahang bawah
+            ctx.fillStyle = boat.hullSecondary;
+            ctx.fillRect(hx + 30, hy + 12, 12, 2);
+            ctx.fillStyle = O;
+            ctx.fillRect(hx + 14, hy + 18 + jaw, 30, 7);
+            ctx.fillStyle = boat.hullPrimary;
+            ctx.fillRect(hx + 16, hy + 19 + jaw, 26, 4);
+            // Mulut terbuka & gigi
+            ctx.fillStyle = '#7f1d1d';
+            ctx.fillRect(hx + 18, hy + 16, 24, 3 + jaw);
+            ctx.fillStyle = '#ffffff';
+            for (let t = 0; t < 4; t++) ctx.fillRect(hx + 20 + t * 6, hy + 16, 2, 2);
+            // Mata
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(hx + 18, hy + 3, 8, 6);
+            ctx.fillStyle = O;
+            ctx.fillRect(hx + 22, hy + 4, 3, 4);
+            // Lubang hidung & tanduk
+            ctx.fillStyle = O;
+            ctx.fillRect(hx + 38, hy + 7, 2, 2);
+            ctx.fillStyle = boat.trimGold;
+            ctx.fillRect(hx + 2, hy - 8, 4, 8);
+            ctx.fillRect(hx - 2, hy - 12, 4, 6);
+            ctx.fillRect(hx + 9, hy - 6, 4, 6);
+            ctx.fillRect(hx + 6, hy - 10, 4, 5);
+            // Janggut
+            ctx.fillStyle = boat.trimGold;
+            ctx.fillRect(hx + 24, hy + 25 + jaw, 3, 6);
+            ctx.fillRect(hx + 30, hy + 25 + jaw, 3, 4);
+            ctx.restore();
+        }
+
+        function drawDragonTail(ctx, x, y, boat, tick) {
+            const O = '#1b1410';
+            const sway = Math.sin(tick * 0.12) * 3;
+            ctx.save();
+            ctx.fillStyle = O;
+            ctx.beginPath();
+            ctx.moveTo(x + 14, y + 8);
+            ctx.quadraticCurveTo(x - 10, y - 4, x - 14 + sway, y - 40);
+            ctx.lineTo(x - 2 + sway, y - 42);
+            ctx.quadraticCurveTo(x + 4, y - 14, x + 22, y - 2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = boat.hullPrimary;
+            ctx.beginPath();
+            ctx.moveTo(x + 14, y + 5);
+            ctx.quadraticCurveTo(x - 6, y - 4, x - 11 + sway, y - 38);
+            ctx.lineTo(x - 4 + sway, y - 39);
+            ctx.quadraticCurveTo(x + 2, y - 14, x + 20, y - 2);
+            ctx.closePath();
+            ctx.fill();
+            // Sirip ekor
+            ctx.fillStyle = boat.trimGold;
+            ctx.beginPath();
+            ctx.moveTo(x - 12 + sway, y - 38);
+            ctx.lineTo(x - 30 + sway, y - 56);
+            ctx.lineTo(x - 8 + sway, y - 48);
+            ctx.lineTo(x - 4 + sway, y - 64);
+            ctx.lineTo(x + 2 + sway, y - 40);
+            ctx.closePath();
+            ctx.fill();
             ctx.restore();
         }
 
         function drawDetailedRacingBoat(ctx, boat, camX, camY, tick) {
             const bx = Math.floor(boat.x - camX);
             const by = Math.floor(boat.y - camY);
-            const bob = Math.sin(tick * 0.12 + boat.laneIndex) * 2.2;
+            const bob = Math.sin(tick * 0.12 + boat.laneIndex) * 2;
             const yPos = by + bob;
-            const isTurbo = boat.comboStreak >= 2 || boat.boostVelocity > 1.2 || boat.dragonBreathTimer > 0;
+            const speed = boat.speedNow || 0;
+            const isTurbo = boat.dragonBreathTimer > 0 || speed > 2.2;
+            const O = '#1b1410';
 
             ctx.save();
 
-            if (isTurbo) {
-                const auraGrad = ctx.createRadialGradient(bx + 5, yPos, 20, bx + 5, yPos, 155);
-                auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0.28)');
-                auraGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.14)');
-                auraGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-                ctx.fillStyle = auraGrad;
-                ctx.beginPath();
-                ctx.ellipse(bx + 5, yPos, 155, 48, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            const wakeLen = isTurbo ? 185 : 95;
-            const gradWake = ctx.createLinearGradient(bx - 135 - wakeLen, yPos, bx - 90, yPos);
+            // Riak & buih di belakang perahu (makin panjang saat melaju)
+            const wakeLen = 50 + Math.min(150, speed * 45);
+            const gradWake = ctx.createLinearGradient(bx - 125 - wakeLen, yPos, bx - 110, yPos);
             gradWake.addColorStop(0, 'rgba(224, 242, 254, 0)');
-            gradWake.addColorStop(0.55, isTurbo ? 'rgba(125, 211, 252, 0.55)' : 'rgba(224, 242, 254, 0.3)');
-            gradWake.addColorStop(1, 'rgba(255, 255, 255, 0.9)');
-
+            gradWake.addColorStop(1, isTurbo ? 'rgba(186, 230, 253, 0.85)' : 'rgba(255, 255, 255, 0.55)');
             ctx.fillStyle = gradWake;
             ctx.beginPath();
-            ctx.moveTo(bx - 92, yPos - 14);
-            ctx.lineTo(bx - 135 - wakeLen, yPos - 42);
-            ctx.lineTo(bx - 135 - wakeLen, yPos + 46);
-            ctx.lineTo(bx - 92, yPos + 18);
+            ctx.moveTo(bx - 112, yPos + 4);
+            ctx.lineTo(bx - 125 - wakeLen, yPos - 14);
+            ctx.lineTo(bx - 125 - wakeLen, yPos + 34);
+            ctx.lineTo(bx - 112, yPos + 20);
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-            for (let i = 0; i < 8; i++) {
-                const fx = bx - 95 + ((i * 28 - Math.floor(tick * 3.8)) % 190);
-                ctx.fillRect(fx, yPos + 20 + Math.sin(i + tick * 0.22) * 3, 12, 4);
-                ctx.fillRect(fx + 6, yPos - 22 + Math.cos(i + tick * 0.22) * 2.5, 10, 3);
-            }
-
-            ctx.fillStyle = 'rgba(7, 29, 54, 0.45)';
+            // Bayangan di air
+            ctx.fillStyle = 'rgba(7, 29, 54, 0.4)';
             ctx.beginPath();
-            ctx.ellipse(bx, yPos + 17, 124, 25, 0, 0, Math.PI * 2);
+            ctx.ellipse(bx, yPos + 22, 132, 16, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            const oarAngle = Math.sin(boat.oarPhase) * 0.58;
-            for (let r = 0; r < 3; r++) {
-                const rowX = bx - 52 + r * 44;
-                ctx.save();
-                ctx.translate(rowX, yPos - 14);
-                ctx.rotate(-oarAngle * 0.7);
-                ctx.fillStyle = '#451a03';
-                ctx.fillRect(-2, -26, 4, 24);
-                ctx.fillStyle = boat.trimGold;
-                ctx.fillRect(-4, -30, 8, 8);
-                ctx.restore();
-            }
-
-            ctx.fillStyle = '#1e1612';
-            ctx.beginPath();
-            ctx.moveTo(bx - 110, yPos - 18);
-            ctx.lineTo(bx + 92, yPos - 18);
-            ctx.quadraticCurveTo(bx + 128, yPos, bx + 92, yPos + 20);
-            ctx.lineTo(bx - 104, yPos + 20);
-            ctx.quadraticCurveTo(bx - 122, yPos, bx - 110, yPos - 18);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.fillStyle = boat.woodDeck;
-            ctx.beginPath();
-            ctx.moveTo(bx - 104, yPos - 14);
-            ctx.lineTo(bx + 88, yPos - 14);
-            ctx.quadraticCurveTo(bx + 116, yPos, bx + 88, yPos + 15);
-            ctx.lineTo(bx - 98, yPos + 15);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
-            ctx.fillRect(bx - 96, yPos - 6, 180, 2);
-            ctx.fillRect(bx - 96, yPos + 4, 180, 2);
-            for (let b = -70; b <= 55; b += 42) {
-                ctx.fillStyle = '#a16207';
-                ctx.fillRect(bx + b, yPos - 13, 10, 27);
-                ctx.fillStyle = '#78350f';
-                ctx.fillRect(bx + b + 2, yPos - 13, 6, 27);
-            }
-
-            ctx.fillStyle = boat.hullPrimary;
-            ctx.fillRect(bx - 118, yPos - 34, 14, 28);
-            ctx.fillStyle = boat.trimGold;
-            ctx.fillRect(bx - 120, yPos - 38, 18, 6);
-            const flagWave = Math.sin(tick * 0.25) * 4;
+            // Ekor naga di buritan & bendera tim
+            drawDragonTail(ctx, bx - 116, yPos + 2, boat, tick);
+            const flagWave = Math.sin(tick * 0.25) * 3;
             ctx.fillStyle = '#451a03';
-            ctx.fillRect(bx - 112, yPos - 64, 4, 30);
+            ctx.fillRect(bx - 98, yPos - 52, 3, 50);
             ctx.fillStyle = boat.badgeColor;
             ctx.beginPath();
-            ctx.moveTo(bx - 108, yPos - 64);
-            ctx.lineTo(bx - 138, yPos - 56 + flagWave);
-            ctx.lineTo(bx - 108, yPos - 48);
+            ctx.moveTo(bx - 95, yPos - 52);
+            ctx.lineTo(bx - 70, yPos - 46 + flagWave);
+            ctx.lineTo(bx - 95, yPos - 38);
             ctx.closePath();
             ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.font = 'bold 9px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(boat.id), bx - 87, yPos - 45 + flagWave / 2);
 
-            ctx.fillStyle = '#1e1612';
-            ctx.fillRect(bx + 96, yPos - 36, 28, 28);
-            ctx.fillStyle = boat.hullPrimary;
-            ctx.fillRect(bx + 98, yPos - 34, 24, 24);
-            ctx.fillStyle = boat.trimGold;
-            ctx.fillRect(bx + 92, yPos - 40, 14, 6);
-            ctx.fillRect(bx + 114, yPos - 28, 14, 9);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(bx + 108, yPos - 30, 6, 6);
-            ctx.fillStyle = isTurbo ? '#fef08a' : '#ef4444';
-            ctx.fillRect(bx + 110, yPos - 29, 4, 4);
-
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-            ctx.beginPath();
-            ctx.moveTo(bx + 124, yPos + 6);
-            ctx.quadraticCurveTo(bx + 104, yPos - 10 - Math.abs(Math.sin(tick * 0.2)) * 8, bx + 84, yPos + 14);
-            ctx.lineTo(bx + 118, yPos + 18);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.fillStyle = '#451a03';
-            ctx.fillRect(bx + 42, yPos - 14, 18, 16);
-            ctx.fillStyle = '#dc2626';
-            ctx.fillRect(bx + 44, yPos - 12, 14, 12);
-            ctx.fillStyle = '#fde68a';
-            ctx.fillRect(bx + 42, yPos - 11, 3, 10);
-
-            const lean = Math.sin(boat.oarPhase) * 2.5;
-            const crewOffsets = [68, 12, -32, -76];
-
+            // Pendayung (badan bawah tertutup lambung)
+            const rowPhase = Math.sin(boat.oarPhase);
             boat.crew.forEach((member, cIdx) => {
-                const cx = bx + crewOffsets[cIdx];
-                const cy = yPos - 12;
-                const isDrummer = cIdx === 0;
-                drawPixelCharacter(
-                    ctx,
-                    cx,
-                    cy,
-                    2.35,
-                    member.avatar,
-                    isDrummer ? -lean * 0.4 : lean,
-                    isDrummer,
-                    tick
-                );
+                if (!member) return;
+                const cx = bx + SEAT_OFFSETS[cIdx];
+                drawPixelCharacter(ctx, cx, yPos - 20, 2.2, member.avatar, rowPhase * 2.2, false, tick, boat.badgeColor);
+            });
 
-                if (member.isMainPlayer || cIdx === 0 || member.emoji) {
-                    drawCrewNameTag(
-                        ctx,
-                        cx,
-                        cy - 34,
-                        member.name,
-                        member.isMainPlayer,
-                        boat.badgeColor,
-                        member.emoji
-                    );
+            // Genderang di depan pendayung
+            ctx.fillStyle = O;
+            ctx.fillRect(bx + 76, yPos - 22, 22, 20);
+            ctx.fillStyle = '#b91c1c';
+            ctx.fillRect(bx + 78, yPos - 20, 18, 16);
+            ctx.fillStyle = boat.trimGold;
+            ctx.fillRect(bx + 78, yPos - 20, 18, 3);
+            ctx.fillRect(bx + 78, yPos - 7, 18, 3);
+            ctx.fillStyle = '#fde68a';
+            ctx.fillRect(bx + 85, yPos - 15, 4, 4);
+
+            // Lambung perahu naga
+            ctx.fillStyle = O;
+            ctx.beginPath();
+            ctx.moveTo(bx - 122, yPos - 6);
+            ctx.lineTo(bx + 116, yPos - 6);
+            ctx.quadraticCurveTo(bx + 132, yPos + 2, bx + 112, yPos + 24);
+            ctx.lineTo(bx - 104, yPos + 24);
+            ctx.quadraticCurveTo(bx - 124, yPos + 14, bx - 122, yPos - 6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = boat.hullPrimary;
+            ctx.beginPath();
+            ctx.moveTo(bx - 118, yPos - 3);
+            ctx.lineTo(bx + 114, yPos - 3);
+            ctx.quadraticCurveTo(bx + 127, yPos + 3, bx + 110, yPos + 21);
+            ctx.lineTo(bx - 102, yPos + 21);
+            ctx.quadraticCurveTo(bx - 119, yPos + 12, bx - 118, yPos - 3);
+            ctx.closePath();
+            ctx.fill();
+            // Bayangan bawah lambung
+            ctx.fillStyle = boat.hullSecondary;
+            ctx.fillRect(bx - 106, yPos + 13, 216, 8);
+            // Pelipit emas
+            ctx.fillStyle = boat.trimGold;
+            ctx.fillRect(bx - 118, yPos - 4, 232, 3);
+            ctx.fillRect(bx - 108, yPos + 11, 220, 2);
+            // Sisik naga di sisi lambung
+            for (let sx = -100; sx <= 96; sx += 14) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+                ctx.beginPath();
+                ctx.arc(bx + sx, yPos + 4, 6, Math.PI, 0);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+                ctx.fillRect(bx + sx - 6, yPos + 4, 12, 1);
+            }
+
+            // Kepala naga di haluan
+            drawDragonHead(ctx, bx + 104, yPos - 4, boat, tick, isTurbo);
+
+            // Dayung: dari tangan pendayung masuk ke air
+            const oarAngle = rowPhase * 0.45;
+            const bladeDip = Math.cos(boat.oarPhase);
+            boat.crew.forEach((member, cIdx) => {
+                if (!member) return;
+                const hx = bx + SEAT_OFFSETS[cIdx] + 12 + rowPhase * 4;
+                ctx.save();
+                ctx.translate(hx, yPos - 16);
+                ctx.rotate(0.55 + oarAngle);
+                ctx.fillStyle = O;
+                ctx.fillRect(-2, -4, 5, 44);
+                ctx.fillStyle = '#d6a15a';
+                ctx.fillRect(-1, -3, 3, 42);
+                ctx.fillStyle = O;
+                ctx.fillRect(-5, 34, 11, 14);
+                ctx.fillStyle = boat.trimGold;
+                ctx.fillRect(-4, 35, 9, 12);
+                ctx.restore();
+                if (bladeDip > 0.2 && speed > 0.2) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                    ctx.fillRect(hx + 16, yPos + 26, 14, 3);
+                    ctx.fillRect(hx + 12, yPos + 22, 4, 4);
                 }
             });
 
-            ctx.fillStyle = boat.hullPrimary;
-            ctx.fillRect(bx - 104, yPos + 4, 200, 14);
-            ctx.fillStyle = boat.hullSecondary;
-            ctx.fillRect(bx - 102, yPos + 12, 196, 6);
-            ctx.fillStyle = boat.trimGold;
-            ctx.fillRect(bx - 106, yPos + 2, 204, 3);
-
-            for (let sx = -76; sx <= 56; sx += 44) {
-                ctx.fillStyle = '#1e1612';
-                ctx.beginPath();
-                ctx.arc(bx + sx, yPos + 10, 8, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = boat.trimGold;
-                ctx.beginPath();
-                ctx.arc(bx + sx, yPos + 10, 6, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = boat.hullPrimary;
-                ctx.beginPath();
-                ctx.arc(bx + sx, yPos + 10, 3, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            const bladeDip = Math.cos(boat.oarPhase);
-            for (let r = 1; r <= 3; r++) {
-                const rx = bx + crewOffsets[r];
-                ctx.save();
-                ctx.translate(rx, yPos + 2);
-                ctx.rotate(oarAngle);
-
-                ctx.fillStyle = '#1e1612';
-                ctx.fillRect(-3, 0, 6, 32);
-                ctx.fillStyle = '#d97706';
-                ctx.fillRect(-2, 0, 4, 30);
-
-                ctx.fillStyle = '#1e1612';
-                ctx.fillRect(-6, 24, 12, 12);
-                ctx.fillStyle = boat.trimGold;
-                ctx.fillRect(-4, 25, 8, 10);
-
-                if (bladeDip > 0.15) {
-                    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-                    ctx.fillRect(-12, 30, 24, 5);
-                    ctx.fillRect(-9, 26, 5, 5);
-                    ctx.fillRect(5, 26, 5, 5);
+            // Nama sendiri & gelembung emoji
+            boat.crew.forEach((member, cIdx) => {
+                if (!member) return;
+                const cx = bx + SEAT_OFFSETS[cIdx];
+                if (member.isMainPlayer) {
+                    drawCrewNameTag(ctx, cx, yPos - 62, member.name, true, boat.badgeColor, member.emoji);
+                } else if (member.emoji) {
+                    drawEmojiBubble(ctx, cx, yPos - 62, member.emoji);
                 }
-                ctx.restore();
-            }
+            });
 
-            if (isTurbo) {
-                ctx.save();
-                ctx.fillStyle = '#451a03';
-                ctx.fillRect(bx - 12, yPos - 90, 6, 80);
-                const billow = Math.sin(tick * 0.25) * 6;
-                ctx.fillStyle = boat.sailColor;
-                ctx.beginPath();
-                ctx.moveTo(bx - 8, yPos - 86);
-                ctx.quadraticCurveTo(bx + 32 + billow, yPos - 58, bx - 8, yPos - 34);
-                ctx.lineTo(bx - 26, yPos - 40);
-                ctx.quadraticCurveTo(bx + 10 + billow, yPos - 58, bx - 26, yPos - 82);
-                ctx.closePath();
-                ctx.fill();
-                ctx.strokeStyle = '#fef08a';
-                ctx.lineWidth = 2.5;
-                ctx.stroke();
-
-                ctx.fillStyle = '#fef08a';
-                ctx.font = 'bold 12px "Inter", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('⚡TURBO', bx + 2, yPos - 55);
-                ctx.restore();
-            }
-
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            // Papan nama tim + jarak di depan haluan
+            ctx.font = 'bold 11px "Inter", sans-serif';
+            const nameText = boat.name;
+            const distText = `${Math.floor(boat.distanceMeters)} m`;
+            const nameW = ctx.measureText(nameText).width;
+            ctx.font = '800 11px "Inter", sans-serif';
+            const distW = ctx.measureText(distText).width;
+            const tagX = bx + 140;
+            const tagW = nameW + distW + 36;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
             ctx.beginPath();
-            ctx.roundRect(bx + 108, yPos - 6, 58, 20, 6);
+            ctx.roundRect(tagX, yPos - 4, tagW, 22, 11);
             ctx.fill();
-            ctx.strokeStyle = boat.trimGold;
+            ctx.strokeStyle = boat.badgeColor;
             ctx.lineWidth = 1.5;
             ctx.stroke();
+            ctx.fillStyle = boat.badgeColor;
+            ctx.beginPath();
+            ctx.arc(tagX + 11, yPos + 7, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
             ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 10px "Inter", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(`#${boat.id}•${Math.floor(boat.distanceMeters)}m`, bx + 137, yPos + 7);
+            ctx.font = 'bold 11px "Inter", sans-serif';
+            ctx.fillText(nameText, tagX + 20, yPos + 7.5);
+            ctx.fillStyle = '#fde68a';
+            ctx.font = '800 11px "Inter", sans-serif';
+            ctx.fillText(distText, tagX + 26 + nameW, yPos + 7.5);
 
             ctx.restore();
         }
@@ -1175,23 +1331,23 @@
             ctx.fillRect(gx - 85, gy + 6, 44, 5);
             ctx.fillRect(gx - 70, gy + 13, 32, 3);
 
-            ctx.fillStyle = '#1e293b';
+            drawPixelCharacter(ctx, gx - 4, gy - 12, 2.2, GURU_AVATAR, 0, false, tick, '#1e293b');
+
+            ctx.fillStyle = '#1b1410';
             ctx.beginPath();
-            ctx.moveTo(gx - 50, gy - 8);
-            ctx.lineTo(gx + 45, gy - 8);
+            ctx.moveTo(gx - 50, gy - 6);
+            ctx.lineTo(gx + 45, gy - 6);
             ctx.lineTo(gx + 62, gy + 4);
-            ctx.lineTo(gx + 42, gy + 14);
-            ctx.lineTo(gx - 46, gy + 14);
+            ctx.lineTo(gx + 42, gy + 16);
+            ctx.lineTo(gx - 46, gy + 16);
             ctx.closePath();
             ctx.fill();
-
             ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(gx - 44, gy - 5, 86, 15);
+            ctx.fillRect(gx - 44, gy - 3, 86, 15);
             ctx.fillStyle = '#2563eb';
-            ctx.fillRect(gx - 44, gy + 2, 88, 5);
+            ctx.fillRect(gx - 44, gy + 4, 88, 5);
 
-            drawPixelCharacter(ctx, gx - 4, gy - 12, 2.35, CREW_AVATARS[0], 0, false, tick);
-            drawCrewNameTag(ctx, gx - 4, gy - 46, 'Guru (Wasit)', false, '#1e293b', guruBoat.emoji);
+            drawCrewNameTag(ctx, gx - 4, gy - 56, 'Guru (Wasit)', false, '#1e293b', guruBoat.emoji);
 
             ctx.fillStyle = '#fbbf24';
             ctx.fillRect(gx + 36, gy - 32, 3, 26);
@@ -1200,6 +1356,20 @@
             ctx.fillStyle = '#0f172a';
             ctx.fillRect(gx + 39, gy - 32, 8, 5);
             ctx.fillRect(gx + 47, gy - 26, 8, 5);
+            ctx.restore();
+        }
+
+        function drawEmojiBubble(ctx, x, y, emoji) {
+            ctx.save();
+            const fy = y + Math.sin(state.tick * 0.18) * 3;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+            ctx.beginPath();
+            ctx.arc(x, fy, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = '14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(emoji, x, fy + 1);
             ctx.restore();
         }
 
@@ -1365,7 +1535,7 @@
                 });
             }
 
-            const laneSeparatorYs = [280, 395, 515, 635, 755];
+            const laneSeparatorYs = Array.from({ length: state.boats.length + 1 }, (_, i) => LANE_TOP + i * LANE_H);
             laneSeparatorYs.forEach((ly) => {
                 const sy = Math.floor(ly - camY);
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
@@ -1389,18 +1559,18 @@
                 }
             });
 
-            for (let m = 0; m <= TRACK_LENGTH_METERS; m += METERS_PER_QUESTION) {
+            for (let m = 0; m <= TRACK_LENGTH_METERS; m += 100) {
                 const wx = START_X + m * PIXELS_PER_METER;
                 if (wx < camX - 160 || wx > camX + viewW + 160) continue;
                 const sx = Math.floor(wx - camX);
 
                 if (m === 0 || m === TRACK_LENGTH_METERS) {
-                    for (let y = 275; y < 755; y += 16) {
+                    for (let y = LANE_TOP - 5; y < LANE_TOP + state.boats.length * LANE_H; y += 16) {
                         ctx.fillStyle = (Math.floor(y / 16) % 2 === 0) ? '#ffffff' : (m === 0 ? '#3b82f6' : '#ef4444');
                         ctx.fillRect(sx - 6, y - camY, 12, 16);
                     }
                 } else {
-                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
                     ctx.lineWidth = 2;
                     ctx.beginPath();
                     ctx.moveTo(sx, 280 - camY);
@@ -1412,16 +1582,14 @@
                 ctx.fillStyle = '#451a03';
                 ctx.fillRect(sx - 18, sy, 6, 26);
                 ctx.fillRect(sx + 12, sy, 6, 26);
-                ctx.fillStyle = m === TRACK_LENGTH_METERS ? '#dc2626' : (m === 0 ? '#2563eb' : '#eab308');
-                ctx.fillRect(sx - 34, sy - 26, 68, 30);
+                ctx.fillStyle = m === TRACK_LENGTH_METERS ? '#dc2626' : '#eab308';
+                ctx.fillRect(sx - 28, sy - 26, 56, 30);
                 ctx.fillStyle = '#f8fafc';
-                ctx.fillRect(sx - 30, sy - 22, 60, 22);
+                ctx.fillRect(sx - 24, sy - 22, 48, 22);
                 ctx.fillStyle = '#0f172a';
                 ctx.font = 'bold 10px "Inter", sans-serif';
                 ctx.textAlign = 'center';
-                const qPosNum = Math.round(m / METERS_PER_QUESTION);
-                const labelText = m === 0 ? 'START' : (m === TRACK_LENGTH_METERS ? '🏁 FINISH!' : `POS #${qPosNum}`);
-                ctx.fillText(labelText, sx, sy - 8);
+                ctx.fillText(m === TRACK_LENGTH_METERS ? 'FINISH!' : `${m}m`, sx, sy - 8);
             }
         }
 
@@ -1505,7 +1673,7 @@
 
             let finishedBoatsCount = 0;
             state.boats.forEach((boat) => {
-                boat.boostVelocity *= 0.94;
+                boat.boostVelocity *= 0.968;
                 if (boat.boostVelocity < 0.02) boat.boostVelocity = 0;
 
                 if (boat.dragonBreathTimer > 0) {
@@ -1513,62 +1681,26 @@
                     spawnDragonBreathFrame(boat);
                 }
 
-                const isPlayerTeam = boat.id === state.player.teamId;
-
-                // AI Opponent perahu lain: bergerak pos-ke-pos sesuai progres soal AI
-                if (!isPlayerTeam && !state.raceFinished && boat.aiQuestionIndex < TOTAL_QUESTIONS) {
-                    boat.aiTimer--;
-                    if (boat.aiTimer <= 0) {
-                        boat.aiTimer = 320 + Math.floor(Math.random() * 200);
-                        const isAiCorrect = Math.random() < 0.75;
-                        boat.aiQuestionIndex++;
-                        boat.targetMeters = Math.min(TRACK_LENGTH_METERS, boat.aiQuestionIndex * METERS_PER_QUESTION);
-
-                        if (isAiCorrect) {
-                            boat.boostVelocity = 7.5 + Math.random() * 2.0;
-                            boat.comboStreak++;
-                            boat.dragonBreathTimer = 55;
-                            boat.score += 100;
-                            const member = boat.crew[Math.floor(Math.random() * 4)];
-                            member.emoji = ['🔥', '⚡', '⭐', '🚀'][Math.floor(Math.random() * 4)];
-                            member.emojiTimer = 100;
-                            spawnFloatingText(boat.x + 20, boat.y - 48, `🐉 ${boat.name}: Pos #${boat.aiQuestionIndex} Tembus!`, '#38bdf8');
-                        } else {
-                            boat.boostVelocity = 2.0;
-                            boat.comboStreak = 0;
-                            boat.crew[1].emoji = '💦';
-                            boat.crew[1].emojiTimer = 80;
-                            spawnWaterSplash(boat.x + 10, boat.y + 20, 10, 1.1);
-                        }
-                    }
-                }
-
-                // Pergerakan halus menuju koordinat target etape
-                const targetX = START_X + boat.targetMeters * PIXELS_PER_METER;
-                let moveStep = 0;
-                if (boat.x < targetX) {
-                    const distRemaining = targetX - boat.x;
-                    moveStep = Math.min(distRemaining, Math.max(1.8, distRemaining * 0.065) + boat.boostVelocity);
-                    boat.x += moveStep;
-                    boat.oarPhase += 0.14 + (moveStep * 0.028);
-
-                    const strokeStep = Math.floor(boat.oarPhase / (Math.PI * 2));
-                    if (strokeStep !== boat.lastSplashStep && Math.cos(boat.oarPhase) > 0.5) {
-                        boat.lastSplashStep = strokeStep;
-                        const crewOffsets = [12, -32, -76];
-                        crewOffsets.forEach((ox) => {
-                            spawnWaterSplash(boat.x + ox, boat.y + 24, 4, moveStep > 4 ? 1.5 : 0.9);
-                        });
-                    }
-                } else {
-                    boat.x = targetX;
-                    boat.oarPhase += 0.035; // Bobbing mengapung riak air saat membaca soal
-                }
-
+                // Perahu melaju mulus menuju jarak hasil jawaban benar tim (tidak pernah mundur).
+                const targetX = START_X + (boat.targetMeters || 0) * PIXELS_PER_METER;
+                const gap = targetX - boat.x;
+                const currentVel = gap > 0.5 ? Math.min(6, Math.max(0.4, gap * 0.03)) : 0;
+                boat.speedNow = currentVel;
+                boat.x += Math.min(currentVel, Math.max(0, gap));
                 boat.distanceMeters = Math.min(
                     TRACK_LENGTH_METERS,
                     Math.max(0, (boat.x - START_X) / PIXELS_PER_METER)
                 );
+
+                boat.oarPhase += 0.05 + currentVel * 0.05;
+
+                const strokeStep = Math.floor(boat.oarPhase / (Math.PI * 2));
+                if (currentVel > 0.3 && strokeStep !== boat.lastSplashStep && Math.cos(boat.oarPhase) > 0.5) {
+                    boat.lastSplashStep = strokeStep;
+                    boat.crew.forEach((m, i) => {
+                        if (m) spawnWaterSplash(boat.x + SEAT_OFFSETS[i] + 30, boat.y + 26, 3, currentVel > 3.5 ? 1.4 : 0.9);
+                    });
+                }
 
                 boat.crew.forEach((m) => {
                     if (m.emojiTimer > 0) {
@@ -1582,27 +1714,9 @@
                     if (!boat.finishRank) {
                         const existingRanks = state.boats.filter((b) => b.finishRank !== null).length;
                         boat.finishRank = existingRanks + 1;
-                        showToast('🏁', `Tim ${boat.name} mencapai Garis Finish di Posisi #${boat.finishRank}!`);
-
-                        if (boat.id === state.player.teamId && !state.raceFinished) {
+                        showToast('🏁', `Tim ${boat.name} mencapai garis finis di posisi #${boat.finishRank}!`);
+                        if (boat.id === state.player.teamId && !IS_SPECTATOR) {
                             triggerDragonTurboVFX(boat, `🏆 FINISH POSISI #${boat.finishRank}!`);
-
-                            // Tampilkan Modal Evaluasi Hasil Belajar Khusus Murid
-                            if (!IS_HOST && typeof window.showStudentEvaluationModal === 'function') {
-                                setTimeout(() => {
-                                    window.showStudentEvaluationModal({
-                                        studentName: `${state.player.name} (${boat.name})`,
-                                        score: state.player.score,
-                                        totalQuestions: TOTAL_QUESTIONS,
-                                        correctCount: state.player.correctCount,
-                                        rank: boat.finishRank || 1,
-                                        totalStudents: 4,
-                                        answers: state.answersRecord
-                                    });
-                                }, 1200);
-                            } else {
-                                setTimeout(() => openStandingsModal(true), 1100);
-                            }
                         }
                     }
                 }
@@ -1679,28 +1793,76 @@
                 if (ft.life <= 0) state.floatingTexts.splice(i, 1);
             }
 
-            const targetBoat = state.focusedLaneId === 5
-                ? state.guruBoat
-                : (state.boats.find((b) => b.id === state.focusedLaneId) || state.boats[1]);
+            updateCamera();
 
-            const desiredCamX = Math.max(0, targetBoat.x - canvas.width * 0.36);
-            const desiredCamY = Math.max(0, (targetBoat.y - canvas.height * 0.44));
-            state.cameraX += (desiredCamX - state.cameraX) * 0.12;
-            state.cameraY += (desiredCamY - state.cameraY) * 0.12;
+            updateHudStats();
+        }
 
-            const myBoat = state.boats.find((b) => b.id === state.player.teamId);
-            if (myBoat) {
-                document.getElementById('hudDistanceText').textContent = `${Math.floor(myBoat.distanceMeters)}m / ${TRACK_LENGTH_METERS}m`;
-                const isMoving = myBoat.x < (START_X + myBoat.targetMeters * PIXELS_PER_METER);
-                const knots = isMoving
-                    ? (14.0 + myBoat.boostVelocity * 2.8 + myBoat.comboStreak * 1.5).toFixed(1)
-                    : (myBoat.distanceMeters >= TRACK_LENGTH_METERS ? '0.0' : (1.8 + Math.sin(state.tick * 0.05) * 0.4).toFixed(1));
-                document.getElementById('hudKnotsText').textContent = `${knots} Knot`;
-                document.getElementById('hudComboText').textContent =
-                    (myBoat.comboStreak >= 2 || myBoat.dragonBreathTimer > 0)
-                        ? `🔥 ${myBoat.comboStreak}x NAGA TURBO!`
-                        : (myBoat.comboStreak > 0 ? `${myBoat.comboStreak}x Aktif` : 'Siap Meluncur');
+        function ranking() {
+            return [...state.boats].sort((a, b) => {
+                if (a.finishRank && b.finishRank) return a.finishRank - b.finishRank;
+                if (a.finishRank) return -1;
+                if (b.finishRank) return 1;
+                return (b.targetMeters || 0) - (a.targetMeters || 0);
+            });
+        }
+
+        function updateHudStats() {
+            if (state.tick % 10 !== 0) return;
+            const order = ranking();
+            const myBoat = IS_SPECTATOR ? order[0] : state.boats.find((b) => b.id === state.player.teamId);
+            if (!myBoat) return;
+            document.getElementById('hudDistanceText').textContent = `${Math.floor(myBoat.distanceMeters)}m / 1000m`;
+            document.getElementById('hudKnotsText').textContent = `${myBoat.correct || 0} / ${teamCapacity(myBoat.id)}`;
+            document.getElementById('hudComboText').textContent = `#${order.indexOf(myBoat) + 1} dari ${order.length}`;
+        }
+
+        // Batas atas/bawah area yang tidak tertutup HUD & panel soal.
+        function visibleBand() {
+            const top = 150;
+            const panel = document.getElementById('quizConsoleWrapper');
+            let bottom = canvas.height - 16;
+            if (panel && !panel.classList.contains('hidden') && !panel.classList.contains('opacity-0')) {
+                bottom = Math.min(bottom, panel.getBoundingClientRect().top - 8);
             }
+            return { top, bottom: Math.max(top + 160, bottom) };
+        }
+
+        function updateCamera() {
+            if (!state.boats.length) return;
+            const band = visibleBand();
+            const focus = state.focusedLaneId === 5
+                ? state.guruBoat
+                : state.boats.find((b) => b.id === state.focusedLaneId);
+
+            // Horizontal: seluruh rombongan bila muat, selain itu ikuti perahu yang disorot (atau terdepan).
+            const xs = state.boats.map((b) => b.x);
+            const minX = Math.min(...xs) - 190;
+            const maxX = Math.max(...xs) + 210;
+            let desiredCamX;
+            if (maxX - minX <= canvas.width) {
+                desiredCamX = (minX + maxX) / 2 - canvas.width / 2;
+            } else {
+                const anchor = focus || ranking()[0];
+                desiredCamX = anchor.x - canvas.width * 0.45;
+            }
+
+            // Vertikal: semua jalur di area terlihat bila muat, selain itu ikuti jalur yang disorot.
+            const lanesTop = LANE_TOP - 50;
+            const lanesBottom = LANE_TOP + state.boats.length * LANE_H;
+            const bandH = band.bottom - band.top;
+            let desiredCamY;
+            if (lanesBottom - lanesTop <= bandH) {
+                desiredCamY = lanesTop - band.top - (bandH - (lanesBottom - lanesTop)) / 2;
+            } else {
+                const anchor = focus || state.boats.find((b) => b.id === state.player.teamId) || state.boats[0];
+                desiredCamY = anchor.y - (band.top + bandH * 0.55);
+            }
+
+            desiredCamX = Math.max(0, desiredCamX);
+            desiredCamY = Math.max(0, desiredCamY);
+            state.cameraX += (desiredCamX - state.cameraX) * 0.08;
+            state.cameraY += (desiredCamY - state.cameraY) * 0.08;
         }
 
         function spawnFloatingText(x, y, text, color = '#facc15') {
@@ -1769,32 +1931,24 @@
 
             minimapCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
             minimapCtx.lineWidth = 1;
-            for (let i = 0; i < 4; i++) {
-                const ly = 20 + i * 15;
+            const rowGap = state.boats.length > 1 ? Math.min(15, (mh - 40) / (state.boats.length - 1)) : 0;
+            for (let i = 0; i < state.boats.length; i++) {
+                const ly = 20 + i * rowGap;
                 minimapCtx.beginPath();
                 minimapCtx.moveTo(14, ly);
                 minimapCtx.lineTo(mw - 14, ly);
                 minimapCtx.stroke();
             }
 
-            // Tanda checkpoint soal pada minimap
-            for (let q = 1; q < TOTAL_QUESTIONS; q++) {
-                const qProg = q / TOTAL_QUESTIONS;
-                const qx = 18 + qProg * (mw - 38);
-                minimapCtx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-                minimapCtx.fillRect(qx - 0.5, 14, 1, mh - 28);
-            }
-
-            // Garis Finish merah
             minimapCtx.fillStyle = '#ef4444';
             minimapCtx.fillRect(mw - 18, 12, 3, mh - 24);
 
             state.boats.forEach((boat, idx) => {
                 const progress = Math.min(1, boat.distanceMeters / TRACK_LENGTH_METERS);
                 const bx = 18 + progress * (mw - 38);
-                const by = 20 + idx * 15;
+                const by = 20 + idx * rowGap;
 
-                if (boat.id === state.player.teamId) {
+                if (boat.id === state.player.teamId && !IS_SPECTATOR) {
                     minimapCtx.fillStyle = '#2563eb';
                     minimapCtx.beginPath();
                     minimapCtx.arc(bx, by, 5, 0, Math.PI * 2);
@@ -1803,7 +1957,7 @@
                     minimapCtx.lineWidth = 2;
                     minimapCtx.stroke();
                 } else {
-                    minimapCtx.fillStyle = '#facc15';
+                    minimapCtx.fillStyle = boat.badgeColor;
                     minimapCtx.beginPath();
                     minimapCtx.arc(bx, by, 3.8, 0, Math.PI * 2);
                     minimapCtx.fill();
@@ -1812,89 +1966,16 @@
 
             const myBoat = state.boats.find((b) => b.id === state.player.teamId);
             if (myBoat) {
-                document.getElementById('minimapLeadText').textContent = `${Math.floor(myBoat.distanceMeters)}M / ${TRACK_LENGTH_METERS}M`;
+                document.getElementById('minimapLeadText').textContent = `${Math.floor(myBoat.distanceMeters)}M`;
             }
         }
 
         /* ================= 10. SOAL KUIS & INTERAKSI JAWABAN ================= */
-        function getBoatRowerTeammates() {
-            if (state.onlineTeamMembers && state.onlineTeamMembers.length > 0) {
-                return state.onlineTeamMembers;
-            }
-            const myBoat = state.boats.find(b => b.id === state.player.teamId);
-            const crewNames = myBoat && myBoat.crew ? myBoat.crew.map(c => c.name) : ['Pendayung 1', 'Pendayung 2'];
-            const list = [state.player.name];
-            crewNames.forEach(n => {
-                if (n.toLowerCase() !== state.player.name.toLowerCase()) list.push(n);
-            });
-            return list;
-        }
-
-        function getActiveBoatRower() {
-            const roster = getBoatRowerTeammates();
-            const turnIdx = state.questionIndex % roster.length;
-            return roster[turnIdx] || state.player.name;
-        }
-
-        function updateEtapeProgressUI() {
-            const etapeLabel = document.getElementById('quizEtapeLabel');
-            const progressBar = document.getElementById('quizProgressBar');
-            const etapePercent = document.getElementById('quizEtapePercent');
-            const curQ = Math.min(state.questionIndex + 1, TOTAL_QUESTIONS);
-            if (etapeLabel) etapeLabel.textContent = `Pos ${curQ} / ${TOTAL_QUESTIONS}`;
-
-            const pct = Math.min(100, Math.round((state.questionIndex / TOTAL_QUESTIONS) * 100));
-            if (progressBar) progressBar.style.width = `${pct}%`;
-            if (etapePercent) etapePercent.textContent = `${pct}%`;
-        }
-
         function loadNextQuestion() {
             state.quizLocked = false;
-            updateEtapeProgressUI();
+            const qObj = RACE_QUESTIONS[state.questionIndex % RACE_QUESTIONS.length];
 
-            if (state.questionIndex >= TOTAL_QUESTIONS) {
-                document.getElementById('quizNumberBadge').textContent = '🏁 GARIS FINISH!';
-                const turnBadge = document.getElementById('quizTurnBadge');
-                if (turnBadge) {
-                    turnBadge.className = 'px-2.5 py-1 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow uppercase tracking-wide';
-                    turnBadge.innerHTML = '🏆 SELESAI';
-                }
-                const relayStatus = document.getElementById('relayStatusBadge');
-                if (relayStatus) {
-                    relayStatus.innerHTML = `<span>🎉 Seluruh soal selesai! Perahu meluncur menembus Garis Finish!</span>`;
-                }
-                document.getElementById('raceQuestionText').textContent = 'Selamat! Seluruh soal kuis telah berhasil diselesaikan oleh tim!';
-                document.getElementById('raceOptionsGrid').innerHTML = '<div class="col-span-1 sm:col-span-2 text-center py-4 text-emerald-300 font-extrabold text-sm bg-emerald-950/40 border border-emerald-500/50 rounded-2xl">Perahu menyeberangi Garis Finish dengan sukses! Menghitung evaluasi hasil belajar...</div>';
-                const feedbackEl = document.getElementById('raceQuizFeedback');
-                if (feedbackEl) feedbackEl.classList.add('hidden');
-                return;
-            }
-
-            const qObj = RACE_QUESTIONS[state.questionIndex];
-
-            const activeRower = getActiveBoatRower();
-            const isMyTurn = (activeRower.toLowerCase() === state.player.name.toLowerCase());
-            state.isMyTurn = isMyTurn;
-
-            const turnBadge = document.getElementById('quizTurnBadge');
-            if (turnBadge) {
-                if (isMyTurn) {
-                    turnBadge.className = 'px-2.5 py-1 rounded-xl bg-emerald-500 text-white font-extrabold text-xs shadow uppercase tracking-wide animate-pulse';
-                    turnBadge.innerHTML = '🎯 GILIRAN KAMU';
-                } else {
-                    turnBadge.className = 'px-2.5 py-1 rounded-xl bg-slate-700 text-slate-300 font-extrabold text-xs shadow uppercase tracking-wide';
-                    turnBadge.innerHTML = `👀 MENONTON: ${activeRower}`;
-                }
-            }
-
-            const relayStatus = document.getElementById('relayStatusBadge');
-            if (relayStatus) {
-                relayStatus.innerHTML = isMyTurn
-                    ? `<span>⚡ Jawab Benar = Semburan Naga Turbo (+100m)</span>`
-                    : `<span>👀 Giliran <strong>${activeRower}</strong> sedang memilih jawaban!</span>`;
-            }
-
-            document.getElementById('quizNumberBadge').textContent = `POS DAYUNG #${state.questionIndex + 1} / ${TOTAL_QUESTIONS}`;
+            document.getElementById('quizNumberBadge').textContent = `SOAL ${state.questionIndex + 1} / ${RACE_QUESTIONS.length}`;
             document.getElementById('raceQuestionText').textContent = qObj.q;
 
             const feedbackEl = document.getElementById('raceQuizFeedback');
@@ -1905,20 +1986,21 @@
 
             qObj.options.forEach((optText, idx) => {
                 const btn = document.createElement('button');
-                btn.className = `w-full text-left px-3.5 py-2.5 rounded-2xl bg-slate-800/95 border-2 text-white font-bold text-xs md:text-sm transition transform flex items-center justify-between ${
-                    isMyTurn ? 'hover:bg-blue-600/35 border-slate-600 hover:border-blue-400 active:scale-98 cursor-pointer' : 'border-slate-700 opacity-40 cursor-not-allowed'
-                }`;
-                btn.disabled = !isMyTurn;
-                btn.innerHTML = `<span>${optText}</span>`;
-                if (isMyTurn) {
-                    btn.addEventListener('click', () => handleQuizAnswer(idx, btn, qObj));
-                }
+                btn.className = 'w-full text-left px-3.5 py-2.5 rounded-2xl bg-slate-800/95 hover:bg-blue-600/35 border-2 border-slate-600 hover:border-blue-400 text-white font-bold text-xs md:text-sm transition transform active:scale-98 flex items-center justify-between';
+                // Teks pilihan dari guru ditampilkan sebagai teks, bukan HTML.
+                const optLabel = document.createElement('span');
+                optLabel.textContent = optText;
+                btn.appendChild(optLabel);
+                // Guru dalam mode penonton hanya melihat, tidak ikut menjawab.
+                btn.disabled = IS_SPECTATOR;
+                if (IS_SPECTATOR) btn.classList.add('opacity-40', 'cursor-not-allowed');
+                btn.addEventListener('click', () => handleQuizAnswer(idx, btn, qObj));
                 grid.appendChild(btn);
             });
         }
 
         function handleQuizAnswer(chosenIdx, btnEl, qObj) {
-            if (state.quizLocked || !state.isMyTurn) return;
+            if (IS_SPECTATOR || state.quizLocked) return;
             state.quizLocked = true;
 
             const myBoat = state.boats.find((b) => b.id === state.player.teamId);
@@ -1937,8 +2019,8 @@
                 explanation: qObj.explanation || ''
             });
 
-            // Kirim progres task ke server backend
-            if (ROOM_CODE !== 'DEMO99') {
+            // Kirim jawaban ke server (server yang menilai), lalu segarkan posisi semua perahu.
+            if (!IS_DEMO && SERVER_QUESTIONS.length > 0) {
                 fetch(`/game/${encodeURIComponent(ROOM_CODE)}/submit-task`, {
                     method: 'POST',
                     headers: {
@@ -1946,31 +2028,25 @@
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': CSRF_TOKEN
                     },
+                    // Format API yang berlaku: task_id "q_{nomor soal}" + pilihan; nilai dihitung server.
                     body: JSON.stringify({
-                        task_id: `q_${state.questionIndex}`,
+                        task_id: `q_${state.questionIndex % RACE_QUESTIONS.length}`,
                         option_index: chosenIdx,
-                        is_correct: isCorrect,
-                        score: state.player.score,
-                        tasks_completed: state.player.answeredCount
+                        answer_index: chosenIdx
                     })
-                }).catch(() => {});
+                }).then(() => scheduleRefresh(150)).catch(() => {});
             }
 
             // Broadcast ke teman sekelas melalui WebSocket whisper
             if (window.Echo) {
                 try {
-                    window.Echo.join('game.' + ROOM_CODE).whisper('boat_boost', {
+                    window.Echo.join('game.' + ROOM_CODE + ARENA_SUFFIX).whisper('boat_boost', {
                         teamId: state.player.teamId,
                         isCorrect: isCorrect,
-                        playerName: state.player.name,
-                        chosenIdx: chosenIdx,
-                        qIdx: state.questionIndex
+                        playerName: state.player.name
                     });
                 } catch (e) {}
             }
-
-            const nextPos = state.questionIndex + 1;
-            const targetM = Math.min(TRACK_LENGTH_METERS, nextPos * METERS_PER_QUESTION);
 
             if (isCorrect) {
                 SoundFX.playCorrectBoost();
@@ -1979,111 +2055,71 @@
                 document.getElementById('hudScoreText').textContent = `${state.player.score} Poin`;
 
                 if (myBoat) {
-                    myBoat.score += 100;
-                    myBoat.targetMeters = targetM;
-                    triggerDragonTurboVFX(myBoat, `🐉 JAWABAN TERSIMPAN! Menembus Pos #${nextPos} (+100m Turbo)`);
+                    // Langsung maju di layar sendiri; angka resmi menyusul dari server.
+                    setTeamCorrect(myBoat, (myBoat.correct || 0) + 1, true);
+                    triggerDragonTurboVFX(myBoat, '🐉 Jawaban benar! Perahu tim maju');
                 }
 
                 btnEl.className = 'w-full text-left px-3.5 py-2.5 rounded-2xl bg-emerald-600/45 border-2 border-emerald-400 text-white font-extrabold text-xs md:text-sm flex items-center justify-between';
-                btnEl.innerHTML += `<span>✓ TERSIMPAN</span>`;
+                btnEl.innerHTML += `<span>✓ BENAR!</span>`;
 
                 feedbackEl.className = 'mt-2.5 py-1.5 px-3 rounded-xl text-xs font-extrabold text-center bg-emerald-500/25 border border-emerald-400 text-emerald-200';
-                feedbackEl.textContent = `✓ Jawaban Tersimpan (+100 Poin)! Kunci & pembahasan lengkap dapat dilihat di akhir balapan.`;
+                feedbackEl.textContent = `Jawaban tepat! Perahu ${myBoat ? myBoat.name : ''} maju (+100 poin).`;
 
                 setTimeout(() => {
-                    state.questionIndex++;
-                    updateEtapeProgressUI();
-                    if (state.questionIndex >= TOTAL_QUESTIONS && myBoat) {
-                        myBoat.targetMeters = TRACK_LENGTH_METERS;
-                    }
-                    loadNextQuestion();
+                    advanceQuestion();
                 }, 950);
             } else {
                 SoundFX.playError();
                 if (myBoat) {
-                    myBoat.comboStreak = 0;
-                    myBoat.crew[1].emoji = '💦';
-                    myBoat.crew[1].emojiTimer = 90;
-                    myBoat.targetMeters = targetM;
-                    myBoat.boostVelocity = 2.2;
+                    const me = myCrewMember(myBoat);
+                    if (me) { me.emoji = '💦'; me.emojiTimer = 90; }
                     spawnWaterSplash(myBoat.x + 10, myBoat.y + 22, 14, 1.3);
-                    spawnFloatingText(myBoat.x, myBoat.y - 55, `Pos #${nextPos} Dilewati`, '#38bdf8');
                 }
 
-                btnEl.className = 'w-full text-left px-3.5 py-2.5 rounded-2xl bg-sky-600/45 border-2 border-sky-400 text-white font-extrabold text-xs md:text-sm flex items-center justify-between';
-                btnEl.innerHTML += `<span>✓ TERSIMPAN</span>`;
+                btnEl.className = 'w-full text-left px-3.5 py-2.5 rounded-2xl bg-rose-600/45 border-2 border-rose-400 text-white font-extrabold text-xs md:text-sm flex items-center justify-between';
+                btnEl.innerHTML += `<span>✕ KURANG TEPAT</span>`;
 
-                feedbackEl.className = 'mt-2.5 py-1.5 px-3 rounded-xl text-xs font-extrabold text-center bg-sky-500/25 border border-sky-400 text-sky-200';
-                feedbackEl.textContent = `✓ Jawaban Tersimpan (+0 Poin). Kunci & pembahasan lengkap dapat dilihat di akhir balapan.`;
+                feedbackEl.className = 'mt-2.5 py-1.5 px-3 rounded-xl text-xs font-extrabold text-center bg-rose-500/25 border border-rose-400 text-rose-200';
+                feedbackEl.textContent = `Kurang tepat. Perahu tidak maju untuk soal ini, lanjut ke soal berikutnya.`;
 
                 setTimeout(() => {
-                    state.questionIndex++;
-                    updateEtapeProgressUI();
-                    if (state.questionIndex >= TOTAL_QUESTIONS && myBoat) {
-                        myBoat.targetMeters = TRACK_LENGTH_METERS;
-                    }
-                    loadNextQuestion();
+                    advanceQuestion();
                 }, 1150);
             }
         }
 
-        function handleTeammateAnswer(chosenIdx, isCorrect, responderName) {
-            state.quizLocked = true;
-            const myBoat = state.boats.find((b) => b.id === state.player.teamId);
-            const feedbackEl = document.getElementById('raceQuizFeedback');
-            feedbackEl.classList.remove('hidden');
-
-            const grid = document.getElementById('raceOptionsGrid');
-            if (grid && grid.children[chosenIdx]) {
-                const btn = grid.children[chosenIdx];
-                btn.className = isCorrect
-                    ? 'w-full text-left px-3.5 py-2.5 rounded-2xl bg-emerald-600/45 border-2 border-emerald-400 text-white font-extrabold text-xs md:text-sm flex items-center justify-between'
-                    : 'w-full text-left px-3.5 py-2.5 rounded-2xl bg-sky-600/45 border-2 border-sky-400 text-white font-extrabold text-xs md:text-sm flex items-center justify-between';
-                btn.innerHTML += `<span>✓ TERSIMPAN</span>`;
+        function advanceQuestion() {
+            state.questionIndex++;
+            if (state.questionIndex < RACE_QUESTIONS.length) {
+                loadNextQuestion();
+                return;
             }
+            // Semua soal sudah dijawab: tunggu anggota & tim lain, posisi perahu tetap diperbarui.
+            state.myDone = true;
+            state.quizLocked = true;
+            document.getElementById('quizNumberBadge').textContent = 'SELESAI';
+            document.getElementById('raceQuestionText').textContent =
+                `Kamu sudah menjawab semua soal (${state.player.correctCount} benar dari ${RACE_QUESTIONS.length}). Perahu tetap melaju dari jawaban teman satu tim.`;
+            document.getElementById('raceOptionsGrid').innerHTML = '';
+            document.getElementById('raceQuizFeedback').classList.add('hidden');
 
-            const nextPos = state.questionIndex + 1;
-            const targetM = Math.min(TRACK_LENGTH_METERS, nextPos * METERS_PER_QUESTION);
-
-            if (isCorrect) {
-                SoundFX.playCorrectBoost();
-                state.player.score += 100;
-                document.getElementById('hudScoreText').textContent = `${state.player.score} Poin`;
-                if (myBoat) {
-                    myBoat.score += 100;
-                    myBoat.targetMeters = targetM;
-                    triggerDragonTurboVFX(myBoat, `🐉 ${responderName}: JAWABAN TEPAT! Menembus Pos #${nextPos}`);
-                }
-                feedbackEl.className = 'mt-2.5 py-1.5 px-3 rounded-xl text-xs font-extrabold text-center bg-emerald-500/25 border border-emerald-400 text-emerald-200';
-                feedbackEl.textContent = `🎉 Jawaban Tepat oleh ${responderName}! Semburan Naga Perahu aktif (+100 Poin)!`;
-
+            if (!IS_HOST && typeof window.showStudentEvaluationModal === 'function') {
+                const order = ranking();
+                const myBoat = state.boats.find((b) => b.id === state.player.teamId);
                 setTimeout(() => {
-                    state.questionIndex++;
-                    updateEtapeProgressUI();
-                    if (state.questionIndex >= TOTAL_QUESTIONS && myBoat) {
-                        myBoat.targetMeters = TRACK_LENGTH_METERS;
-                    }
-                    loadNextQuestion();
-                }, 950);
+                    window.showStudentEvaluationModal({
+                        studentName: `${state.player.name}${myBoat ? ' (' + myBoat.name + ')' : ''}`,
+                        score: state.player.score,
+                        totalQuestions: RACE_QUESTIONS.length,
+                        correctCount: state.player.correctCount,
+                        rank: myBoat ? order.indexOf(myBoat) + 1 : 1,
+                        totalStudents: order.length,
+                        answers: state.answersRecord
+                    });
+                }, 900);
             } else {
-                SoundFX.playError();
-                if (myBoat) {
-                    myBoat.comboStreak = 0;
-                    myBoat.targetMeters = targetM;
-                    myBoat.boostVelocity = 2.2;
-                    spawnWaterSplash(myBoat.x + 10, myBoat.y + 22, 14, 1.3);
-                }
-                feedbackEl.className = 'mt-2.5 py-1.5 px-3 rounded-xl text-xs font-extrabold text-center bg-rose-500/25 border border-rose-400 text-rose-200';
-                feedbackEl.textContent = `❌ Kurang tepat oleh ${responderName}! Giliran berpindah ke pos berikutnya.`;
-
-                setTimeout(() => {
-                    state.questionIndex++;
-                    updateEtapeProgressUI();
-                    if (state.questionIndex >= TOTAL_QUESTIONS && myBoat) {
-                        myBoat.targetMeters = TRACK_LENGTH_METERS;
-                    }
-                    loadNextQuestion();
-                }, 1150);
+                setTimeout(() => openStandingsModal(true), 900);
             }
         }
 
@@ -2092,7 +2128,7 @@
             const teamGrid = document.getElementById('teamSelectGrid');
             teamGrid.innerHTML = '';
 
-            TEAM_BOATS_CONFIG.forEach((team) => {
+            (IS_DEMO ? TEAM_BOATS_CONFIG.slice(0, 4) : activeTeamIds().map(teamConfig)).forEach((team) => {
                 const isSelected = state.player.teamId === team.id;
                 const card = document.createElement('button');
                 card.type = 'button';
@@ -2105,20 +2141,22 @@
                 card.innerHTML = `
                     <div class="flex items-center justify-between w-full mb-1.5">
                         <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold text-white" style="background:${team.badgeColor}">
-                            JALUR #${team.id}
+                            PERAHU ${team.id}
                         </span>
                         ${isSelected ? '<span class="text-xs font-extrabold text-blue-300">✓ Tim Kamu</span>' : ''}
                     </div>
                     <div class="font-extrabold text-sm text-white">${team.name}</div>
                     <div class="text-[11px] text-slate-400 mb-2">${team.motto}</div>
                     <div class="text-[10px] text-slate-300 bg-slate-950/70 rounded-lg px-2 py-1 border border-slate-800 truncate">
-                        Kru: ${team.crewNames.join(', ')}
+                        Kru: ${qmEsc(teamMemberNames(team.id).join(', ') || 'belum ada anggota')}
                     </div>
                 `;
 
                 card.addEventListener('click', () => {
+                    if (IDENTITY_LOCKED) { showToast('🔒', 'Perahu (tim) ditentukan oleh guru dan tidak dapat diganti.'); return; }
                     SoundFX.playTone(520, 'triangle', 0.08, 0.1);
                     state.player.teamId = team.id;
+                    demoMoveMe(team.id);
                     renderLobbySelections();
                 });
                 teamGrid.appendChild(card);
@@ -2143,13 +2181,12 @@
                 pCanvas.className = 'w-14 h-14 mb-1';
                 const pCtx = pCanvas.getContext('2d');
                 pCtx.imageSmoothingEnabled = false;
-                drawPixelCharacter(pCtx, 28, 34, 2.3, av, 0, false, 0);
+                drawPixelCharacter(pCtx, 28, 32, 2.3, av, 0, false, 0, teamConfig(state.player.teamId).badgeColor);
 
                 card.appendChild(pCanvas);
                 const labelDiv = document.createElement('div');
                 labelDiv.innerHTML = `
                     <div class="font-bold text-xs text-white">${av.name}</div>
-                    <div class="text-[10px] text-amber-300 font-semibold mt-0.5">${av.role}</div>
                 `;
                 card.appendChild(labelDiv);
 
@@ -2158,6 +2195,7 @@
                     state.player.avatar = av;
                     renderLobbySelections();
                     updateHudAvatar();
+                    syncBoatsWithTeams();
                 });
 
                 charGrid.appendChild(card);
@@ -2169,7 +2207,7 @@
             const hCtx = hudCanvas.getContext('2d');
             hCtx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
             hCtx.imageSmoothingEnabled = false;
-            drawPixelCharacter(hCtx, 22, 27, 1.9, state.player.avatar, 0, false, 0);
+            drawPixelCharacter(hCtx, 22, 26, 1.75, state.player.avatar, 0, false, 0, teamConfig(state.player.teamId).badgeColor);
         }
 
         function renderLaneSwitcherBar() {
@@ -2187,9 +2225,10 @@
                         : 'bg-slate-800/90 border-slate-600 text-slate-300 hover:border-slate-400'
                 }`;
                 btn.textContent = boat.id;
-                btn.title = `Kamera ke Jalur #${boat.id}: ${boat.name}`;
+                btn.title = `Kamera ke Perahu ${boat.id}: ${boat.name}`;
+                btn.style.borderColor = isFocused ? '' : boat.badgeColor;
 
-                if (isMyTeam) {
+                if (isMyTeam && !IS_SPECTATOR) {
                     const dot = document.createElement('span');
                     dot.className = 'absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 border border-slate-900';
                     btn.appendChild(dot);
@@ -2197,9 +2236,8 @@
 
                 btn.addEventListener('click', () => {
                     SoundFX.playTone(580, 'sine', 0.07, 0.09);
-                    state.focusedLaneId = boat.id;
+                    state.focusedLaneId = state.focusedLaneId === boat.id ? 0 : boat.id;
                     renderLaneSwitcherBar();
-                    showToast('🎥', `Kamera menyorot Perahu #${boat.id} (${boat.name})`);
                 });
 
                 container.appendChild(btn);
@@ -2214,9 +2252,8 @@
             guruBtn.textContent = '📣 Guru';
             guruBtn.title = 'Sorot Perahu Wasit Guru';
             guruBtn.addEventListener('click', () => {
-                state.focusedLaneId = 5;
+                state.focusedLaneId = state.focusedLaneId === 5 ? 0 : 5;
                 renderLaneSwitcherBar();
-                showToast('📣', 'Kamera menyorot Perahu Wasit Guru');
             });
             container.appendChild(guruBtn);
         }
@@ -2228,16 +2265,11 @@
                 ? '🏆 Podium Hasil Akhir Balap Perahu!'
                 : '🏆 Klasemen Sementara Balap Perahu';
 
-            const sortedBoats = [...state.boats].sort((a, b) => {
-                if (a.finishRank && b.finishRank) return a.finishRank - b.finishRank;
-                if (a.finishRank) return -1;
-                if (b.finishRank) return 1;
-                return b.distanceMeters - a.distanceMeters;
-            });
+            const sortedBoats = ranking();
 
             list.innerHTML = sortedBoats
                 .map((b, idx) => {
-                    const isMe = b.id === state.player.teamId;
+                    const isMe = b.id === state.player.teamId && !IS_SPECTATOR;
                     const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
                     return `
                         <div class="flex items-center justify-between p-3.5 rounded-2xl border-2 ${
@@ -2249,49 +2281,22 @@
                                 </span>
                                 <div>
                                     <div class="font-extrabold text-sm text-white flex items-center gap-2">
-                                        <span>Perahu #${b.id} • ${b.name}</span>
+                                        <span>Perahu ${b.id}: ${qmEsc(b.name)}</span>
                                         ${isMe ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">TIM KAMU</span>' : ''}
                                     </div>
                                     <div class="text-xs text-slate-400 mt-0.5">
-                                        Kru: ${b.crew.map((c) => c.name).join(', ')}
+                                        Kru: ${qmEsc(teamMemberNames(b.id).join(', ') || '-')}
                                     </div>
                                 </div>
                             </div>
                             <div class="text-right">
-                                <div class="font-extrabold text-amber-300 text-sm">${Math.floor(b.distanceMeters)}m / ${TRACK_LENGTH_METERS}m</div>
-                                <div class="text-[11px] text-emerald-300 font-bold">${b.score} Poin Tim</div>
+                                <div class="font-extrabold text-amber-300 text-sm">${Math.floor(b.targetMeters || 0)}m / 1000m</div>
+                                <div class="text-[11px] text-emerald-300 font-bold">${b.correct || 0} jawaban benar</div>
                             </div>
                         </div>
                     `;
                 })
                 .join('');
-
-            // Tampilkan review lengkap pembahasan & kunci jawaban jika balapan telah usai
-            const reviewWrap = document.getElementById('standingsReviewWrap');
-            const reviewList = document.getElementById('standingsReviewList');
-            const reviewCount = document.getElementById('standingsReviewCount');
-
-            if (isFinishCelebration && state.answersRecord && state.answersRecord.length > 0 && reviewWrap && reviewList) {
-                reviewWrap.classList.remove('hidden');
-                if (reviewCount) reviewCount.textContent = `${state.answersRecord.length} Soal Selesai`;
-                reviewList.innerHTML = state.answersRecord.map((item, idx) => `
-                    <div class="p-2.5 rounded-xl border ${item.isCorrect ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-rose-500/10 border-rose-500/25'} space-y-1">
-                        <div class="flex items-start justify-between gap-1.5">
-                            <span class="font-bold text-white text-xs leading-snug">#${idx + 1}. ${item.question}</span>
-                            <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-black ${item.isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-                                ${item.isCorrect ? '✓ Benar (+100 Poin)' : '✗ Salah (0 Poin)'}
-                            </span>
-                        </div>
-                        <div class="text-[11px] space-y-0.5 text-left">
-                            <div class="text-slate-300">Jawabanmu: <span class="font-bold ${item.isCorrect ? 'text-emerald-300' : 'text-rose-300'}">${item.selectedOption}</span></div>
-                            <div class="text-emerald-300 font-medium">Kunci: ✓ ${item.correctKey}</div>
-                        </div>
-                        ${item.explanation ? `<div class="mt-1 pt-1 border-t border-white/5 text-[10px] text-slate-300 leading-relaxed"><span class="text-amber-300 font-semibold">Pembahasan:</span> ${item.explanation}</div>` : ''}
-                    </div>
-                `).join('');
-            } else if (reviewWrap) {
-                reviewWrap.classList.add('hidden');
-            }
 
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -2311,24 +2316,16 @@
         }
 
         /* ================= 12. EVENT LISTENERS & INITIALIZATION ================= */
-        document.getElementById('triggerDragonVfxBtn').addEventListener('click', () => {
-            const targetBoat = state.boats.find((b) => b.id === state.player.teamId) || state.boats[0];
-            if (targetBoat) {
-                state.focusedLaneId = targetBoat.id;
-                renderLaneSwitcherBar();
-                triggerDragonTurboVFX(targetBoat, '🐉 SEMBURAN API NAGA & GELOMBANG TURBO!');
-                showToast('🐉', `Efek Semburan Api Naga & Ombak Turbo diaktifkan pada Perahu ${targetBoat.name}!`);
-            }
-        });
-
         document.querySelectorAll('.emoji-btn').forEach((btn) => {
+            if (IS_SPECTATOR) { btn.closest('.hud-card')?.classList.add('hidden'); return; }
             btn.addEventListener('click', () => {
                 const emoji = btn.getAttribute('data-emoji');
                 SoundFX.playEmoji();
                 const myBoat = state.boats.find((b) => b.id === state.player.teamId);
-                if (myBoat) {
-                    myBoat.crew[1].emoji = emoji;
-                    myBoat.crew[1].emojiTimer = 140;
+                const me = myCrewMember(myBoat);
+                if (myBoat && me) {
+                    me.emoji = emoji;
+                    me.emojiTimer = 140;
                     spawnWaterSplash(myBoat.x, myBoat.y + 20, 8, 1.2);
                 }
                 setTimeout(() => {
@@ -2338,8 +2335,9 @@
 
                 if (window.Echo) {
                     try {
-                        window.Echo.join('game.' + ROOM_CODE).whisper('boat_emoji', {
+                        window.Echo.join('game.' + ROOM_CODE + ARENA_SUFFIX).whisper('boat_emoji', {
                             teamId: state.player.teamId,
+                            playerName: state.player.name,
                             emoji: emoji
                         });
                     } catch (e) {}
@@ -2376,6 +2374,7 @@
         });
 
         document.getElementById('openLobbyBtn').addEventListener('click', () => {
+            if (IS_SPECTATOR) { showToast('👁', 'Guru dalam mode penonton: tidak memilih perahu.'); return; }
             document.getElementById('lobbyModal').classList.remove('hidden');
             document.getElementById('lobbyModal').classList.add('flex');
         });
@@ -2387,16 +2386,22 @@
 
         document.getElementById('startRaceBtn').addEventListener('click', () => {
             SoundFX.playCorrectBoost();
-            const nameVal = document.getElementById('playerNameInput').value.trim() || '{{ $pName }}';
+            const nameVal = IDENTITY_LOCKED
+                ? state.player.name
+                : (document.getElementById('playerNameInput').value.trim() || '{{ $pName }}');
             state.player.name = nameVal;
 
             document.getElementById('hudPlayerName').textContent = nameVal;
+            if (IS_DEMO && state.demoTeams) {
+                const me = Object.values(state.demoTeams).flatMap((t) => t.members).find((m) => m.id === 'me');
+                if (me) me.name = nameVal;
+            }
             updateHudAvatar();
-            initBoatsAndTrack();
+            syncBoatsWithTeams();
 
             document.getElementById('lobbyModal').classList.add('hidden');
             document.getElementById('lobbyModal').classList.remove('flex');
-            showToast('🚣', `Selamat berlomba di Perahu #${state.player.teamId}, ${nameVal}!`);
+            showToast('🚣', `Kamu di perahu ${teamConfig(state.player.teamId).name}.`);
         });
 
         /* ================= 13. REAL-TIME MULTIPLAYER SYNC (REVERB) ================= */
@@ -2412,53 +2417,21 @@
 
         if (window.Echo && ROOM_CODE !== 'DEMO99') {
             try {
-                const echoChannel = window.Echo.join('game.' + ROOM_CODE);
-                echoChannel.here((members) => {
-                    const teammates = members.filter(m => m.team === state.player.teamId).map(m => m.name);
-                    state.onlineTeamMembers = teammates;
-                    loadNextQuestion();
-                })
-                .joining((member) => {
-                    if (member.team === state.player.teamId && !state.onlineTeamMembers.includes(member.name)) {
-                        state.onlineTeamMembers.push(member.name);
-                        loadNextQuestion();
-                    }
-                })
-                .leaving((member) => {
-                    if (member.team === state.player.teamId) {
-                        state.onlineTeamMembers = state.onlineTeamMembers.filter(n => n !== member.name);
-                        loadNextQuestion();
-                    }
-                })
-                .listenForWhisper('boat_boost', (data) => {
+                const echoChannel = window.Echo.join('game.' + ROOM_CODE + ARENA_SUFFIX);
+                echoChannel.listenForWhisper('boat_boost', (data) => {
                     if (!data || !data.teamId) return;
                     const b = state.boats.find((boat) => boat.id === data.teamId);
-                    if (data.teamId === state.player.teamId) {
-                        if (data.qIdx === state.questionIndex) {
-                            handleTeammateAnswer(data.chosenIdx, data.isCorrect, data.playerName);
-                        }
-                    } else if (b) {
-                        const targetM = Math.min(TRACK_LENGTH_METERS, (data.qIdx + 1) * METERS_PER_QUESTION);
-                        b.targetMeters = targetM;
-                        if (data.isCorrect) {
-                            b.score += 100;
-                            b.comboStreak++;
-                            b.boostVelocity = 8.5;
-                            triggerDragonTurboVFX(b, `🐉 Tim ${b.name}: Jawaban Tepat! (+100m Turbo)`);
-                        } else {
-                            b.comboStreak = 0;
-                            b.boostVelocity = 2.0;
-                            spawnWaterSplash(b.x, b.y + 20, 8, 1.2);
-                        }
-                    }
+                    if (b && !data.isCorrect) spawnWaterSplash(b.x, b.y + 20, 6, 1);
+                    if (data.isCorrect) scheduleRefresh(500);
                 });
 
                 echoChannel.listenForWhisper('boat_emoji', (data) => {
                     if (!data || !data.teamId || data.teamId === state.player.teamId) return;
                     const b = state.boats.find((boat) => boat.id === data.teamId);
-                    if (b && b.crew && b.crew[1]) {
-                        b.crew[1].emoji = data.emoji;
-                        b.crew[1].emojiTimer = 140;
+                    const member = b ? (b.crew.find((m) => m && m.name === data.playerName) || b.crew[0]) : null;
+                    if (b && member) {
+                        member.emoji = data.emoji;
+                        member.emojiTimer = 140;
                         spawnWaterSplash(b.x, b.y + 20, 8, 1.1);
                     }
                 });
@@ -2471,9 +2444,24 @@
         }
 
         window.onload = function () {
+            if (IS_DEMO) startDemoBots();
+            initBoatsAndTrack();
             renderLobbySelections();
             updateHudAvatar();
-            initBoatsAndTrack();
+            if (!IS_DEMO) {
+                refreshProgress();
+                setInterval(refreshProgress, 3000);
+            }
+            if (IS_SPECTATOR) {
+                // Guru di proyektor hanya memantau: panel soal, emoji & ganti tim disembunyikan.
+                ['quizConsoleWrapper', 'toggleQuizPanelBtn', 'openLobbyBtn'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.add('hidden');
+                });
+                state.focusedLaneId = 0;
+                renderLaneSwitcherBar();
+                document.getElementById('hudScoreText').textContent = 'Pemantau';
+            }
 
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons();

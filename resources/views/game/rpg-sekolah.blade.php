@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>window.qmEsc = window.qmEsc || function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };</script>
     <title>🏫 Petualangan Sekolah 2D (School Quest RPG) - {{ $room->title ?? $room->quiz_title ?? 'SMP' }} | QuizMaster</title>
     @include('partials.prevent-back-cache')
     @include('partials.broadcasting-config')
@@ -141,7 +142,7 @@
         }
     </style>
 </head>
-<body class="select-none bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
+<body class="select-none">
 
     <!-- 1. Canvas Layar Game 2D RPG -->
     <canvas id="rpgCanvas"></canvas>
@@ -167,9 +168,6 @@
                     <div>
                         <div class="flex items-center gap-1.5">
                             <span id="hudPlayerName" class="font-extrabold text-xs sm:text-sm text-white max-w-[110px] sm:max-w-[150px] truncate">{{ $playerName ?? 'Siswa' }}</span>
-                            @if(!empty($room->sub_rooms_enabled) && !empty($room->arena_id))
-                                <span class="px-1.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 text-[9px] font-black">Arena {{ $room->arena_id }}</span>
-                            @endif
                             <span id="hudRankBadge" class="px-1.5 py-0.2 rounded-md bg-amber-400 text-slate-950 text-[10px] font-black">#1</span>
                         </div>
                         <div class="flex items-center gap-2 mt-0.5">
@@ -311,7 +309,7 @@
                     <i data-lucide="help-circle" class="w-4 h-4"></i>
                     <span>Lihat Petunjuk</span>
                 </button>
-                <button type="button" id="btnNextQuestion" class="hidden px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs sm:text-sm active:scale-95 transition-transform flex items-center gap-1.5 shadow-lg shadow-emerald-500/25" style="background: linear-gradient(135deg, #10b981 0%, #0d9488 100%); color: #ffffff !important;">
+                <button type="button" id="btnNextQuestion" class="hidden px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs sm:text-sm active:scale-95 transition-transform flex items-center gap-1.5 shadow-lg shadow-emerald-500/25">
                     <span>Lanjutkan Eksplorasi</span>
                     <i data-lucide="arrow-right" class="w-4 h-4"></i>
                 </button>
@@ -366,7 +364,7 @@
 
             </div>
 
-            <button type="button" id="btnSaveAvatar" class="w-full mt-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs active:scale-95 transition-transform shadow-lg shadow-emerald-500/20" style="background: linear-gradient(135deg, #10b981 0%, #0d9488 100%); color: #ffffff !important;">
+            <button type="button" id="btnSaveAvatar" class="w-full mt-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs active:scale-95 transition-transform shadow-lg shadow-emerald-500/20">
                 Gunakan Karakter Ini
             </button>
         </div>
@@ -402,7 +400,7 @@
                 Hebat! Kamu telah berhasil menjelajahi seluruh ruangan sekolah dan menyelesaikan semua pos kuis tantangan.
             </p>
 
-            <div class="grid grid-cols-2 gap-3 my-4">
+            <div class="grid grid-cols-2 gap-3 my-5">
                 <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
                     <span class="text-[10px] font-bold text-slate-400 uppercase">Total Skor</span>
                     <span id="finalScoreDisplay" class="text-2xl font-black text-emerald-400 block mt-0.5">600 XP</span>
@@ -410,20 +408,6 @@
                 <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
                     <span class="text-[10px] font-bold text-slate-400 uppercase">Pos Kuis</span>
                     <span id="finalPosDisplay" class="text-2xl font-black text-cyan-400 block mt-0.5">6 / 6</span>
-                </div>
-            </div>
-
-            <!-- Tinjau Pembahasan & Kunci Jawaban Lengkap (Di Akhir Game) -->
-            <div class="w-full text-left space-y-2 mb-4">
-                <div class="flex items-center justify-between border-b border-white/10 pb-1.5">
-                    <span class="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                        <span>📖</span>
-                        <span>Pembahasan & Kunci Jawaban</span>
-                    </span>
-                    <span class="text-[10px] font-bold text-slate-400" id="rpgReviewCount">6 Pos</span>
-                </div>
-                <div id="rpgReviewList" class="space-y-2 max-h-48 overflow-y-auto pr-1 text-xs">
-                    <!-- Rendered via JS -->
                 </div>
             </div>
 
@@ -604,9 +588,17 @@
                     ? [...window.SCHOOL_RPG_WALLS]
                     : [];
 
-                // Pos Kuis Ruangan diinisialisasi dinamis sesuai jumlah soal di Bank Soal (10 soal = 10 pos)
+                // 6 Pos Kuis Ruangan (Sesuai posisi pada referensi)
+                this.stations = [
+                    { id: 0, name: 'Halaman Depan Sekolah', x: 295, y: 240, solved: false, questionIdx: 0 },
+                    { id: 1, name: 'Ruang BK (Konseling)', x: 610, y: 125, solved: false, questionIdx: 1 },
+                    { id: 2, name: 'Unit Kesehatan Siswa (UKS)', x: 835, y: 175, solved: false, questionIdx: 2 },
+                    { id: 3, name: 'Koridor Utama & Mading', x: 550, y: 290, solved: false, questionIdx: 3 },
+                    { id: 4, name: 'Ruang Kepala Sekolah & Guru', x: 535, y: 415, solved: false, questionIdx: 4 },
+                    { id: 5, name: 'Laboratorium Praktikum', x: 830, y: 405, solved: false, questionIdx: 5 }
+                ];
+
                 this.setupQuestions();
-                this.answersHistory = [];
 
                 this.activeNearbyStation = null;
                 this.lastTime = performance.now();
@@ -687,45 +679,9 @@
                     }
                 ];
 
-                // Titik-titik lokasi pos kuis di peta sekolah (1024 x 512 px)
-                const baseLocations = [
-                    { name: 'Halaman Depan Sekolah', x: 295, y: 240 },
-                    { name: 'Ruang BK (Konseling)', x: 610, y: 125 },
-                    { name: 'Unit Kesehatan Siswa (UKS)', x: 835, y: 175 },
-                    { name: 'Koridor Utama & Mading', x: 550, y: 290 },
-                    { name: 'Ruang Kepala Sekolah & Guru', x: 535, y: 415 },
-                    { name: 'Laboratorium Praktikum', x: 830, y: 405 },
-                    { name: 'Perpustakaan Literasi', x: 910, y: 125 },
-                    { name: 'Kantin Sekolah & Gazebo', x: 200, y: 390 },
-                    { name: 'Lapangan Upacara & Olahraga', x: 300, y: 150 },
-                    { name: 'Ruang Kelas VII Belajar', x: 610, y: 415 },
-                    { name: 'Taman Literasi Barat', x: 340, y: 390 },
-                    { name: 'Lobby Sains & Eksperimen', x: 835, y: 290 },
-                    { name: 'Pojok Diskusi Siswa', x: 700, y: 290 },
-                    { name: 'Ruang Kesenian & Budaya', x: 920, y: 405 },
-                    { name: 'Taman Toga & Apotek Hidup', x: 200, y: 150 }
-                ];
-
-                const totalQuestions = this.questionsList.length;
-                this.stations = [];
-
-                for (let i = 0; i < totalQuestions; i++) {
-                    const loc = baseLocations[i % baseLocations.length];
-                    const offsetMultiplier = Math.floor(i / baseLocations.length);
-                    const offsetX = offsetMultiplier > 0 ? (offsetMultiplier * 20 * (i % 2 === 0 ? 1 : -1)) : 0;
-                    const offsetY = offsetMultiplier > 0 ? (offsetMultiplier * 15 * (i % 3 === 0 ? 1 : -1)) : 0;
-
-                    this.stations.push({
-                        id: i,
-                        name: totalQuestions <= baseLocations.length ? loc.name : `${loc.name} #${i + 1}`,
-                        x: Math.min(960, Math.max(100, loc.x + offsetX)),
-                        y: Math.min(460, Math.max(110, loc.y + offsetY)),
-                        solved: false,
-                        isCorrect: false,
-                        questionIdx: i,
-                        question: this.questionsList[i]
-                    });
-                }
+                this.stations.forEach((st, idx) => {
+                    st.question = this.questionsList[idx % this.questionsList.length];
+                });
 
                 this.updateQuestCounter();
             }
@@ -1151,14 +1107,13 @@
 
                     if (!station.solved) {
                         btn.addEventListener('click', () => {
-                            this.handleAnswerSubmit(station, opt, btn, idx);
+                            this.handleAnswerSubmit(station, opt, btn);
                         });
                     }
 
                     optionsContainer.appendChild(btn);
                 });
 
-                this.questionStartTime = Date.now();
                 const modal = document.getElementById('questionModal');
                 const box = document.getElementById('questionModalBox');
                 modal.classList.remove('hidden');
@@ -1170,7 +1125,6 @@
             }
 
             closeQuestionModal() {
-                this.questionStartTime = Date.now();
                 const modal = document.getElementById('questionModal');
                 const box = document.getElementById('questionModalBox');
                 box.classList.remove('scale-100');
@@ -1181,7 +1135,8 @@
                 }, 150);
             }
 
-            handleAnswerSubmit(station, option, selectedBtn, optIdx = 0) {
+            handleAnswerSubmit(station, option, selectedBtn) {
+                const isCorrect = !!option.benar;
                 const explanationBox = document.getElementById('modalExplanationBox');
                 const explanationTitle = document.getElementById('modalExplanationTitle');
                 const explanationText = document.getElementById('modalExplanationText');
@@ -1191,110 +1146,69 @@
                     b.disabled = true;
                 });
 
-                station.solved = true;
-                this.syncScoreToServer(station, optIdx, selectedBtn, explanationBox, explanationTitle, explanationText, nextBtn);
+                if (isCorrect) {
+                    window.sfx.correct();
+                    selectedBtn.classList.remove('border-white/10', 'bg-white/5');
+                    selectedBtn.classList.add('border-emerald-400', 'bg-emerald-500/25', 'text-white');
+
+                    station.solved = true;
+                    this.player.score += 100;
+                    document.getElementById('hudScoreText').innerText = `${this.player.score} XP`;
+
+                    try {
+                        confetti({
+                            particleCount: 50,
+                            spread: 60,
+                            origin: { y: 0.6 }
+                        });
+                    } catch (e) {}
+
+                    explanationBox.className = 'p-4 rounded-2xl border text-xs sm:text-sm space-y-1.5 transition-all bg-emerald-500/10 border-emerald-500/30 text-emerald-200';
+                    explanationTitle.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i><span>Jawaban Benar! (+100 XP)</span>`;
+                    explanationText.innerText = station.question.pembahasan || 'Penjelasan: Jawaban yang kamu pilih sangat tepat!';
+                } else {
+                    window.sfx.wrong();
+                    selectedBtn.classList.remove('border-white/10', 'bg-white/5');
+                    selectedBtn.classList.add('border-rose-500', 'bg-rose-500/25', 'text-rose-200');
+
+                    explanationBox.className = 'p-4 rounded-2xl border text-xs sm:text-sm space-y-1.5 transition-all bg-rose-500/10 border-rose-500/30 text-rose-200';
+                    explanationTitle.innerHTML = `<i data-lucide="x-circle" class="w-4 h-4 text-rose-400"></i><span>Jawaban Kurang Tepat</span>`;
+                    explanationText.innerText = station.question.pembahasan || 'Perhatikan kembali petunjuk dan konsep materi yang dibahas.';
+                }
+
+                explanationBox.classList.remove('hidden');
+                nextBtn.classList.remove('hidden');
+                if (window.lucide) window.lucide.createIcons();
+
+                this.updateQuestCounter();
+                this.syncScoreToServer(station, option);
+
+                const allSolved = this.stations.every(s => s.solved);
+                if (allSolved) {
+                    setTimeout(() => {
+                        this.triggerVictory();
+                    }, 1200);
+                }
             }
 
-            syncScoreToServer(station, optIdx, selectedBtn, explanationBox, explanationTitle, explanationText, nextBtn) {
-                if (!CSRF_TOKEN) return;
-                const timeTaken = this.questionStartTime ? Math.max(0.5, Math.round(((Date.now() - this.questionStartTime) / 1000) * 10) / 10) : 5.0;
-                fetch(`/game/${ROOM_DATA.code}/submit-task`, {
+            syncScoreToServer(station, option) {
+                const questionIndex = Array.isArray(QUESTIONS) ? QUESTIONS.indexOf(station.question) : -1;
+                const answerIndex = (station.question && Array.isArray(station.question.pilihan)) ? station.question.pilihan.indexOf(option) : -1;
+                if (!CSRF_TOKEN || ROOM_DATA.code === 'DEMO99' || questionIndex < 0 || answerIndex < 0) return;
+                fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/submit-task`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': CSRF_TOKEN,
                         'Accept': 'application/json'
                     },
-                    body: JSON.stringify({
-                        task_id: `station_${station.id}`,
-                        option_index: optIdx,
-                        student_name: this.player.name,
-                        time_taken: timeTaken
-                    })
+                    body: JSON.stringify({ task_id: `q_${questionIndex}`, option_index: answerIndex, answer_index: answerIndex }) // format API yang berlaku; nilai dihitung server
                 }).then(res => res.json()).then(data => {
-                    const isCorrect = !!(data && data.is_correct);
-                    station.isCorrect = isCorrect;
-
-                    // Catat ke answersHistory untuk ditampilkan lengkap di akhir permainan
-                    const questionObj = station.question || {};
-                    const options = questionObj.pilihan || questionObj.options || [];
-                    const correctIdx = (data && typeof data.correct_index === 'number')
-                        ? data.correct_index
-                        : (typeof questionObj.jawaban === 'number' ? questionObj.jawaban : 0);
-                    const chosenText = options[optIdx] ?? `Pilihan ${optIdx + 1}`;
-                    const correctText = options[correctIdx] ?? `Pilihan ${correctIdx + 1}`;
-                    const explanationStr = (data && data.explanation) || questionObj.pembahasan || 'Pembahasan materi pos kuis.';
-
-                    this.answersHistory.push({
-                        stationNum: station.id,
-                        stationName: station.name || `Pos ${station.id}`,
-                        questionText: questionObj.soal || questionObj.question || `Tantangan Pos ${station.id}`,
-                        userAnswer: chosenText,
-                        correctAnswer: correctText,
-                        isCorrect: isCorrect,
-                        explanation: explanationStr
-                    });
-
-                    // UI Feedback saat bermain: TIDAK MEMBOCORKAN KUNCI JAWABAN
-                    selectedBtn.classList.remove('border-white/10', 'bg-white/5');
-                    if (isCorrect) {
-                        window.sfx.correct();
-                        selectedBtn.classList.add('border-emerald-400', 'bg-emerald-500/25', 'text-white');
-
-                        if (data && data.score !== undefined) {
-                            this.player.score = data.score;
-                        } else {
-                            this.player.score += 100;
-                        }
-                        document.getElementById('hudScoreText').innerText = `${this.player.score} XP`;
-
-                        try {
-                            confetti({
-                                particleCount: 50,
-                                spread: 60,
-                                origin: { y: 0.6 }
-                            });
-                        } catch (e) {}
-
-                        explanationBox.className = 'p-4 rounded-2xl border text-xs sm:text-sm space-y-1.5 transition-all bg-emerald-500/10 border-emerald-500/30 text-emerald-200';
-                        explanationTitle.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i><span>Jawaban Tersimpan! (+100 XP)</span>`;
-                        explanationText.innerText = 'Jawaban berhasil disimpan. Kunci jawaban dan pembahasan lengkap dapat dilihat di akhir permainan.';
-                    } else {
-                        window.sfx.wrong();
-                        selectedBtn.classList.add('border-sky-400', 'bg-sky-500/20', 'text-sky-200');
-
-                        explanationBox.className = 'p-4 rounded-2xl border text-xs sm:text-sm space-y-1.5 transition-all bg-sky-500/10 border-sky-500/30 text-sky-200';
-                        explanationTitle.innerHTML = `<i data-lucide="clock" class="w-4 h-4 text-sky-400"></i><span>Jawaban Tersimpan (+0 XP)</span>`;
-                        explanationText.innerText = 'Jawaban berhasil disimpan. Kunci jawaban dan pembahasan lengkap dapat dilihat di akhir permainan.';
-                    }
-
-                    explanationBox.classList.remove('hidden');
-                    nextBtn.classList.remove('hidden');
-                    if (window.lucide) window.lucide.createIcons();
-
-                    this.updateQuestCounter();
-
                     if (data && data.my_rank) {
                         const rankEl = document.getElementById('hudRankBadge');
-                        if (rankEl) {
-                            if (data.my_arena && data.my_arena_rank) {
-                                rankEl.innerText = `A${data.my_arena}: #${data.my_arena_rank}`;
-                            } else {
-                                rankEl.innerText = `#${data.my_rank}`;
-                            }
-                        }
+                        if (rankEl) rankEl.innerText = `#${data.my_rank}`;
                     }
-
-                    const allSolved = this.stations.every(s => s.solved);
-                    if (allSolved) {
-                        setTimeout(() => {
-                            this.triggerVictory();
-                        }, 1200);
-                    }
-                }).catch(() => {
-                    explanationBox.classList.remove('hidden');
-                    nextBtn.classList.remove('hidden');
-                });
+                }).catch(() => {});
             }
 
             fetchLeaderboard() {
@@ -1316,7 +1230,7 @@
                             <div class="flex items-center gap-2.5">
                                 <span class="w-6 h-6 rounded-lg font-black text-xs flex items-center justify-center ${idx === 0 ? 'bg-amber-400 text-slate-950' : idx === 1 ? 'bg-slate-300 text-slate-950' : idx === 2 ? 'bg-amber-600 text-white' : 'bg-white/10 text-white'}">${idx + 1}</span>
                                 <div>
-                                    <span class="font-bold text-xs text-white block">${p.name} ${p.name === this.player.name ? '<span class="text-emerald-400 font-extrabold">(Kamu)</span>' : ''}</span>
+                                    <span class="font-bold text-xs text-white block">${qmEsc(p.name)} ${p.name === this.player.name ? '<span class="text-emerald-400 font-extrabold">(Kamu)</span>' : ''}</span>
                                     <span class="text-[10px] text-slate-400">${p.tasks_done || 0} Pos Selesai</span>
                                 </div>
                             </div>
@@ -1342,33 +1256,6 @@
                 const finalPos = document.getElementById('finalPosDisplay');
                 if (finalScore) finalScore.innerText = `${this.player.score} XP`;
                 if (finalPos) finalPos.innerText = `${this.stations.filter(s => s.solved).length} / ${this.stations.length}`;
-
-                // Render Review / Pembahasan & Kunci Jawaban Lengkap di Akhir Game
-                const countEl = document.getElementById('rpgReviewCount');
-                if (countEl) countEl.innerText = `${this.answersHistory.length} Pos Selesai`;
-
-                const reviewList = document.getElementById('rpgReviewList');
-                if (reviewList) {
-                    if (this.answersHistory.length === 0) {
-                        reviewList.innerHTML = `<div class="p-3 bg-white/5 rounded-xl text-slate-400 text-center text-xs">Belum ada jawaban yang tersimpan.</div>`;
-                    } else {
-                        reviewList.innerHTML = this.answersHistory.map((h, i) => `
-                            <div class="p-3 rounded-xl border ${h.isCorrect ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-rose-500/10 border-rose-500/25'} space-y-1.5">
-                                <div class="flex items-start justify-between gap-2">
-                                    <span class="font-extrabold text-white text-xs leading-snug">Pos #${h.stationNum} (${h.stationName}): ${h.questionText}</span>
-                                    <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full font-black ${h.isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-                                        ${h.isCorrect ? '✓ Benar (+100 XP)' : '✗ Salah (0 XP)'}
-                                    </span>
-                                </div>
-                                <div class="text-[11px] space-y-1">
-                                    <div class="text-slate-300"><span class="text-slate-400">Jawabanmu:</span> <span class="font-bold ${h.isCorrect ? 'text-emerald-300' : 'text-rose-300'}">${h.userAnswer}</span></div>
-                                    <div class="text-emerald-300 font-semibold"><span class="text-slate-400 font-normal">Kunci Jawaban:</span> ✓ ${h.correctAnswer}</div>
-                                </div>
-                                ${h.explanation ? `<div class="mt-1 pt-1.5 border-t border-white/5 text-[11px] text-slate-300 leading-relaxed"><span class="text-amber-300 font-semibold">Pembahasan:</span> ${h.explanation}</div>` : ''}
-                            </div>
-                        `).join('');
-                    }
-                }
 
                 try {
                     confetti({
@@ -1523,5 +1410,7 @@
 
     <!-- Host Leaderboard & Controls (Tetap di pojok kanan atas khusus guru tanpa bentrok tombol lain) -->
     @include('game.partials.host-game-controls')
+    @include('game.partials.peek-client')
+    @include('partials.game.session-watch', ['roomCode' => $room->code ?? $room->room_code ?? null, 'isHost' => $isHost ?? false])
 </body>
 </html>

@@ -2,7 +2,8 @@
     $roomCode = $room->code ?? $room->room_code ?? request('room', 'DEMO99');
     $roomTitle = $room->title ?? $room->quiz_title ?? 'Balap Lari Rintangan 2D';
     $pName = $playerName ?? (auth()->user()->name ?? 'Pelari Siswa');
-    $isHost = (isset($room) && auth()->check() && (auth()->id() === ($room->teacher_id ?? $room->user_id ?? 0))) || (auth()->check() && (auth()->user()->role ?? '') === 'guru') || request('host') === '1';
+    // Status host ditentukan controller (pemilik sesi / admin). Parameter URL `?host=1` tidak lagi dipercaya.
+    $isHost = ! empty($isHost);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -18,7 +19,10 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     
     @include('partials.broadcasting-config')
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- Dimuat di head: skrip game di body langsung memakainya. --}}
+    @include('partials.game.answer-sync', ['roomCode' => $roomCode, 'isHost' => $isHost])
+    {{-- Tailwind CDN (seperti Block Blast): halaman game tidak bergantung pada hasil npm run build. --}}
+    <script src="https://cdn.tailwindcss.com"></script>
 
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -421,8 +425,8 @@
         window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
 
-        const TOTAL_DISTANCE = 1000; // 1.000 meter lintasan
-        const STATIONS_COUNT = 10;   // 10 Pos Soal
+        const STATIONS_COUNT = Math.max(1, GAME_QUESTIONS.length); // 1 pos per soal guru
+        const TOTAL_DISTANCE = STATIONS_COUNT * 100 + 50;           // pos tiap 100 m, finis 50 m setelah pos terakhir
 
         const state = {
             dist: 0,
@@ -461,7 +465,7 @@
             });
         }
 
-        // Buat 10 Pos Gerbang Kuis (Setiap 100 meter)
+        // Pos Gerbang Kuis setiap 100 meter
         for (let i = 0; i < STATIONS_COUNT; i++) {
             const stDist = (i + 1) * 100;
             state.stations.push({
@@ -807,7 +811,7 @@
             currentStation = st;
             quizTimeRemaining = 20;
 
-            const q = GAME_QUESTIONS[st.index % GAME_QUESTIONS.length];
+            const q = GAME_QUESTIONS[st.index];
             document.getElementById('modalPosBadge').textContent = `GERBANG KUIS #${st.index + 1}`;
             document.getElementById('modalQuestionText').textContent = q.pertanyaan;
             document.getElementById('modalTimerText').textContent = quizTimeRemaining;
@@ -827,7 +831,7 @@
                 btn.dataset.text = opt.teks;
                 btn.innerHTML = `
                     <span class="w-7 h-7 rounded-lg bg-white/10 text-amber-300 font-black flex items-center justify-center shrink-0">${letters[idx]}</span>
-                    <span class="flex-1">${opt.teks}</span>
+                    <span class="flex-1">${escapeHtml(opt.teks)}</span>
                 `;
                 btn.onclick = () => submitQuizAnswer(opt, btn, q, idx);
                 optionsList.appendChild(btn);
@@ -847,31 +851,15 @@
             }, 1000);
         }
 
-        function syncTaskToServer(questionIdx, chosenIdx, isCorrect) {
-            if (!ROOM_CODE || ROOM_CODE === 'DEMO99') return;
-            fetch(`/game/${encodeURIComponent(ROOM_CODE)}/submit-task`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': CSRF_TOKEN
-                },
-                body: JSON.stringify({
-                    task_id: `q_${questionIdx}`,
-                    student_name: PLAYER_NAME,
-                    option_index: chosenIdx >= 0 ? chosenIdx : null,
-                    is_correct: isCorrect,
-                    points: isCorrect ? 100 : 0,
-                    time_taken: Math.max(1, 20 - quizTimeRemaining)
-                })
-            }).catch(() => {});
+        function syncTaskToServer(questionIdx, chosenIdx) {
+            window.GameAnswers.submit(questionIdx, chosenIdx >= 0 ? chosenIdx : null);
         }
 
         function submitQuizAnswer(selectedOpt, btnEl, q, chosenIdx = 0) {
             clearInterval(quizTimerInterval);
             const isCorrect = !!selectedOpt.benar;
             if (currentStation) {
-                syncTaskToServer(currentStation.index, chosenIdx, isCorrect);
+                syncTaskToServer(currentStation.index, chosenIdx);
             }
             handleEvaluationResult(isCorrect, btnEl, q);
         }
@@ -879,7 +867,7 @@
         function handleAnswerTimeout(q) {
             // Waktu habis -> lolosin tanpa nilai (+0 poin)
             if (currentStation) {
-                syncTaskToServer(currentStation.index, -1, false);
+                syncTaskToServer(currentStation.index, -1);
             }
             handleEvaluationResult(false, null, q, true);
         }
@@ -980,8 +968,37 @@
             document.getElementById('victoryModal').classList.add('flex');
         }
 
-        // Start Loop
-        requestAnimationFrame(gameLoop);
+        async function resumeFromServer() {
+            const mine = await window.GameAnswers.mine();
+            mine.slice().sort((a, b) => a.question_index - b.question_index).forEach((a) => {
+                const st = state.stations[a.question_index];
+                const q = GAME_QUESTIONS[a.question_index];
+                if (!st || !q) return;
+                st.passed = true;
+                st.solved = true;
+                state.solvedCount++;
+                if (a.is_correct) { state.correctCount++; state.score += 100; }
+                const correctOpt = q.pilihan.find(p => p.benar) || q.pilihan[0];
+                state.answersHistory.push({
+                    nomor: state.solvedCount,
+                    pertanyaan: q.pertanyaan,
+                    jawabanKamu: a.answer_index === null ? '(Waktu Habis)' : ((q.pilihan[a.answer_index] || {}).teks || '-'),
+                    kunciBenar: correctOpt.teks,
+                    isCorrect: !!a.is_correct,
+                    pembahasan: q.pembahasan
+                });
+                state.dist = Math.max(state.dist, st.dist + 1);
+            });
+            state.obstacles.forEach(obs => { if (obs.dist < state.dist) obs.cleared = true; });
+        }
+
+        // Start Loop (setelah progres dari server dimuat)
+        resumeFromServer().finally(() => {
+            state.startTime = Date.now();
+            requestAnimationFrame(gameLoop);
+        });
     </script>
+    @include('game.partials.peek-client')
+    @include('partials.game.session-watch', ['roomCode' => $roomCode, 'isHost' => $isHost])
 </body>
 </html>

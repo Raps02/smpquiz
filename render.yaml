@@ -25,13 +25,22 @@ services:
         value: database
       - key: QUEUE_CONNECTION
         value: database
+      # Keamanan: jangan seed akun demo ber-password tetap di production
       - key: SEED_ON_DEPLOY
-        value: "true"
+        value: "false"
+      # Admin pertama (tidak ada pendaftaran mandiri). Isi di dashboard Render, lalu hapus setelah admin berhasil masuk.
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
       - key: BROADCAST_CONNECTION
         value: reverb
       - key: REVERB_APP_ID
         value: "100100"
       - key: REVERB_APP_KEY
         value: "smpquiz-reverb-key"
+      # Keamanan: secret dibuat acak oleh Render (jangan pernah commit nilainya)
       - key: REVERB_APP_SECRET
-        value: "smpquiz-reverb-secret"
+        generateValue: true
+      - key: SESSION_SECURE_COOKIE
+        value: "true"

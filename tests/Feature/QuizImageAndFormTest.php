@@ -41,11 +41,11 @@ class QuizImageAndFormTest extends TestCase
         $response = $this->actingAs($this->teacher)->get(route('quiz.create'));
 
         $response->assertStatus(200);
-        $response->assertSee('Gambar Soal (Opsional)');
+        $response->assertSee('Gambar');
         $response->assertSee('questionImageFileInput', false);
         $response->assertSee('questionImageUrlInput', false);
         $response->assertSee('previewQuestionImage', false);
-        $response->assertSee('placeholder="Tuliskan butir soal di sini..."', false);
+        $response->assertSee('placeholder="Tulis pertanyaan di sini"', false);
     }
 
     public function test_teacher_can_save_quiz_with_question_images(): void
@@ -182,7 +182,7 @@ class QuizImageAndFormTest extends TestCase
         // Memastikan input topic kosong tanpa default value
         $response->assertSee('id="aiTopic"', false);
         $response->assertSee('value=""', false);
-        $response->assertSee('placeholder="Contoh: Hukum Newton tentang Gerak / Ekosistem & Rantai Makanan"', false);
+        $response->assertSee('placeholder="Contoh: Hukum Newton tentang gerak"', false);
     }
 
     public function test_ai_generate_rejects_subject_not_approved_for_teacher(): void

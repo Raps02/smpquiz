@@ -9,6 +9,8 @@ use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\SessionParticipant;
 use App\Notifications\AppNotification;
+use App\Services\LiveQuizService;
+use App\Services\PeekService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -123,12 +125,8 @@ class SessionController extends Controller
             $quiz = Quiz::where('user_id', Auth::id())->with('questions')->find((int) $validated['quiz_title'])
                 ?? (Auth::user()?->role === 'admin' ? Quiz::with('questions')->find((int) $validated['quiz_title']) : null);
         }
-        if (! $quiz && ! empty($validated['quiz_id'])) {
-            $quiz = Quiz::with('questions')->find((int) $validated['quiz_id']);
-        }
-        if (! $quiz) {
-            $quiz = Quiz::where('title', $validated['quiz_title'])->with('questions')->first();
-        }
+        // Keamanan (IDOR): tidak ada fallback ke paket soal milik guru lain. Sebelumnya quiz_id / judul
+        // milik guru mana pun diterima sehingga soal, kunci, dan pembahasannya tersalin ke sesi ini.
 
         $quizId = $quiz?->id;
         $questionsData = null;
@@ -289,7 +287,8 @@ class SessionController extends Controller
             ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id', 'created_at']);
 
         $settings = $session->settings ?? [];
-        $groupDivision = $settings['group_division'] ?? null;
+        // Sesi individu tidak memiliki pembagian kelompok (data lama diabaikan).
+        $groupDivision = $session->mode === 'pvp_kelompok' ? ($settings['group_division'] ?? null) : null;
         $subRoomsEnabled = (bool) ($settings['sub_rooms_enabled'] ?? false);
         $subRoomsCount = max(1, min(4, (int) ($settings['sub_rooms_count'] ?? 1)));
 
@@ -404,6 +403,7 @@ class SessionController extends Controller
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
         $this->authorizeSessionHost($session);
+        $this->ensureLobbyEditable($session);
 
         $session->update(['is_locked' => ! $session->is_locked]);
 
@@ -457,7 +457,12 @@ class SessionController extends Controller
             'winner_name' => null,
         ];
 
-        $session->update(['settings' => $settings]);
+        // Atomik: hanya kunci 'sudden_death' yang diterapkan ke settings terbaru (tidak menimpa perubahan lain)
+        $session->mutateSettings(function (array $fresh) use ($settings) {
+            $fresh['sudden_death'] = $settings['sudden_death'];
+
+            return $fresh;
+        });
 
         return response()->json([
             'success' => true,
@@ -484,7 +489,12 @@ class SessionController extends Controller
             'winner_name' => null,
         ];
 
-        $session->update(['settings' => $settings]);
+        // Atomik: hanya kunci 'sudden_death' yang diterapkan ke settings terbaru (tidak menimpa perubahan lain)
+        $session->mutateSettings(function (array $fresh) use ($settings) {
+            $fresh['sudden_death'] = $settings['sudden_death'];
+
+            return $fresh;
+        });
 
         return response()->json([
             'success' => true,
@@ -506,14 +516,22 @@ class SessionController extends Controller
         $isAutoArena = (bool) ($settings['auto_arena'] ?? true);
         $totalStudents = $session->participants()->count();
 
-        // Jika auto arena aktif dan murid di lobi >= 13, seimbangkan murid ke arena otomatis
-        if ($isAutoArena && $totalStudents >= 13) {
-            $autoArenas = self::calculateAutoArenasCount($totalStudents);
-            self::balanceParticipantsToArenas($session, $autoArenas);
+        // Auto arena: seimbangkan ulang sesuai jumlah murid final saat kuis dimulai.
+        // Sebelumnya hanya bila >= 13 murid, sehingga bila murid berkurang (di-kick / keluar)
+        // sesi tetap memakai beberapa arena dengan isi timpang (mis. 1 murid sendirian di Arena 2).
+        if ($isAutoArena && $totalStudents > 0) {
+            self::balanceParticipantsToArenas($session, self::calculateAutoArenasCount($totalStudents));
             $session->refresh();
         }
 
-        $session->update(['status' => 'playing']);
+        // Kuis dimulai: ruangan otomatis dikunci agar tidak ada murid baru yang bergabung.
+        // Murid yang sudah terdaftar tetap bisa reconnect (refresh / sinyal putus).
+        // started_at_ms: patokan aba-aba GO & stopwatch game berwaktu (Balapan Matematika).
+        $session->update([
+            'status' => 'playing',
+            'is_locked' => true,
+            'settings' => array_merge($session->settings ?? [], ['started_at_ms' => now()->getTimestampMs()]),
+        ]);
         session()->forget(['left_game_guard', 'left_room_code']);
 
         return redirect()->route('game.play', ['room_code' => $session->room_code])
@@ -648,24 +666,21 @@ class SessionController extends Controller
 
         if ($arenasCount === 1) {
             $session->participants()->update(['arena_id' => 1]);
-            $settings = $session->settings ?? [];
-            $settings['sub_rooms_enabled'] = false;
-            $settings['sub_rooms_count'] = 1;
-            $session->update(['settings' => $settings]);
-
-            return;
+        } else {
+            $arenaIdx = 1;
+            foreach ($participants as $p) {
+                $p->update(['arena_id' => $arenaIdx]);
+                $arenaIdx = ($arenaIdx % $arenasCount) + 1;
+            }
         }
 
-        $arenaIdx = 1;
-        foreach ($participants as $p) {
-            $p->update(['arena_id' => $arenaIdx]);
-            $arenaIdx = ($arenaIdx % $arenasCount) + 1;
-        }
+        // Hanya kunci sub-arena yang diubah, atomik (tidak menimpa setelan lain).
+        $session->mutateSettings(function (array $settings) use ($arenasCount) {
+            $settings['sub_rooms_enabled'] = $arenasCount > 1;
+            $settings['sub_rooms_count'] = $arenasCount;
 
-        $settings = $session->settings ?? [];
-        $settings['sub_rooms_enabled'] = true;
-        $settings['sub_rooms_count'] = $arenasCount;
-        $session->update(['settings' => $settings]);
+            return $settings;
+        });
     }
 
     /**
@@ -676,6 +691,7 @@ class SessionController extends Controller
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
         $this->authorizeSessionHost($session);
+        $this->ensureLobbyEditable($session);
 
         $validated = $request->validate([
             'mode' => ['nullable', 'string', 'in:auto,manual'],
@@ -690,10 +706,13 @@ class SessionController extends Controller
             ? self::calculateAutoArenasCount($total)
             : max(1, min(4, (int) $validated['arenas_count']));
 
-        $settings = $session->settings ?? [];
-        $settings['auto_arena'] = $isAuto;
-        $settings['sub_rooms_enabled'] = ($arenasCount > 1);
-        $settings['sub_rooms_count'] = $arenasCount;
+        $settings = $session->mutateSettings(function (array $settings) use ($isAuto, $arenasCount) {
+            $settings['auto_arena'] = $isAuto;
+            $settings['sub_rooms_enabled'] = ($arenasCount > 1);
+            $settings['sub_rooms_count'] = $arenasCount;
+
+            return $settings;
+        });
 
         if ($total > 0) {
             if ($arenasCount === 1) {
@@ -706,8 +725,6 @@ class SessionController extends Controller
                 }
             }
         }
-
-        $session->update(['settings' => $settings]);
 
         $message = $arenasCount > 1
             ? ($isAuto
@@ -733,6 +750,8 @@ class SessionController extends Controller
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
         $this->authorizeSessionHost($session);
+        $this->ensureLobbyEditable($session);
+        $this->ensureKelompokSession($session);
 
         $validated = $request->validate([
             'group_count' => ['required', 'integer', 'min:2', 'max:8'],
@@ -783,10 +802,13 @@ class SessionController extends Controller
             'updated_at' => now()->toIso8601String(),
         ];
 
-        $session->update([
-            'mode' => 'pvp_kelompok',
-            'settings' => $settings,
-        ]);
+        // Mode sesi tidak diubah di sini: pengaturan kelompok hanya tersedia untuk sesi kelompok.
+        // Atomik: hanya kunci 'group_division' yang diterapkan ke settings terbaru (tidak menimpa perubahan lain)
+        $session->mutateSettings(function (array $fresh) use ($settings) {
+            $fresh['group_division'] = $settings['group_division'];
+
+            return $fresh;
+        });
 
         return response()->json([
             'success' => true,
@@ -803,6 +825,8 @@ class SessionController extends Controller
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
         $this->authorizeSessionHost($session);
+        $this->ensureLobbyEditable($session);
+        $this->ensureKelompokSession($session);
 
         $validated = $request->validate([
             'group_count' => ['required', 'integer', 'min:2', 'max:8'],
@@ -827,10 +851,13 @@ class SessionController extends Controller
             'updated_at' => now()->toIso8601String(),
         ];
 
-        $session->update([
-            'mode' => 'pvp_kelompok',
-            'settings' => $settings,
-        ]);
+        // Mode sesi tidak diubah di sini: pengaturan kelompok hanya tersedia untuk sesi kelompok.
+        // Atomik: hanya kunci 'group_division' yang diterapkan ke settings terbaru (tidak menimpa perubahan lain)
+        $session->mutateSettings(function (array $fresh) use ($settings) {
+            $fresh['group_division'] = $settings['group_division'];
+
+            return $fresh;
+        });
 
         return response()->json([
             'success' => true,
@@ -847,6 +874,8 @@ class SessionController extends Controller
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
         $this->authorizeSessionHost($session);
+        $this->ensureLobbyEditable($session);
+        $this->ensureKelompokSession($session);
 
         $validated = $request->validate([
             'participant_id' => ['required', 'integer'],
@@ -874,27 +903,33 @@ class SessionController extends Controller
     }
 
     /**
-     * Guru mereset pembagian kelompok kembali ke mode individu.
+     * Guru mereset pembagian anggota kelompok (sesi tetap mode kelompok).
      */
     public function resetGroups(string $roomCode): JsonResponse
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
 
         $this->authorizeSessionHost($session);
+        $this->ensureLobbyEditable($session);
+        $this->ensureKelompokSession($session);
 
-        $session->participants()->update(['team' => null]);
+        // Kolom `team` NOT NULL (default 0): 0 = belum masuk tim. Sebelumnya `null` → error 500.
+        $session->participants()->update(['team' => 0]);
 
         $settings = $session->settings ?? [];
         unset($settings['group_division']);
 
-        $session->update([
-            'mode' => 'individu',
-            'settings' => $settings,
-        ]);
+        // Mode sesi tetap kelompok; hanya pembagian anggota yang dikosongkan.
+        // Atomik: hanya hapus 'group_division' dari settings terbaru
+        $session->mutateSettings(function (array $fresh) {
+            unset($fresh['group_division']);
+
+            return $fresh;
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Pembagian kelompok telah di-reset kembali ke mode individu.',
+            'message' => 'Pembagian kelompok telah di-reset. Silakan bagi ulang kelompok sebelum memulai kuis.',
         ]);
     }
 
@@ -915,17 +950,186 @@ class SessionController extends Controller
         $action = $validated['action'];
         $payload = $validated['payload'] ?? $request->except(['action', '_token']);
 
+        // State kuis disimpan di server (sumber kebenaran tunggal) sebelum disiarkan,
+        // sehingga murid yang telat join / refresh / kehilangan WebSocket tetap sinkron via polling.
+        $questions = app(StudentGameController::class)->resolveQuestions($session);
+        LiveQuizService::applyControl($session, $action, $payload, $questions);
+        $state = LiveQuizService::publicState($session, $questions, false, null);
+
         try {
-            QuizControlEvent::dispatch($roomCode, $action, $payload);
+            QuizControlEvent::dispatch($roomCode, $action, array_merge($payload, ['state' => $state]));
         } catch (\Throwable $e) {
-            // Reverb belum aktif di lokal
+            // Reverb tidak aktif: murid tetap tersinkron lewat polling /game/{room}/quiz-state
         }
 
         return response()->json([
             'success' => true,
             'action' => $action,
             'room_code' => $roomCode,
+            'state' => LiveQuizService::publicState($session, $questions, true, null),
         ]);
+    }
+
+    /**
+     * Data Layar Monitor Guru (game solo): progres tiap murid, status online, dan target intip.
+     */
+    public function monitorData(string $roomCode): JsonResponse
+    {
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
+        $this->authorizeSessionHost($session);
+
+        $questions = app(StudentGameController::class)->resolveQuestions($session);
+        $totalQuestions = count($questions);
+        $peekTarget = PeekService::target($session);
+
+        $participants = $session->participants()
+            ->orderByDesc('score')
+            ->orderBy('total_time')
+            ->get()
+            ->values()
+            ->map(function (SessionParticipant $p, int $rank) use ($session, $totalQuestions, $peekTarget) {
+                $progress = array_fill(0, $totalQuestions, null);
+                $answered = 0;
+                $correct = 0;
+                $lastAnswerAt = null;
+
+                foreach ((array) ($p->answers ?? []) as $taskId => $answer) {
+                    if (! preg_match('/^(?:q_|station_)?(\d+)$/', (string) $taskId, $m)) {
+                        continue;
+                    }
+                    $answered++;
+                    $isCorrect = (bool) ($answer['is_correct'] ?? false);
+                    if ($isCorrect) {
+                        $correct++;
+                    }
+                    $idx = (int) $m[1];
+                    if ($idx < $totalQuestions) {
+                        $progress[$idx] = $isCorrect;
+                    }
+                    $at = $answer['submitted_at'] ?? null;
+                    if ($at && (! $lastAnswerAt || $at > $lastAnswerAt)) {
+                        $lastAnswerAt = $at;
+                    }
+                }
+
+                $lastSeen = PeekService::lastSeen($session, (int) $p->id);
+
+                return [
+                    'id' => (int) $p->id,
+                    'rank' => $rank + 1,
+                    'name' => $p->student_name,
+                    'avatar' => $p->avatar,
+                    'score' => (int) $p->score,
+                    'arena_id' => (int) ($p->arena_id ?? 1),
+                    'answered' => $answered,
+                    'correct' => $correct,
+                    'progress' => $progress,
+                    'last_answer_at' => $lastAnswerAt,
+                    'last_seen_seconds' => $lastSeen ? max(0, time() - $lastSeen) : null,
+                    'online' => PeekService::isOnline($session, (int) $p->id),
+                    'is_peeked' => $peekTarget === (int) $p->id,
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'status' => $session->status,
+            'game_key' => $session->game_key,
+            'total_questions' => $totalQuestions,
+            'peek_target' => $peekTarget,
+            'participants' => $participants,
+        ]);
+    }
+
+    /**
+     * Guru memilih murid yang ingin diintip layarnya (null = berhenti mengintip).
+     */
+    public function setPeek(Request $request, string $roomCode): JsonResponse
+    {
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
+        $this->authorizeSessionHost($session);
+
+        $validated = $request->validate([
+            'participant_id' => ['nullable', 'integer'],
+        ]);
+
+        $participantId = $validated['participant_id'] ?? null;
+        if ($participantId !== null) {
+            $exists = $session->participants()->where('id', $participantId)->exists();
+            if (! $exists) {
+                return response()->json(['success' => false, 'message' => 'Murid tidak ditemukan di sesi ini.'], 404);
+            }
+        }
+
+        PeekService::setTarget($session, $participantId !== null ? (int) $participantId : null);
+
+        // Beri tahu murid secara instan (fallback: murid tetap mengecek status setiap beberapa detik).
+        try {
+            QuizControlEvent::dispatch($roomCode, 'peek_request', ['participant_id' => $participantId]);
+        } catch (\Throwable $e) {
+            // Reverb tidak aktif
+        }
+
+        return response()->json(['success' => true, 'peek_target' => $participantId]);
+    }
+
+    /**
+     * Frame layar terakhir dari murid yang sedang diintip (dipanggil berkala oleh monitor guru).
+     */
+    public function peekFrame(string $roomCode): JsonResponse
+    {
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
+        $this->authorizeSessionHost($session);
+
+        PeekService::touchTarget($session);
+        $target = PeekService::target($session);
+
+        if ($target === null) {
+            return response()->json(['success' => true, 'peek_target' => null, 'frame' => null]);
+        }
+
+        $frame = PeekService::frame($session, $target);
+
+        return response()->json([
+            'success' => true,
+            'peek_target' => $target,
+            'online' => PeekService::isOnline($session, $target),
+            'frame' => $frame ? [
+                'image' => $frame['image'],
+                'meta' => $frame['meta'],
+                'age_seconds' => max(0, time() - (int) $frame['at']),
+            ] : null,
+        ]);
+    }
+
+    /**
+     * Pengaturan kelompok hanya berlaku untuk sesi mode kelompok. Sesi individu menolak
+     * agar pembagian tim tidak menempel ke murid dan memicu bug giliran/skor regu.
+     */
+    private function ensureKelompokSession(GameSession $session): void
+    {
+        if ($session->mode !== 'pvp_kelompok') {
+            abort(response()->json([
+                'success' => false,
+                'not_kelompok' => true,
+                'message' => 'Pengaturan kelompok hanya tersedia untuk sesi mode kelompok.',
+            ], 422));
+        }
+    }
+
+    /**
+     * Pengaturan lobi (kunci ruang, kelompok, sub-arena) hanya boleh diubah sebelum kuis dimulai.
+     * Setelah dimulai, perubahan bisa merusak giliran regu, skor arena, dan sinkronisasi layar.
+     */
+    private function ensureLobbyEditable(GameSession $session): void
+    {
+        if (in_array($session->status, ['playing', 'finished'], true)) {
+            abort(response()->json([
+                'success' => false,
+                'locked_by_game' => true,
+                'message' => 'Kuis sudah dimulai. Pengaturan lobi dikunci dan tidak dapat diubah lagi.',
+            ], 423));
+        }
     }
 
     /**

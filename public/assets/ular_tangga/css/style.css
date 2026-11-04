@@ -1,0 +1,96 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  background: radial-gradient(circle at 20% 0%, #2a3a6b, #121a36 70%);
+  color: #f2f5ff;
+}
+#app { max-width: 1060px; margin: 0 auto; padding: 14px; }
+header { text-align: center; margin-bottom: 10px; }
+h1 { margin: 4px 0 6px; font-size: clamp(22px, 4vw, 34px); letter-spacing: .5px; }
+.rules { margin: 0; display: flex; gap: 8px 18px; justify-content: center; flex-wrap: wrap; font-size: 14px; }
+.rules .ok { color: #8ff0a4; }
+.rules .bad { color: #ff9a9a; }
+
+main { display: grid; grid-template-columns: minmax(0, 640px) minmax(260px, 1fr); gap: 16px; align-items: start; }
+#boardWrap {
+  background: #0b1020; padding: 8px; border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 0 3px #3b4a85;
+}
+#board { width: 100%; height: auto; display: block; border-radius: 8px; image-rendering: auto; }
+
+#panel {
+  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+  border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px;
+}
+#turnInfo { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
+#turnDot { width: 18px; height: 18px; border-radius: 50%; background: #888; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+#diceRow { display: flex; align-items: center; gap: 12px; }
+#diceCanvas { width: 64px; height: 64px; flex: none; }
+
+/* Gaya tombol dibatasi ke game agar tidak menimpa modal hasil belajar (Tailwind). */
+:where(#app, .overlay) button {
+  font: inherit; cursor: pointer; border: 0; border-radius: 12px; padding: 12px 16px;
+  font-weight: 700; color: #10152b; background: #ffd24a; transition: transform .08s, filter .15s;
+}
+#app button:hover:not(:disabled), .overlay button:hover:not(:disabled) { filter: brightness(1.08); }
+#app button:active:not(:disabled), .overlay button:active:not(:disabled) { transform: scale(.97); }
+:where(#app, .overlay) button:disabled { opacity: .45; cursor: not-allowed; }
+#rollBtn { flex: 1; font-size: 17px; }
+button.ghost { background: rgba(255,255,255,.12); color: #fff; padding: 8px 12px; font-weight: 600; }
+button.primary { background: linear-gradient(#5be584, #2fb862); color: #052b14; width: 100%; font-size: 17px; margin-top: 8px; }
+#tools { display: flex; gap: 8px; }
+
+#scoreboard { display: flex; flex-direction: column; gap: 6px; }
+.pl { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.22); border: 2px solid transparent; font-size: 14px; }
+.pl.active { border-color: #ffd24a; background: rgba(255,210,74,.12); }
+.pl .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.pl .nm { font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl .ps { opacity: .9; }
+.pl .sc { font-size: 12px; opacity: .85; }
+
+#log { font-size: 13px; line-height: 1.45; min-height: 90px; max-height: 150px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; opacity: .95; }
+#log div:first-child { font-weight: 700; color: #ffe98a; }
+#log div { opacity: .75; }
+#log div:first-child { opacity: 1; }
+
+.overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6,9,22,.78); z-index: 10; padding: 14px; backdrop-filter: blur(3px); }
+.hidden { display: none !important; }
+.card {
+  width: min(440px, 100%); background: #1c2550; border: 1px solid rgba(255,255,255,.18);
+  border-radius: 20px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.6); position: relative; z-index: 2;
+}
+.card h2 { margin: 0 0 4px; text-align: center; }
+.sub { margin: 0 0 14px; text-align: center; opacity: .8; }
+#countRow { display: flex; gap: 10px; justify-content: center; margin-bottom: 14px; }
+.chip { width: 52px; height: 52px; border-radius: 14px; background: rgba(255,255,255,.12); color: #fff; font-size: 20px; padding: 0; }
+.chip.active { background: #ffd24a; color: #10152b; }
+#nameInputs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.nrow { display: flex; align-items: center; gap: 10px; }
+.nrow .dot { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+.nrow input { flex: 1; font: inherit; padding: 10px 12px; border-radius: 10px; border: 2px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: #fff; }
+.nrow input:focus { outline: none; border-color: #ffd24a; }
+.check { display: flex; gap: 8px; align-items: center; margin: 6px 2px; font-size: 14px; }
+
+.quiz { width: min(560px, 100%); }
+.quizTop { display: flex; justify-content: space-between; align-items: center; font-weight: 800; margin-bottom: 8px; }
+.tag { background: rgba(255,255,255,.14); border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 700; }
+#timerBar { height: 8px; background: rgba(255,255,255,.14); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+#timerFill { height: 100%; width: 100%; background: linear-gradient(90deg, #5be584, #ffd24a); transition: width .2s linear; }
+#quizQ { margin: 0 0 14px; font-size: 20px; line-height: 1.35; }
+#quizOpts { display: grid; gap: 10px; }
+.opt { text-align: left; background: #2b3770; color: #fff; border: 2px solid transparent; padding: 13px 14px; font-weight: 600; }
+.opt:hover:not(:disabled) { background: #36448c; }
+.opt.right { background: #1f9d55; border-color: #8ff0a4; opacity: 1 !important; }
+.opt.wrong { background: #c0392b; border-color: #ffb3aa; opacity: 1 !important; }
+#quizResult { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-weight: 700; text-align: center; }
+#quizResult.good { background: rgba(31,157,85,.3); }
+#quizResult.fail { background: rgba(192,57,43,.35); }
+
+#winner .card { text-align: center; }
+#winStats { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; font-size: 14px; }
+#confetti { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+@media (max-width: 860px) {
+  main { grid-template-columns: 1fr; }
+}

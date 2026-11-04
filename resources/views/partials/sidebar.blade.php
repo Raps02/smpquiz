@@ -2,166 +2,117 @@
     $sidebarUser = Auth::user() ?? ($user ?? null);
     $sidebarUserName = $sidebarUser?->name ?? 'Pengajar';
     $sidebarUserRole = $sidebarUser?->role ?? 'guru';
+
+    // Kelas tautan navigasi: aktif = hijau sekolah dengan garis kiri, selain itu tinta sekunder.
+    $navLink = function (bool $active): string {
+        return 'group relative flex min-h-[44px] items-center gap-3 rounded-lg px-3 text-sm transition-colors '
+            .($active
+                ? 'bg-school-tint font-semibold text-school before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-school'
+                : 'font-medium text-ink-2 hover:bg-sheet-muted hover:text-ink');
+    };
+    $navIcon = fn (bool $active): string => 'h-[18px] w-[18px] shrink-0 '.($active ? 'text-school' : 'text-ink-3 group-hover:text-ink-2');
+    $subLink = function (bool $active): string {
+        return 'flex min-h-[40px] w-full items-center rounded-lg pl-10 pr-3 text-left text-[13px] transition-colors '
+            .($active ? 'font-semibold text-school' : 'font-medium text-ink-2 hover:bg-sheet-muted hover:text-ink');
+    };
 @endphp
-<!-- Backdrop Gelap Mobile (Ketuk di luar untuk menutup) -->
-<div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden md:hidden transition-opacity duration-300 opacity-0" aria-hidden="true"></div>
+<!-- Latar gelap di HP (ketuk di luar untuk menutup menu) -->
+<div id="sidebarBackdrop" class="fixed inset-0 z-40 hidden bg-black/50 opacity-0 transition-opacity duration-200 md:hidden" aria-hidden="true"></div>
 
-<!-- Sidebar Utama (M3 Layout + 21st.dev Styling) -->
-<aside id="mainSidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-slate-900 text-white flex flex-col -translate-x-full md:translate-x-0 md:static transition-transform duration-300 ease-out shadow-2xl md:shadow-none h-screen flex-shrink-0 border-r border-slate-800">
-    
-    <!-- Area Header Sidebar: Logo & Tombol Tutup Mobile -->
-    <div class="px-6 pt-6 pb-5 border-b border-slate-800/80 space-y-5">
-        <div class="flex items-center justify-between">
-            <!-- Brand Logo -->
-           <a href="{{ route('dashboard') }}" class="flex items-center gap-3 group focus:outline-none focus:ring-2 focus:ring-brand-emerald rounded-xl p-1 transition-transform group-hover:scale-105 duration-200">
-                <img src="{{ asset('logosmp-white.png') }}" alt="Logo SMP Islam Parung" class="h-7.5 sm:h-8 w-auto max-w-[180px] sm:max-w-none object-contain">
-            </a>
+<aside id="mainSidebar" class="fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 -translate-x-full flex-col border-r border-line bg-sheet transition-transform duration-200 ease-out md:static md:translate-x-0" aria-label="Navigasi panel guru">
 
-            <!-- Tombol Tutup X Khusus Layar HP (Target Sentuh >= 48px) -->
-            <button id="btnTutupSidebarMobile" type="button" aria-label="Tutup Menu Navigasi" class="md:hidden min-w-[48px] min-h-[48px] flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors active:scale-95">
-                <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
-            </button>
-        </div>
-
-        <!-- Tombol CTA Utama: Kuis atau Game (Sesuai Permintaan User & rulesgame.md) -->
-        <button type="button" class="btnOpenModalSesi w-full min-h-[48px] flex items-center justify-between bg-brand-yellow hover:bg-brand-yellowHover text-slate-950 font-black text-sm py-3 px-4 rounded-2xl transition duration-150 transform active:scale-95 shadow-lg shadow-yellow-500/15 group">
-            <span class="flex items-center gap-2.5">
-                <i data-lucide="play" class="w-5 h-5 fill-slate-950 stroke-[2]" aria-hidden="true"></i>
-                <span>Kuis atau Game</span>
-            </span>
-            <span class="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider rounded-lg bg-slate-950 text-brand-yellow group-hover:scale-105 transition-transform">
-                Mulai
-            </span>
+    <div class="flex items-center justify-between gap-2 px-5 pt-5 pb-4">
+        <a href="{{ route('dashboard') }}" class="rounded-md">
+            <img src="{{ asset('logosmp.png') }}" alt="SMP Islam Parung" class="h-7 w-auto max-w-[170px] object-contain dark:hidden">
+            <img src="{{ asset('logosmp-white.png') }}" alt="SMP Islam Parung" class="hidden h-7 w-auto max-w-[170px] object-contain dark:block">
+        </a>
+        <button id="btnTutupSidebarMobile" type="button" aria-label="Tutup menu" class="ui-btn ui-btn-ghost ui-btn-icon md:hidden">
+            <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
         </button>
     </div>
-    
-    <!-- Navigasi Menu Nav -->
-    <nav class="flex-1 px-4 py-5 space-y-1.5 overflow-y-auto" aria-label="Menu Utama">
-        <div class="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Menu Utama
-        </div>
 
-        <!-- 1. Beranda -->
-        <a href="{{ route('dashboard') }}" class="min-h-[48px] flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('dashboard') ? 'bg-brand-emerald text-white font-bold shadow-sm shadow-emerald-900/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}">
-            <i data-lucide="home" class="w-5 h-5 {{ request()->routeIs('dashboard') ? 'text-white stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
+    <div class="px-4 pb-4">
+        <button type="button" class="btnOpenModalSesi ui-btn ui-btn-primary w-full">Buat sesi baru</button>
+    </div>
+
+    <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label="Menu utama">
+        <a href="{{ route('dashboard') }}" class="{{ $navLink(request()->routeIs('dashboard')) }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
+            <i data-lucide="home" class="{{ $navIcon(request()->routeIs('dashboard')) }}" aria-hidden="true"></i>
             <span>Beranda</span>
         </a>
 
-        <!-- 2. Pilihan Game (BARU) -->
-        <a href="{{ route('games.index') }}" class="min-h-[48px] flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('games.*') ? 'bg-brand-emerald text-white font-bold shadow-sm shadow-emerald-900/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}">
-            <div class="flex items-center gap-3">
-                <i data-lucide="gamepad-2" class="w-6 h-6 {{ request()->routeIs('games.*') ? 'text-white stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
-                <span>Pilihan Game</span>
-            </div>
+        <a href="{{ route('games.index') }}" class="{{ $navLink(request()->routeIs('games.*')) }}" @if(request()->routeIs('games.*')) aria-current="page" @endif>
+            <i data-lucide="gamepad-2" class="{{ $navIcon(request()->routeIs('games.*')) }}" aria-hidden="true"></i>
+            <span>Pilihan game</span>
         </a>
 
-        <!-- 3. Bank Soal Kuis (Dropdown Accordion) -->
-        <div class="space-y-1">
-            <button type="button" id="btnToggleQuizDropdown" class="w-full min-h-[48px] flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('quiz.*') ? 'bg-slate-800 text-white font-bold is-open' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}" aria-expanded="{{ request()->routeIs('quiz.*') ? 'true' : 'false' }}">
-                <div class="flex items-center gap-3">
-                    <i data-lucide="book-open" class="w-5 h-5 {{ request()->routeIs('quiz.*') ? 'text-brand-emerald stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
-                    <span>Bank Soal</span>
-                </div>
-                <span class="dropdown-chevron sidebar-chevron text-slate-400 {{ request()->routeIs('quiz.*') ? 'is-rotated text-brand-emerald' : '' }}" id="iconQuizDropdownChevron">
-                    <i data-lucide="chevron-down" class="w-4 h-4" aria-hidden="true"></i>
+        <div>
+            <button type="button" id="btnToggleQuizDropdown" class="{{ $navLink(request()->routeIs('quiz.*')) }} w-full justify-between {{ request()->routeIs('quiz.*') ? 'is-open' : '' }}" aria-expanded="{{ request()->routeIs('quiz.*') ? 'true' : 'false' }}" aria-controls="quizDropdownSubmenu">
+                <span class="flex items-center gap-3">
+                    <i data-lucide="book-open" class="{{ $navIcon(request()->routeIs('quiz.*')) }}" aria-hidden="true"></i>
+                    <span>Bank soal</span>
+                </span>
+                <span class="dropdown-chevron sidebar-chevron text-ink-3 {{ request()->routeIs('quiz.*') ? 'is-rotated' : '' }}" id="iconQuizDropdownChevron">
+                    <i data-lucide="chevron-down" class="h-4 w-4" aria-hidden="true"></i>
                 </span>
             </button>
 
-            <!-- Submenu Dropdown Bank Soal -->
-            <div id="quizDropdownSubmenu" class="accordion-grid grid transition-all duration-300 ease-in-out {{ request()->routeIs('quiz.*') ? 'is-expanded grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0' }}">
-                <div class="overflow-hidden min-h-0 pl-3.5 pr-1 py-1 space-y-1">
-                    <!-- A. Daftar Soal -->
-                    <a href="{{ route('quiz.index') }}" class="min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors {{ request()->routeIs('quiz.index') ? 'bg-brand-emerald text-white font-bold shadow-xs' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
-                        <i data-lucide="list" class="w-4 h-4" aria-hidden="true"></i>
-                        <span>Daftar Paket Soal</span>
-                    </a>
-
-                    <!-- B. Editor & Buat Soal -->
-                    <a href="{{ route('quiz.create') }}" class="min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors {{ request()->routeIs('quiz.create') ? 'bg-brand-emerald text-white font-bold shadow-xs' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
-                        <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                        <span>Editor & Buat Soal</span>
-                    </a>
-
-                    <!-- C. Generator Soal AI Trigger -->
-                    <button type="button" class="btnOpenModalAI w-full text-left min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-emerald-400 hover:bg-slate-800/60 transition-colors">
-                        <i data-lucide="cpu" class="w-4 h-4" aria-hidden="true"></i>
-                        <span>Generator Soal AI</span>
-                    </button>
-
-                    <!-- D. Import dari Excel Trigger -->
-                    <button type="button" class="btnOpenModalImportExcel w-full text-left min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/60 transition-colors">
-                        <i data-lucide="upload" class="w-4 h-4 text-slate-400" aria-hidden="true"></i>
-                        <span>Import dari Excel</span>
-                    </button>
+            <div id="quizDropdownSubmenu" class="accordion-grid grid {{ request()->routeIs('quiz.*') ? 'is-expanded grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0' }}">
+                <div class="min-h-0 space-y-0.5 overflow-hidden py-1">
+                    <a href="{{ route('quiz.index') }}" class="{{ $subLink(request()->routeIs('quiz.index')) }}">Daftar paket soal</a>
+                    <a href="{{ route('quiz.create') }}" class="{{ $subLink(request()->routeIs('quiz.create')) }}">Buat paket soal</a>
+                    <button type="button" class="btnOpenModalAI {{ $subLink(false) }}">Buat soal dengan AI</button>
+                    <button type="button" class="btnOpenModalImportExcel {{ $subLink(false) }}">Impor dari Excel</button>
                 </div>
             </div>
         </div>
 
-        <!-- 5. Laporan Nilai Siswa -->
-        <a href="{{ route('reports.index') }}" class="min-h-[48px] flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('reports.index') ? 'bg-brand-emerald text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}">
-            <i data-lucide="bar-chart-2" class="w-5 h-5 {{ request()->routeIs('reports.index') ? 'text-white stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
-            <span>Laporan Nilai</span>
+        <a href="{{ route('reports.index') }}" class="{{ $navLink(request()->routeIs('reports.index')) }}" @if(request()->routeIs('reports.index')) aria-current="page" @endif>
+            <i data-lucide="bar-chart-2" class="{{ $navIcon(request()->routeIs('reports.index')) }}" aria-hidden="true"></i>
+            <span>Laporan nilai</span>
         </a>
 
-        <!-- 6. Riwayat Sesi Kuis -->
-        <a href="{{ route('sessions.index') }}" class="min-h-[48px] flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('sessions.index') ? 'bg-brand-emerald text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}">
-            <i data-lucide="clock" class="w-5 h-5 {{ request()->routeIs('sessions.index') ? 'text-white stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
-            <span>Riwayat Sesi</span>
+        <a href="{{ route('sessions.index') }}" class="{{ $navLink(request()->routeIs('sessions.index')) }}" @if(request()->routeIs('sessions.index')) aria-current="page" @endif>
+            <i data-lucide="clock" class="{{ $navIcon(request()->routeIs('sessions.index')) }}" aria-hidden="true"></i>
+            <span>Riwayat sesi</span>
         </a>
 
         @if($sidebarUserRole === 'admin')
-            <div class="pt-4 px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center justify-between">
-                <span>Panel Admin</span>
-                <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-extrabold tracking-widest">AKSES KHUSUS</span>
-            </div>
+            <p class="px-3 pt-5 pb-1.5 text-xs font-semibold text-ink-3">Admin</p>
 
-            <!-- Kelola Akun (CRUD) -->
-            <a href="{{ route('admin.users.index') }}" class="min-h-[48px] flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('admin.users.*') ? 'bg-brand-emerald text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}">
-                <i data-lucide="users" class="w-5 h-5 {{ request()->routeIs('admin.users.*') ? 'text-white stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
-                <span>Kelola Akun Guru</span>
+            <a href="{{ route('admin.users.index') }}" class="{{ $navLink(request()->routeIs('admin.users.*')) }}" @if(request()->routeIs('admin.users.*')) aria-current="page" @endif>
+                <i data-lucide="users" class="{{ $navIcon(request()->routeIs('admin.users.*')) }}" aria-hidden="true"></i>
+                <span>Akun guru</span>
             </a>
-
-            <!-- Kelola Mata Pelajaran (CRUD) -->
-            <a href="{{ route('admin.subjects.index') }}" class="min-h-[48px] flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('admin.subjects.*') ? 'bg-brand-emerald text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}">
-                <i data-lucide="book" class="w-5 h-5 {{ request()->routeIs('admin.subjects.*') ? 'text-white stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
-                <span>Mata Pelajaran</span>
+            <a href="{{ route('admin.subjects.index') }}" class="{{ $navLink(request()->routeIs('admin.subjects.*')) }}" @if(request()->routeIs('admin.subjects.*')) aria-current="page" @endif>
+                <i data-lucide="book" class="{{ $navIcon(request()->routeIs('admin.subjects.*')) }}" aria-hidden="true"></i>
+                <span>Mata pelajaran</span>
             </a>
-
-            <!-- Kelola Kelas (CRUD) -->
-            <a href="{{ route('admin.classrooms.index') }}" class="min-h-[48px] flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('admin.classrooms.*') ? 'bg-brand-emerald text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}">
-                <i data-lucide="graduation-cap" class="w-5 h-5 {{ request()->routeIs('admin.classrooms.*') ? 'text-white stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
-                <span>Kelola Kelas</span>
+            <a href="{{ route('admin.classrooms.index') }}" class="{{ $navLink(request()->routeIs('admin.classrooms.*')) }}" @if(request()->routeIs('admin.classrooms.*')) aria-current="page" @endif>
+                <i data-lucide="graduation-cap" class="{{ $navIcon(request()->routeIs('admin.classrooms.*')) }}" aria-hidden="true"></i>
+                <span>Kelas</span>
             </a>
         @endif
 
-        <div class="pt-4 px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Pengaturan & Akun
+        <div class="pt-5">
+            <a href="{{ route('settings.index') }}" class="{{ $navLink(request()->routeIs('settings.index')) }}" @if(request()->routeIs('settings.index')) aria-current="page" @endif>
+                <i data-lucide="settings" class="{{ $navIcon(request()->routeIs('settings.index')) }}" aria-hidden="true"></i>
+                <span>Pengaturan</span>
+            </a>
         </div>
-
-        <!-- 7. Pengaturan -->
-        <a href="{{ route('settings.index') }}" class="min-h-[48px] flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors {{ request()->routeIs('settings.index') ? 'bg-brand-emerald text-white font-bold shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-800/80' }}">
-            <i data-lucide="settings" class="w-5 h-5 {{ request()->routeIs('settings.index') ? 'text-white stroke-[2.5]' : 'text-slate-400' }}" aria-hidden="true"></i>
-            <span>Pengaturan</span>
-        </a>
     </nav>
 
-    <!-- Area Footer Sidebar: Guru Info & Logout -->
-    <div class="p-4 border-t border-slate-800/80 bg-slate-950/40">
-        <div class="flex items-center justify-between gap-3 p-2 rounded-xl bg-slate-800/40 border border-slate-800">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <img src="{{ $sidebarUser?->avatar_url ?? ('https://ui-avatars.com/api/?name=' . urlencode($sidebarUserName) . '&background=047857&color=ffffff&bold=true&size=64') }}" alt="{{ $sidebarUserName }}" class="w-8 h-8 rounded-lg object-cover ring-1 ring-slate-700 shrink-0">
-                <div class="truncate">
-                    <p class="text-xs font-bold text-slate-200 truncate">{{ $sidebarUserName }}</p>
-                    <p class="text-[10px] text-emerald-400 font-medium">Sistem Siap</p>
-                </div>
-            </div>
-            
-            <form action="{{ route('logout') }}" method="POST" class="shrink-0">
-                @csrf
-                <button type="submit" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors" title="Keluar" aria-label="Keluar">
-                    <i data-lucide="log-out" class="w-4 h-4" aria-hidden="true"></i>
-                </button>
-            </form>
+    <div class="flex items-center gap-3 border-t border-line px-4 py-3">
+        <img src="{{ $sidebarUser?->avatar_url ?? ('https://ui-avatars.com/api/?name=' . urlencode($sidebarUserName) . '&background=0F6B4F&color=ffffff&bold=true&size=64') }}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover">
+        <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold text-ink">{{ $sidebarUserName }}</p>
+            <p class="text-xs text-ink-3">{{ $sidebarUserRole === 'admin' ? 'Administrator' : 'Guru' }}</p>
         </div>
+        <form action="{{ route('logout') }}" method="POST" data-logout-form class="shrink-0">
+            @csrf
+            <button type="submit" class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Keluar akun" title="Keluar akun">
+                <i data-lucide="log-out" class="h-[18px] w-[18px]" aria-hidden="true"></i>
+            </button>
+        </form>
     </div>
 </aside>

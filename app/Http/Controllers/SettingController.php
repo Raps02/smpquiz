@@ -94,12 +94,13 @@ class SettingController extends Controller
 
         $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
         ], [
             'current_password.required' => 'Kata sandi saat ini wajib diisi.',
             'password.required' => 'Kata sandi baru wajib diisi.',
             'password.min' => 'Kata sandi baru minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
+            'password.different' => 'Kata sandi baru harus berbeda dari kata sandi saat ini.',
         ]);
 
         if (! Hash::check($request->current_password, $user->password)) {
@@ -107,6 +108,7 @@ class SettingController extends Controller
         }
 
         $user->password = Hash::make($request->password);
+        $user->forceFill(['must_change_password' => false]);
         $user->save();
 
         return redirect()->route('settings.index')

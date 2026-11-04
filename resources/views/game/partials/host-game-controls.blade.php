@@ -3,7 +3,8 @@
     $isGameHost = !empty($isHost);
 @endphp
 
-@if($isGameHost && !empty($currentRoomCode))
+{{-- Disembunyikan saat dimuat sebagai tab arena di layar host Sub-Room (kontrol ada di halaman induk) --}}
+@if($isGameHost && !empty($currentRoomCode) && empty($isEmbeddedArenaView))
 <!-- ============================================================== -->
 <!-- FLOATING HOST CONTROLS & REAL-TIME LEADERBOARD MODAL (GURU)    -->
 <!-- ============================================================== -->
@@ -85,6 +86,20 @@
         background: #1e3a8a;
         color: #ffffff;
         border-color: #93c5fd;
+    }
+    /* Di game yang punya tombol bawaan di pojok kanan atas (mis. "Panel Guru" di game kelompok),
+       HUD guru turun ke bawahnya agar tombol game tidak tertutup. */
+    .host-hud-bar.below-game-hud {
+        top: calc(64px + env(safe-area-inset-top, 0px));
+    }
+    .host-hud-btn.start {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: #04120c;
+        border-color: #6ee7b7;
+    }
+    .host-hud-btn[hidden] { display: none !important; }
+    @media (max-width: 1100px) {
+        .host-badge-chip { display: none !important; }
     }
     .host-badge-chip {
         display: inline-flex;
@@ -262,6 +277,10 @@
     <span class="host-badge-chip">
         👑 Host / Guru
     </span>
+
+    <button type="button" class="host-hud-btn start" id="btnHostOpenGamePanel" title="Buka Panel Guru untuk memulai, menjeda, atau mengakhiri permainan" hidden>
+        <span>▶ Mulai / Panel Game</span>
+    </button>
 
     <button type="button" class="host-hud-btn primary" id="btnHostOpenLeaderboard" title="Lihat Papan Peringkat & Nilai Siswa">
         <span>🏆 Papan Peringkat</span>
@@ -490,6 +509,26 @@
                 closeModal();
             }
         });
+
+        // Game kelompok membangun tombol "Panel Guru" (#bTeacher) di pojok kanan atas setelah engine siap.
+        // Begitu tombol itu ada, HUD guru turun ke bawahnya dan menyediakan pintasan untuk membukanya,
+        // supaya guru tetap bisa menekan "Mulai Permainan" dan murid tidak tertahan di lobi.
+        const hudBar = document.getElementById('hostGameHudBar');
+        const btnGamePanel = document.getElementById('btnHostOpenGamePanel');
+        let panelChecks = 0;
+        const panelWatcher = setInterval(function () {
+            const gameTeacherBtn = document.getElementById('bTeacher');
+            if (gameTeacherBtn) {
+                clearInterval(panelWatcher);
+                if (hudBar) hudBar.classList.add('below-game-hud');
+                if (btnGamePanel) {
+                    btnGamePanel.hidden = false;
+                    btnGamePanel.addEventListener('click', function () { gameTeacherBtn.click(); });
+                }
+            } else if (++panelChecks > 60) {
+                clearInterval(panelWatcher);
+            }
+        }, 250);
 
         // Initial badge count
         setTimeout(fetchLeaderboard, 800);

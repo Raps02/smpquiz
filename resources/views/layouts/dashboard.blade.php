@@ -11,10 +11,8 @@
     @include('partials.broadcasting-config')
     @vite(['resources/js/app.js'])
     
-    <!-- Google Fonts: Plus Jakarta Sans -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Sistem desain "Buku Tulis Sekolah" (font Figtree, token warna, tombol, form) -->
+    @include('partials.design-system')
 
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -24,29 +22,7 @@
 
     <!-- Tailwind CSS (Support CDN Fallback & Vite) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Plus Jakarta Sans', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    },
-                    colors: {
-                        brand: {
-                            emerald: '#047857',
-                            emeraldHover: '#065F46',
-                            emeraldDark: '#064E3B',
-                            yellow: '#EAB308',
-                            yellowHover: '#CA8A04',
-                            dark: '#0F172A',
-                            surface: '#F8FAFC'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    @include('partials.tailwind-theme')
 
     <style>
         /* Smooth Scrolling & Accessibility */
@@ -54,16 +30,16 @@
         
         /* Smooth Scrollbar */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #f1f5f9; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #CFCEC6; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #A9A89F; }
 
         /* Smooth Dropdown & Accordion Animations */
         .accordion-grid {
             display: grid;
             grid-template-rows: 0fr;
             opacity: 0;
-            transition: grid-template-rows 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 250ms ease;
+            transition: grid-template-rows 200ms var(--ease-out), opacity 160ms var(--ease-out);
         }
         .accordion-grid.is-expanded {
             grid-template-rows: 1fr;
@@ -89,7 +65,7 @@
         #btnToggleQuizDropdown.is-open .sidebar-chevron,
         .sidebar-chevron.is-rotated {
             transform: rotate(180deg) !important;
-            color: #10b981 !important;
+            color: var(--green) !important;
         }
 
         /* 2. Header Profile Chevron */
@@ -97,7 +73,7 @@
         #profileDropdownBtn.is-open .profile-chevron,
         .profile-chevron.is-rotated {
             transform: rotate(180deg) !important;
-            color: #10b981 !important;
+            color: var(--green) !important;
         }
 
         /* 3. Modal Create Session Select Chevrons */
@@ -109,7 +85,7 @@
         .custom-select-wrapper.is-open .select-chevron,
         .select-chevron.is-rotated {
             transform: translateY(-50%) rotate(180deg) !important;
-            color: #047857 !important;
+            color: var(--green) !important;
         }
         .select-chevron {
             position: absolute;
@@ -137,7 +113,7 @@
 
     @stack('styles')
 </head>
-<body class="bg-brand-surface font-sans text-brand-dark antialiased flex h-screen overflow-hidden selection:bg-brand-emerald selection:text-white">
+<body class="bg-paper font-sans text-ink antialiased flex h-screen overflow-hidden">
 
     <!-- Partial Sidebar & Backdrop Mobile -->
     @include('partials.sidebar')
@@ -149,8 +125,30 @@
         @include('partials.header')
 
         <!-- Dynamic Main Scrollable Content -->
-        <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-8">
-            @yield('content')
+        <main id="mainContent" class="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+            <div class="mx-auto w-full max-w-6xl">
+                @php
+                    // Isi section sudah di-escape oleh Blade; trim agar stabilo tidak ikut menutupi spasi.
+                    $mastheadTitle = trim(View::hasSection('masthead_title') ? View::yieldContent('masthead_title') : View::yieldContent('page_title', 'Beranda'));
+                    $mastheadSubtitle = trim(View::hasSection('masthead_subtitle') ? View::yieldContent('masthead_subtitle') : View::yieldContent('page_subtitle'));
+                @endphp
+                <!-- Kepala halaman -->
+                <section id="pageMasthead" class="mb-6 sm:mb-8">
+                    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                        <div class="min-w-0">
+                            <h1 class="font-display text-[1.75rem] font-bold leading-[1.15] text-ink sm:text-4xl">{!! $mastheadTitle !!}</h1>
+                            @if($mastheadSubtitle !== '')
+                                <p class="mt-1.5 max-w-prose text-[15px] leading-relaxed text-ink-2">{!! $mastheadSubtitle !!}</p>
+                            @endif
+                        </div>
+                        @hasSection('masthead_actions')
+                            <div class="flex shrink-0 flex-wrap gap-2">@yield('masthead_actions')</div>
+                        @endif
+                    </div>
+                </section>
+
+                @yield('content')
+            </div>
         </main>
         
     </div>
@@ -466,18 +464,19 @@
 
             if (dropzoneExcel && fileExcelInput) {
                 dropzoneExcel.addEventListener('click', () => fileExcelInput.click());
+                dropzoneExcel.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileExcelInput.click(); } });
 
                 ['dragenter', 'dragover'].forEach(eventName => {
                     dropzoneExcel.addEventListener(eventName, (e) => {
                         e.preventDefault();
-                        dropzoneExcel.classList.add('border-brand-emerald', 'bg-emerald-50/50');
+                        dropzoneExcel.classList.add('border-school', 'bg-school-tint/40');
                     });
                 });
 
                 ['dragleave', 'drop'].forEach(eventName => {
                     dropzoneExcel.addEventListener(eventName, (e) => {
                         e.preventDefault();
-                        dropzoneExcel.classList.remove('border-brand-emerald', 'bg-emerald-50/50');
+                        dropzoneExcel.classList.remove('border-school', 'bg-school-tint/40');
                     });
                 });
 
@@ -738,19 +737,13 @@
                     
                     if (parsedQuestionsList) {
                         parsedQuestionsList.innerHTML = globalParsedQuestions.map((q, idx) => `
-                            <div class="p-3 bg-white rounded-2xl border border-slate-200 text-xs space-y-1.5 shadow-2xs">
-                                <div class="flex items-center justify-between font-bold text-slate-800">
-                                    <span class="line-clamp-1 font-extrabold">#${idx + 1}. ${escapeHtml(q.pertanyaan)}</span>
-                                    <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-brand-emerald font-mono font-black text-[11px] shrink-0 ml-2">
-                                        Kunci: ${q.pilihan.find(p => p.benar)?.kode || 'A'}
-                                    </span>
+                            <div class="rounded-lg border border-line bg-sheet p-3 text-[13px]">
+                                <div class="flex items-start justify-between gap-2">
+                                    <p class="line-clamp-2 font-semibold text-ink">${idx + 1}. ${escapeHtml(q.pertanyaan)}</p>
+                                    <span class="shrink-0 text-xs font-semibold text-school">Kunci ${escapeHtml(q.pilihan.find(p => p.benar)?.kode || 'A')}</span>
                                 </div>
-                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] text-slate-600 pt-1 border-t border-slate-100">
-                                    ${q.pilihan.map(p => `
-                                        <span class="truncate ${p.benar ? 'font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded' : 'text-slate-600'}">
-                                            ${p.kode}. ${escapeHtml(p.teks)}
-                                        </span>
-                                    `).join('')}
+                                <div class="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-ink-2 sm:grid-cols-4">
+                                    ${q.pilihan.map(p => `<span class="truncate ${p.benar ? 'font-semibold text-school' : ''}">${escapeHtml(p.kode)}. ${escapeHtml(p.teks)}</span>`).join('')}
                                 </div>
                             </div>
                         `).join('');
@@ -758,8 +751,6 @@
 
                     if (btnProcessImport) {
                         btnProcessImport.removeAttribute('disabled');
-                        btnProcessImport.classList.remove('bg-slate-300', 'text-slate-500', 'cursor-not-allowed');
-                        btnProcessImport.classList.add('bg-brand-emerald', 'hover:bg-brand-emeraldHover', 'text-white');
                     }
                 } else {
                     if (window.showToast) {
@@ -836,13 +827,13 @@
                             globalAIGeneratedQuestions = res.questions;
                             renderAIGeneratedQuestions(res.questions);
                             if (window.showToast) {
-                                window.showToast(`${res.questions.length} butir soal berhasil di-generate AI!`, 'success');
+                                window.showToast(`${res.questions.length} soal berhasil dibuat.`, 'success');
                             }
                         } else {
                             throw new Error(res.message || 'Gagal memproses pembuatan soal');
                         }
                     } catch (err) {
-                        if (window.showToast) window.showToast('Gagal memanggil generator AI. Periksa koneksi internet.', 'error');
+                        if (window.showToast) window.showToast('Soal gagal dibuat. Periksa koneksi internet lalu coba lagi.', 'error');
                     } finally {
                         if (aiLoadingState) aiLoadingState.classList.add('hidden');
                         formAI.classList.remove('opacity-50', 'pointer-events-none');
@@ -853,34 +844,19 @@
             function renderAIGeneratedQuestions(questions) {
                 if (!aiResultContainer || !aiQuestionsPreviewList) return;
                 aiResultContainer.classList.remove('hidden');
-                if (aiResultTitle) aiResultTitle.textContent = `${questions.length} Butir Soal Berhasil Dibuat oleh AI`;
+                if (aiResultTitle) aiResultTitle.textContent = `${questions.length} soal berhasil dibuat`;
 
                 aiQuestionsPreviewList.innerHTML = questions.map((q, idx) => `
-                    <div class="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-xs space-y-2 text-xs">
-                        <div class="flex items-start justify-between gap-2">
-                            <span class="font-black text-slate-900 leading-snug">
-                                #${q.nomor || (idx + 1)}. ${escapeHtml(q.pertanyaan)}
-                            </span>
-                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-brand-emerald font-extrabold text-[10px] shrink-0">
-                                AI Grounded
-                            </span>
-                        </div>
-
-                        <div class="space-y-1.5 pt-1">
-                            ${q.pilihan.map(p => `
-                                <div class="p-2 rounded-xl border ${p.benar ? 'bg-emerald-50/80 border-emerald-300' : 'bg-slate-50 border-slate-200'} space-y-0.5">
-                                    <div class="flex items-center justify-between">
-                                        <span class="font-bold ${p.benar ? 'text-emerald-950' : 'text-slate-800'}">
-                                            ${p.kode}. ${escapeHtml(p.teks)}
-                                        </span>
-                                        ${p.benar ? '<span class="text-[10px] font-black text-emerald-700 bg-white px-2 py-0.5 rounded-md border border-emerald-300">Kunci Benar</span>' : ''}
-                                    </div>
-                                    <p class="text-[11px] ${p.benar ? 'text-emerald-800' : 'text-slate-500'} italic">
-                                        💡 Penjelasan AI: ${escapeHtml(p.penjelasan)}
-                                    </p>
-                                </div>
+                    <div class="rounded-lg border border-line bg-sheet p-3.5 text-sm">
+                        <p class="font-semibold leading-snug text-ink">${escapeHtml(q.nomor || (idx + 1))}. ${escapeHtml(q.pertanyaan)}</p>
+                        <ul class="mt-2 space-y-1.5">
+                            ${(q.pilihan || []).map(p => `
+                                <li class="rounded-md border px-2.5 py-2 ${p.benar ? 'border-school/50 bg-school-tint' : 'border-line'}">
+                                    <p class="text-ink">${escapeHtml(p.kode)}. ${escapeHtml(p.teks)}${p.benar ? ' <span class="ml-1 text-xs font-semibold text-school">Kunci</span>' : ''}</p>
+                                    ${p.penjelasan ? `<p class="mt-0.5 text-[13px] text-ink-3">${escapeHtml(p.penjelasan)}</p>` : ''}
+                                </li>
                             `).join('')}
-                        </div>
+                        </ul>
                     </div>
                 `).join('');
 
@@ -897,7 +873,7 @@
 
                     modalAIController.close();
                     if (window.showToast) {
-                        window.showToast('Seluruh butir soal AI berhasil dimuat ke editor!', 'success');
+                        window.showToast('Soal dari AI dimuat ke editor.', 'success');
                     }
                 });
             }
@@ -987,52 +963,106 @@
 
             // Manajemen Status Notifikasi (Terintegrasi Database & Realtime Echo)
             const notifListContainer = document.getElementById('notifListContainer');
+            // Token CSRF untuk request notifikasi. Sebelumnya variabel ini tidak pernah didefinisikan
+            // sehingga setiap klik "Tandai Dibaca" / item notifikasi berhenti dengan ReferenceError.
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-            function markAllNotificationsAsRead() {
-                fetch("{{ route('notifications.mark_all_read') }}", {
+            /** POST JSON ke endpoint notifikasi; gagal (419/401/500) dilempar sebagai error. */
+            function postNotifRequest(url) {
+                return fetch(url, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
                         'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'application/json',
                         'Content-Type': 'application/json',
+                    },
+                    body: '{}'
+                }).then(async res => {
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || data.success === false) {
+                        const err = new Error(data.message || `HTTP ${res.status}`);
+                        err.status = res.status;
+                        throw err;
                     }
-                })
-                .then(res => res.json())
-                .then(data => {
-                    if (notifBadge) {
-                        notifBadge.classList.add('hidden');
-                        const countEl = document.getElementById('notifBadgeCount');
-                        if (countEl) countEl.textContent = '0';
-                    }
-                    if (notifStatusBadge) {
-                        notifStatusBadge.textContent = 'Semua Dibaca';
-                        notifStatusBadge.className = 'inline-flex items-center text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full transition-all';
-                    }
-                    if (btnMarkAllNotifRead) {
-                        btnMarkAllNotifRead.classList.add('opacity-40', 'pointer-events-none');
-                    }
-                    document.querySelectorAll('.notif-item').forEach(item => {
-                        item.classList.remove('bg-gradient-to-r', 'from-emerald-50/50', 'border-emerald-200/90', 'shadow-xs');
-                        item.classList.add('bg-white', 'border-slate-100', 'opacity-80');
-                        item.setAttribute('data-read', 'true');
-                        const dot = item.querySelector('.notif-item-dot');
-                        if (dot) dot.classList.add('hidden');
-                    });
-                    if (notifAllReadNotice && document.querySelectorAll('.notif-item').length > 0) {
-                        notifAllReadNotice.classList.remove('hidden');
-                    }
-                    if (window.showToast) {
-                        window.showToast('Semua pemberitahuan berhasil ditandai sebagai dibaca.', 'success');
-                    }
-                })
-                .catch(err => {
-                    console.error('Gagal menandai semua dibaca:', err);
+                    return data;
                 });
+            }
+
+            function notifErrorToast(err) {
+                const msg = (err && err.status === 419)
+                    ? 'Sesi halaman kedaluwarsa. Muat ulang halaman lalu coba lagi.'
+                    : 'Gagal memperbarui notifikasi. Periksa koneksi lalu coba lagi.';
+                if (window.showToast) window.showToast(msg, 'error');
+            }
+
+            function setItemAsRead(item) {
+                item.classList.remove('bg-school-tint/40');
+                item.setAttribute('data-read', 'true');
+                const dot = item.querySelector('.notif-item-dot');
+                if (dot) dot.classList.add('invisible');
+            }
+
+            /** Sinkronkan badge lonceng, label status & tombol "Tandai Dibaca" dengan jumlah belum dibaca. */
+            function renderUnreadCount(count) {
+                count = Math.max(0, parseInt(count, 10) || 0);
+                const badgeCountEl = document.getElementById('notifBadgeCount');
+                if (badgeCountEl) badgeCountEl.textContent = count > 9 ? '9+' : String(count);
+                if (notifBadge) {
+                    notifBadge.classList.toggle('hidden', count === 0);
+                    notifBadge.dataset.count = String(count);
+                }
+
+                if (notifStatusBadge) {
+                    notifStatusBadge.textContent = count > 0 ? `${count} Baru` : 'Semua Dibaca';
+                    notifStatusBadge.className = count > 0
+                        ? 'rounded-full px-2 py-0.5 text-[11px] font-semibold bg-school-tint text-school'
+                        : 'rounded-full px-2 py-0.5 text-[11px] font-semibold bg-sheet-muted text-ink-3';
+                }
+                if (btnMarkAllNotifRead) {
+                    btnMarkAllNotifRead.classList.toggle('opacity-40', count === 0);
+                    btnMarkAllNotifRead.classList.toggle('pointer-events-none', count === 0);
+                    btnMarkAllNotifRead.disabled = count === 0;
+                }
+                if (notifAllReadNotice) {
+                    const hasItems = document.querySelectorAll('.notif-item').length > 0;
+                    notifAllReadNotice.classList.toggle('hidden', !(count === 0 && hasItems));
+                }
+            }
+
+            let markAllInFlight = false;
+            function markAllNotificationsAsRead() {
+                if (markAllInFlight) return;
+                markAllInFlight = true;
+                const label = btnMarkAllNotifRead ? btnMarkAllNotifRead.querySelector('span') : null;
+                const originalLabel = label ? label.textContent : '';
+                if (label) label.textContent = 'Memproses...';
+                if (btnMarkAllNotifRead) btnMarkAllNotifRead.setAttribute('aria-busy', 'true');
+
+                postNotifRequest("{{ route('notifications.mark_all_read') }}")
+                    .then(data => {
+                        document.querySelectorAll('.notif-item').forEach(setItemAsRead);
+                        renderUnreadCount(data.unread_count ?? 0);
+                        if (window.showToast) {
+                            window.showToast('Semua pemberitahuan berhasil ditandai sebagai dibaca.', 'success');
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Gagal menandai semua dibaca:', err);
+                        notifErrorToast(err);
+                    })
+                    .finally(() => {
+                        markAllInFlight = false;
+                        if (label) label.textContent = originalLabel;
+                        if (btnMarkAllNotifRead) btnMarkAllNotifRead.removeAttribute('aria-busy');
+                    });
             }
 
             // Tombol "Tandai Semua Dibaca"
             if (btnMarkAllNotifRead) {
                 btnMarkAllNotifRead.addEventListener('click', (e) => {
+                    e.preventDefault();
                     e.stopPropagation();
                     markAllNotificationsAsRead();
                 });
@@ -1040,6 +1070,10 @@
 
             // Klik per item notifikasi untuk membaca
             function bindNotifItemClick(item) {
+                // Bisa dibuka dengan keyboard (Enter / Spasi)
+                item.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.click(); }
+                });
                 item.addEventListener('click', (e) => {
                     e.stopPropagation();
                     const notifId = item.getAttribute('data-notif-id');
@@ -1047,41 +1081,12 @@
                     const isAlreadyRead = item.getAttribute('data-read') === 'true';
 
                     if (!isAlreadyRead && notifId) {
-                        fetch(`/notifications/${encodeURIComponent(notifId)}/read`, {
-                            method: 'POST',
-                            headers: {
-                                'X-CSRF-TOKEN': csrfToken,
-                                'Accept': 'application/json',
-                                'Content-Type': 'application/json',
-                            }
-                        })
-                        .then(res => res.json())
+                        if (item.dataset.pending === '1') return;
+                        item.dataset.pending = '1';
+                        postNotifRequest(`/notifications/${encodeURIComponent(notifId)}/read`)
                         .then(data => {
-                            item.classList.remove('bg-gradient-to-r', 'from-emerald-50/50', 'border-emerald-200/90', 'shadow-xs');
-                            item.classList.add('bg-white', 'border-slate-100', 'opacity-80');
-                            item.setAttribute('data-read', 'true');
-                            const dot = item.querySelector('.notif-item-dot');
-                            if (dot) dot.classList.add('hidden');
-
-                            if (data.unread_count !== undefined) {
-                                const badgeCountEl = document.getElementById('notifBadgeCount');
-                                if (data.unread_count <= 0) {
-                                    if (notifBadge) notifBadge.classList.add('hidden');
-                                    if (badgeCountEl) badgeCountEl.textContent = '0';
-                                    if (notifStatusBadge) {
-                                        notifStatusBadge.textContent = 'Semua Dibaca';
-                                        notifStatusBadge.className = 'inline-flex items-center text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full transition-all';
-                                    }
-                                    if (btnMarkAllNotifRead) btnMarkAllNotifRead.classList.add('opacity-40', 'pointer-events-none');
-                                    if (notifAllReadNotice) notifAllReadNotice.classList.remove('hidden');
-                                } else {
-                                    if (badgeCountEl) badgeCountEl.textContent = data.unread_count > 9 ? '9+' : data.unread_count;
-                                    if (notifStatusBadge) {
-                                        notifStatusBadge.textContent = `${data.unread_count} Baru`;
-                                        notifStatusBadge.className = 'inline-flex items-center text-[10px] font-bold text-brand-emerald bg-emerald-50 ring-1 ring-emerald-500/20 px-2 py-0.5 rounded-full transition-all';
-                                    }
-                                }
-                            }
+                            setItemAsRead(item);
+                            if (data.unread_count !== undefined) renderUnreadCount(data.unread_count);
 
                             if (targetUrl) {
                                 window.location.href = targetUrl;
@@ -1090,7 +1095,9 @@
                         .catch(err => {
                             console.error('Gagal menandai notifikasi:', err);
                             if (targetUrl) window.location.href = targetUrl;
-                        });
+                            else notifErrorToast(err);
+                        })
+                        .finally(() => { delete item.dataset.pending; });
                     } else if (targetUrl) {
                         window.location.href = targetUrl;
                     }
@@ -1108,81 +1115,30 @@
                             window.showToast(notification.title || 'Pemberitahuan Baru', notification.type || 'info');
                         }
 
-                        if (notifBadge) {
-                            notifBadge.classList.remove('hidden');
-                            const badgeCountEl = document.getElementById('notifBadgeCount');
-                            if (badgeCountEl) {
-                                const current = parseInt(badgeCountEl.textContent, 10) || 0;
-                                const next = current + 1;
-                                badgeCountEl.textContent = next > 9 ? '9+' : next;
-                            }
-                        }
-
                         const emptyState = document.getElementById('notifEmptyState');
                         if (emptyState) {
                             emptyState.remove();
                         }
-                        if (notifAllReadNotice) {
-                            notifAllReadNotice.classList.add('hidden');
-                        }
-
-                        if (notifStatusBadge) {
-                            notifStatusBadge.textContent = 'Baru';
-                            notifStatusBadge.className = 'inline-flex items-center text-[10px] font-bold text-brand-emerald bg-emerald-50 ring-1 ring-emerald-500/20 px-2 py-0.5 rounded-full transition-all';
-                        }
-                        if (btnMarkAllNotifRead) {
-                            btnMarkAllNotifRead.classList.remove('opacity-40', 'pointer-events-none');
-                        }
+                        // Jumlah asli disimpan di data-count (teks badge bisa berisi "9+").
+                        const currentUnread = parseInt(notifBadge?.dataset.count ?? '', 10);
+                        const unreadInDom = document.querySelectorAll('.notif-item[data-read="false"]').length;
+                        renderUnreadCount((Number.isNaN(currentUnread) ? unreadInDom : currentUnread) + 1);
 
                         if (notifListContainer) {
                             const newNotifEl = document.createElement('div');
-                            newNotifEl.className = 'notif-item group relative p-3 rounded-2xl bg-gradient-to-r from-emerald-50/50 via-white to-white border border-emerald-200/90 shadow-xs transition-all duration-200 cursor-pointer active:scale-[0.99]';
+                            newNotifEl.className = 'notif-item relative cursor-pointer px-4 py-3 transition-colors hover:bg-sheet-muted bg-school-tint/40';
                             newNotifEl.setAttribute('data-notif-id', notification.id || '');
                             newNotifEl.setAttribute('data-url', notification.url || '');
                             newNotifEl.setAttribute('data-read', 'false');
-
-                            const iconName = notification.icon || 'bell';
-                            let iconColor = 'text-brand-emerald';
-                            let iconBg = 'bg-emerald-50 border-emerald-200/70';
-                            if (notification.type === 'warning') {
-                                iconColor = 'text-amber-600';
-                                iconBg = 'bg-amber-50 border-amber-200/70';
-                            } else if (iconName === 'book-open') {
-                                iconColor = 'text-sky-600';
-                                iconBg = 'bg-sky-50 border-sky-200/70';
-                            } else if (iconName === 'sparkles') {
-                                iconColor = 'text-violet-600';
-                                iconBg = 'bg-violet-50 border-violet-200/70';
-                            }
-
+                            newNotifEl.setAttribute('role', 'button');
+                            newNotifEl.setAttribute('tabindex', '0');
                             newNotifEl.innerHTML = `
-                                <div class="flex items-start gap-3">
-                                    <div class="w-9 h-9 rounded-xl ${iconBg} border flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-                                        <i data-lucide="${escapeHtml(iconName)}" class="w-4 h-4 ${iconColor} stroke-[2.2]" aria-hidden="true"></i>
-                                    </div>
-                                    <div class="flex-1 min-w-0">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <p class="text-xs font-bold text-slate-900 group-hover:text-brand-emerald transition-colors truncate">
-                                                ${escapeHtml(notification.title || 'Pemberitahuan')}
-                                            </p>
-                                            <span class="notif-item-dot inline-flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-100/70 px-1.5 py-0.5 rounded-md shrink-0">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-brand-emerald animate-pulse"></span>
-                                                Baru
-                                            </span>
-                                        </div>
-                                        ${notification.message ? `<p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5 leading-relaxed">${escapeHtml(notification.message)}</p>` : ''}
-                                        <div class="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-slate-100/70 text-[10px] text-slate-400">
-                                            <span class="inline-flex items-center gap-1 font-medium">
-                                                <i data-lucide="clock" class="w-3 h-3 text-slate-300"></i>
-                                                Baru saja
-                                            </span>
-                                            ${notification.url ? `
-                                                <span class="inline-flex items-center gap-0.5 font-bold text-brand-emerald opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <span>Buka tautan</span>
-                                                    <i data-lucide="arrow-up-right" class="w-3 h-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></i>
-                                                </span>
-                                            ` : ''}
-                                        </div>
+                                <div class="flex items-start gap-2.5">
+                                    <span class="notif-item-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-school" aria-hidden="true"></span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-sm font-semibold text-ink">${escapeHtml(notification.title || 'Pemberitahuan')}</p>
+                                        ${notification.message ? `<p class="mt-0.5 line-clamp-2 text-[13px] leading-relaxed text-ink-2">${escapeHtml(notification.message)}</p>` : ''}
+                                        <p class="mt-1 text-xs text-ink-3">Baru saja</p>
                                     </div>
                                 </div>
                             `;
@@ -1194,6 +1150,28 @@
                         }
                     });
             }
+
+            // Logout: beri umpan balik instan & cegah submit ganda (klik berulang memicu request
+            // bertumpuk; request kedua membawa token CSRF yang sudah dirotasi sehingga berakhir 419).
+            document.querySelectorAll('form[data-logout-form]').forEach(form => {
+                form.addEventListener('submit', (e) => {
+                    if (form.dataset.submitting === '1') {
+                        e.preventDefault();
+                        return;
+                    }
+                    form.dataset.submitting = '1';
+                    const btn = form.querySelector('button[type="submit"]');
+                    if (btn) {
+                        btn.setAttribute('aria-busy', 'true');
+                        btn.classList.add('opacity-60', 'pointer-events-none');
+                        const label = btn.querySelector('span');
+                        if (label) label.textContent = 'Keluar...';
+                        const icon = btn.querySelector('svg, i');
+                        if (icon) icon.classList.add('animate-pulse');
+                    }
+                    document.body.style.cursor = 'progress';
+                });
+            });
 
             // Tutup semua popover bila klik di luar
             document.addEventListener('click', (e) => {
@@ -1219,28 +1197,35 @@
 
             // 5. HELPER ANIMASI COUNT-UP ANGKA
             window.animateCounter = function(el, target, duration = 800) {
-                if (prefersReduced) {
-                    el.textContent = target;
+                const decimals = (String(target).split('.')[1] || '').length;
+                const fmt = (v) => v.toLocaleString('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+                if (prefersReduced || !target) {
+                    el.textContent = fmt(target);
                     return;
                 }
-                let start = 0;
                 const startTime = performance.now();
                 function update(now) {
-                    const elapsed = now - startTime;
-                    const progress = Math.min(elapsed / duration, 1);
-                    const current = Math.floor(progress * target);
-                    el.textContent = current;
-                    if (progress < 1) {
-                        requestAnimationFrame(update);
-                    } else {
-                        el.textContent = target;
-                    }
+                    const t = Math.min((now - startTime) / duration, 1);
+                    const eased = 1 - Math.pow(1 - t, 3);
+                    el.textContent = fmt(t < 1 ? Math.floor(eased * target * Math.pow(10, decimals)) / Math.pow(10, decimals) : target);
+                    if (t < 1) requestAnimationFrame(update);
                 }
                 requestAnimationFrame(update);
             };
 
+            // Judul di bar atas muncul setelah kepala halaman tergulir keluar
+            const masthead = document.getElementById('pageMasthead');
+            const headerTitle = document.getElementById('headerPageTitle');
+            if (masthead && headerTitle && 'IntersectionObserver' in window) {
+                new IntersectionObserver(([entry]) => {
+                    headerTitle.classList.toggle('is-visible', !entry.isIntersecting);
+                }, { root: document.getElementById('mainContent'), threshold: 0 }).observe(masthead);
+            } else if (headerTitle) {
+                headerTitle.classList.add('is-visible');
+            }
+
             document.querySelectorAll('[data-counter]').forEach(el => {
-                const target = parseInt(el.getAttribute('data-counter'), 10) || 0;
+                const target = parseFloat(el.getAttribute('data-counter')) || 0;
                 window.animateCounter(el, target, 750);
             });
         });

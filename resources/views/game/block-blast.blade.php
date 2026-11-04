@@ -21,6 +21,23 @@
       -webkit-touch-callout: none;
     }
 
+    /* Modal (soal, hasil, pemberitahuan) tetap bisa di-scroll di HP.
+       touch-action: none di atas hanya dibutuhkan untuk papan & kotak balok. */
+    #intervalQuizModal, #intervalQuizModal *,
+    #studentEvaluationModal, #studentEvaluationModal *,
+    #sessionClosedModal, #sessionClosedModal * {
+      touch-action: pan-y;
+    }
+
+    /* Ukuran kotak papan mengikuti layar: besar di HP, tetap muat setinggi layar. */
+    :root {
+      --bb-cell: clamp(26px, min(calc((100vw - 64px) / 8.9), calc((100vh - 300px - var(--bb-host-offset, 0px)) / 8.9)), 46px);
+    }
+    .bb-cell {
+      width: var(--bb-cell);
+      height: var(--bb-cell);
+    }
+
     /* Tactile Skeuomorphic Room/Tabletop Atmosphere */
     body {
       background: radial-gradient(circle at 50% 30%, #291b12 0%, #170e08 60%, #0c0704 100%);
@@ -210,7 +227,7 @@
   <canvas id="particleCanvas"></canvas>
 
   <!-- Top Bar: Scores & Header -->
-  <header class="w-full max-w-sm flex flex-col gap-1.5 {{ !empty($isHost) ? 'pt-11 sm:pt-1' : 'pt-1' }} z-10 flex-shrink-0">
+  <header class="w-full max-w-sm flex flex-col gap-1.5 pt-1 z-10 flex-shrink-0">
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-2">
         <!-- Embossed 3D Jewel Logo Icon -->
@@ -225,14 +242,20 @@
           </h1>
           <span class="text-[9px] font-extrabold uppercase tracking-wider text-amber-400/90 flex items-center gap-1">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24] animate-pulse"></span> {{ $playerName ?? 'Pemain Murid' }} (PIN: {{ $room->code ?? $room->room_code ?? 'DEMO' }})
-            @if(!empty($room->sub_rooms_enabled) && !empty($room->arena_id))
-              <span class="px-1.5 py-0.2 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 text-[9px] font-black">Arena {{ $room->arena_id }}</span>
-            @endif
           </span>
         </div>
       </div>
 
       <div class="flex gap-1.5">
+        @if(!empty($isHost))
+        <!-- Tombol Exit / Kembali (Hanya Guru/Host) -->
+        <a href="{{ Auth::check() ? route('games.index') : url('/') }}" id="btnExitGame" class="w-8 h-8 rounded-lg metallic-badge flex items-center justify-center text-amber-200/80 hover:text-white transition active:scale-95" title="{{ Auth::check() ? 'Kembali ke Katalog Game' : 'Keluar ke Beranda' }}" onclick="return confirm('Apakah Anda yakin ingin keluar dari permainan?');">
+          <svg class="w-4 h-4 drop-shadow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+        </a>
+        @endif
+
         <!-- Sound Toggle -->
         <button id="soundBtn" class="w-8 h-8 rounded-lg metallic-badge flex items-center justify-center text-amber-200/80 hover:text-white transition active:scale-95" title="Mute/Unmute">
           <svg id="soundIcon" class="w-4 h-4 drop-shadow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -259,18 +282,20 @@
         <span class="text-[8px] font-black uppercase tracking-widest text-amber-400/80">Skor Terbaik</span>
         <span id="highScoreDisplay" class="text-lg sm:text-xl font-black text-amber-100 tracking-tight leading-none drop-shadow-[0_2px_8px_rgba(255,255,255,0.3)]">0</span>
       </div>
-      <!-- HUD Target Kuis (Soal Otomatis Muncul Tiap 15 Detik) -->
-      <div class="metallic-badge rounded-xl px-2.5 py-1.5 flex flex-col justify-center items-center relative overflow-hidden" title="Soal kuis guru muncul otomatis setiap 15 detik!">
+      <!-- HUD Kuis Guru (soal muncul tiap 20 detik bermain) -->
+      <div class="metallic-badge rounded-xl px-2.5 py-1.5 flex flex-col justify-center items-center relative overflow-hidden" title="Soal dari guru muncul setiap 20 detik bermain. Game selesai setelah semua soal terjawab.">
         <span class="text-[8px] font-black uppercase tracking-widest text-emerald-400/90 flex items-center gap-1">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Kuis <span id="quizQuestionProgress" class="text-[9px] text-amber-300 font-mono">1/4</span>
+          Kuis Guru
         </span>
         <div class="flex items-center gap-1 mt-0.5">
-          <span id="quizStreakCount" class="text-sm sm:text-base font-black text-emerald-300 font-mono">15s</span>
+          <span id="quizStreakCount" class="text-sm sm:text-base font-black text-emerald-300 font-mono">0</span>
+          <span class="text-[10px] text-emerald-400/70 font-mono font-bold">/ <span id="quizTotalCount">10</span></span>
         </div>
+        <span id="quizCountdownText" class="text-[9px] font-bold text-amber-200/70 font-mono leading-none">soal dalam 20s</span>
         <!-- Mini progress bar line at bottom -->
         <div class="absolute bottom-0 left-0 right-0 h-1 bg-black/40">
-          <div id="quizProgressBar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width: 100%;"></div>
+          <div id="quizProgressBar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
         </div>
       </div>
     </div>
@@ -304,30 +329,30 @@
       <div class="dock-slot w-full h-full rounded-xl leather-tray flex items-center justify-center p-1 relative overflow-hidden" data-slot="2"></div>
     </div>
     <div class="flex items-center gap-1.5 text-amber-200/50 text-[10px] mt-1 font-medium tracking-wide">
-      <span>Klik / Drag kotak balok</span>
+      <span>Sentuh kotak lalu geser ke papan</span>
       <span>&bull;</span>
-      <span class="text-emerald-400/80 font-bold">Soal muncul tiap 15 detik!</span>
+      <span class="text-emerald-400/80 font-bold">Soal guru muncul tiap 20 detik</span>
     </div>
   </footer>
 
   <!-- ========================================================================== -->
-  <!-- MODAL: INTERVAL QUIZ CHALLENGE (MUNCUL TIAP 10x PECAHKAN BALOK)             -->
+  <!-- MODAL: INTERVAL QUIZ CHALLENGE (MUNCUL TIAP 20 DETIK BERMAIN)             -->
   <!-- ========================================================================== -->
-  <div id="intervalQuizModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 hidden">
-    <div class="w-full max-w-sm wood-board-case rounded-3xl p-5 text-center flex flex-col items-center shadow-2xl border-2 border-emerald-500/50">
+  <div id="intervalQuizModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex justify-center p-4 overflow-y-auto hidden">
+    <div class="my-auto w-full max-w-sm wood-board-case rounded-3xl p-5 text-center flex flex-col items-center shadow-2xl border-2 border-emerald-500/50">
       
       <!-- Jewel Quiz Icon -->
       <div class="w-14 h-14 rounded-2xl tactile-block block-green flex items-center justify-center text-white mb-2.5 shadow-lg relative">
         <svg class="w-7 h-7 drop-shadow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
         </svg>
-        <span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-amber-400 text-slate-900 font-black text-[10px] flex items-center justify-center shadow">10x</span>
+        <span id="intervalQuizBadge" class="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-amber-400 text-slate-900 font-black text-[10px] flex items-center justify-center shadow">1</span>
       </div>
 
       <div class="space-y-0.5 mb-3">
         <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Tantangan Kuis Berkala</span>
         <h2 class="text-xl font-black text-amber-100 tracking-tight drop-shadow">Soal Uji Pemahaman</h2>
-        <p class="text-amber-200/70 text-xs">Hebat! Kamu berhasil memecahkan 10 baris balok. Jawab soal untuk raih bonus +100 poin!</p>
+        <p class="text-amber-200/70 text-xs">Waktunya soal dari guru! Jawab dengan benar untuk bonus +100 skor balok.</p>
       </div>
 
       <!-- Live Quiz Box -->
@@ -346,6 +371,8 @@
         <p id="intervalQuizQuestionText" class="text-sm font-bold text-amber-100 leading-snug">
           Pertanyaan kuis sedang dimuat...
         </p>
+
+        <img id="intervalQuizImage" alt="Gambar soal" class="hidden w-full max-h-44 object-contain rounded-xl bg-black/30">
 
         <!-- Options Container -->
         <div id="intervalQuizOptionsContainer" class="flex flex-col gap-2 pt-1">
@@ -367,86 +394,6 @@
     </div>
   </div>
 
-  <!-- ========================================================================== -->
-  <!-- MODAL: GAME OVER & REVIVAL QUIZ                                            -->
-  <!-- ========================================================================== -->
-  <div id="gameOverModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 hidden">
-    <div class="w-full max-w-sm wood-board-case rounded-3xl p-6 text-center flex flex-col items-center">
-      
-      <div class="w-16 h-16 rounded-2xl tactile-block block-red flex items-center justify-center text-white mb-3 shadow-lg">
-        <svg class="w-8 h-8 drop-shadow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-        </svg>
-      </div>
-
-      <h2 class="text-2xl font-black text-amber-100 tracking-tight drop-shadow">Papan Penuh!</h2>
-      <p class="text-amber-200/80 text-sm mt-1 mb-4">Kamu bisa bangkit kembali dengan menjawab Kuis Revival!</p>
-
-      <div class="w-full leather-tray rounded-2xl p-4 mb-4 text-left">
-        <div class="flex justify-between items-center text-xs font-bold text-amber-300 uppercase tracking-wider mb-1">
-          <span>Skor Akhir</span>
-          <span id="modalFinalScore" class="text-amber-300 text-lg font-black">0</span>
-        </div>
-        <div class="flex justify-between items-center text-xs font-bold text-amber-400/70 uppercase tracking-wider">
-          <span>Skor Tertinggi</span>
-          <span id="modalHighScore" class="text-white text-base font-black">0</span>
-        </div>
-      </div>
-
-      <!-- Quiz Section (Revive mechanic) -->
-      <div id="quizPromptBox" class="w-full flex flex-col gap-2.5">
-        <button id="startQuizBtn" class="w-full py-3.5 px-4 rounded-xl font-black bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 text-white shadow-[0_4px_12px_rgba(16,185,129,0.5)] border border-emerald-300 hover:brightness-110 active:scale-95 transition flex items-center justify-center gap-2">
-          <svg class="w-5 h-5 text-emerald-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-          </svg>
-          <span>Jawab Kuis untuk Ledakkan Area 3x3</span>
-        </button>
-
-        <!-- Tinjau Pembahasan & Kunci Jawaban Lengkap (Di Akhir Game) -->
-        <div class="w-full text-left space-y-2 mt-3 mb-1">
-          <div class="flex items-center justify-between border-b border-amber-500/20 pb-1">
-            <span class="text-xs font-black text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-              <span>📖</span>
-              <span>Pembahasan & Kunci Jawaban</span>
-            </span>
-            <span class="text-[10px] font-bold text-amber-200/60" id="blockBlastReviewCount">0 Soal</span>
-          </div>
-          <div id="blockBlastReviewList" class="space-y-2 max-h-44 overflow-y-auto pr-1 text-xs">
-            <!-- Rendered via JS -->
-          </div>
-        </div>
-
-        <button id="modalNewGameBtn" class="w-full py-3 px-4 rounded-xl font-bold metallic-badge text-amber-200 hover:text-white active:scale-95 transition">
-          Mulai Ulang Game
-        </button>
-      </div>
-
-      <!-- Live Quiz Container -->
-      <div id="liveQuizBox" class="w-full flex flex-col gap-3 text-left hidden">
-        <div class="flex items-center justify-between text-xs font-bold text-emerald-400">
-          <span>Kuis Revival</span>
-          <span id="quizTimerText" class="font-mono text-sm">15s</span>
-        </div>
-        <p id="quizQuestionText" class="text-sm font-bold text-amber-100 leading-snug">Pertanyaan?</p>
-        <div id="quizOptionsContainer" class="flex flex-col gap-2">
-          <!-- Quiz buttons injected here -->
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- Custom In-App Message Dialog -->
-  <div id="customAlertBox" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-    <div class="w-full max-w-xs wood-board-case rounded-2xl p-5 text-center flex flex-col items-center shadow-2xl">
-      <h3 id="customAlertTitle" class="text-base font-bold text-amber-200 mb-2">Pemberitahuan</h3>
-      <p id="customAlertMsg" class="text-sm text-slate-300 mb-4 leading-relaxed"></p>
-      <button id="customAlertCloseBtn" class="py-2 px-5 rounded-xl metallic-badge text-amber-100 font-bold active:scale-95 transition">
-        Lanjutkan
-      </button>
-    </div>
-  </div>
-
   <!-- Data dari Backend Guru -->
   <script>
     const ROOM_DATA = {
@@ -457,6 +404,9 @@
     const CURRENT_PLAYER_NAME = "{{ $playerName ?? 'Pemain Murid' }}";
     const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const RAW_QUESTIONS = @json($questions ?? []);
+    // Mode demo/preview tidak punya sesi di server: tidak ada kirim jawaban, polling, atau resume.
+    const IS_DEMO = !ROOM_DATA.code || ROOM_DATA.code === 'DEMO' || ROOM_DATA.code === 'DEMO99' || !RAW_QUESTIONS.length;
+    const STATE_KEY = `block_blast_state_${ROOM_DATA.code}`;
   </script>
 
   <script>
@@ -513,14 +463,6 @@
         } catch (e) {
           console.warn("Audio error:", e);
         }
-      }
-
-      playLock() {
-        this.playTone(340, 'sine', 0.08, 0.15, 30);
-      }
-
-      playPickup() {
-        this.playLock();
       }
 
       playPlace() {
@@ -664,6 +606,7 @@
 
           return {
             question: qText,
+            image: q.gambar || q.image || '',
             options: options,
             answer: Math.max(0, correctIndex),
             explanation: exp,
@@ -673,31 +616,31 @@
       : DEFAULT_FALLBACK_QUESTIONS;
 
     /* ==========================================================================
-       4. GAME STATE ENGINE & MEKANISME KUIS 10x PECAHKAN BALOK
+       4. GAME STATE ENGINE & MEKANISME KUIS TIAP 20 DETIK
        ========================================================================== */
     const GRID_SIZE = 8;
     let board = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0));
     let handPieces = [null, null, null];
     let score = 0;
-    let highScore = parseInt(localStorage.getItem('block_blast_high_score') || '0', 10);
+    let highScore = 0;
+    try { highScore = parseInt(localStorage.getItem('block_blast_high_score') || '0', 10) || 0; } catch (e) {}
     let combo = 0;
-    let hasRevived = false;
     let quizInterval = null;
     let isQuizActive = false; // Mencegah drag balok saat kuis pop-up sedang terbuka
-    let isGameOver = false;
 
-    // Counter untuk pemicu kuis setiap 10x memecahkan balok/baris (kompatibilitas)
-    let clearedLinesCount = 0;
-    const TARGET_CLEARS_FOR_QUIZ = 10;
+    // Soal guru muncul setiap 20 detik bermain (timer berhenti saat modal terbuka).
+    // Setiap soal tampil satu kali; game selesai setelah semua soal terjawab.
+    const QUIZ_INTERVAL_SECONDS = 20;
+    // Lama pembahasan tampil setelah jawaban salah / waktu habis sebelum otomatis lanjut.
+    const WRONG_ANSWER_REVIEW_MS = 3500;
+    let quizAutoCloseTimer = null;
+    const TOTAL_QUIZ = QUIZ_QUESTIONS.length;
+    let quizCountdown = QUIZ_INTERVAL_SECONDS;
     let nextQuestionIdx = 0;
-    let answersHistory = [];
-
-    // Alur Baru: Soal muncul setiap 15 detik & selesai saat soal habis
-    const QUIZ_INTERVAL_SEC = 15;
-    let quizTimerRemaining = QUIZ_INTERVAL_SEC;
-    let quizIntervalTimer = null;
-    let isGameFinished = false;
-    let selectedPieceSlot = null; // Menyimpan slot balok yang sedang diklik/di-pick
+    let gameFinished = false;
+    // Jam soal baru berjalan setelah progres dari server dimuat (murid yang me-refresh lanjut dari soalnya).
+    let progressLoaded = IS_DEMO;
+    const quizReview = [];
 
     // Canvas Particle Manager
     const canvas = document.getElementById('particleCanvas');
@@ -771,24 +714,10 @@
         for (let c = 0; c < GRID_SIZE; c++) {
           const cell = document.createElement('div');
           cell.id = `cell-${r}-${c}`;
-          cell.className = "w-7 h-7 xs:w-8 xs:h-8 sm:w-10 sm:h-10 recessed-slot flex items-center justify-center relative cursor-pointer";
+          cell.className = "bb-cell recessed-slot flex items-center justify-center relative";
           boardGridEl.appendChild(cell);
         }
       }
-      boardGridEl.addEventListener('mouseleave', () => {
-        if (!heldPiece) clearGhostOverlay();
-      });
-    }
-
-    function selectPiece(slotIndex) {
-      if (!handPieces[slotIndex]) return;
-      const slotEl = document.querySelectorAll('.dock-slot')[slotIndex];
-      const rect = slotEl ? slotEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 60, height: 60 };
-      pickUpPiece(slotIndex, rect.left + rect.width / 2, rect.top + rect.height / 2, false, false);
-    }
-
-    function deselectPiece() {
-      cancelHeldPiece();
     }
 
     function renderBoard() {
@@ -798,7 +727,7 @@
           if (!cell) continue;
           const colorClass = board[r][c];
 
-          cell.className = "w-7 h-7 xs:w-8 xs:h-8 sm:w-10 sm:h-10 flex items-center justify-center relative transition-transform duration-75 cursor-pointer";
+          cell.className = "bb-cell flex items-center justify-center relative transition-transform duration-75";
           
           if (colorClass) {
             cell.classList.add('tactile-block', colorClass);
@@ -810,29 +739,29 @@
     }
 
     function updateQuizHud() {
-      if (quizStreakCount) quizStreakCount.textContent = `${quizTimerRemaining}s`;
-      const qProgress = document.getElementById('quizQuestionProgress');
-      if (qProgress && QUIZ_QUESTIONS.length > 0) {
-        qProgress.textContent = `${Math.min(QUIZ_QUESTIONS.length, nextQuestionIdx + 1)}/${QUIZ_QUESTIONS.length}`;
-      }
+      const totalEl = document.getElementById('quizTotalCount');
+      const countdownEl = document.getElementById('quizCountdownText');
+      if (quizStreakCount) quizStreakCount.textContent = quizReview.length;
+      if (totalEl) totalEl.textContent = TOTAL_QUIZ;
+      if (countdownEl) countdownEl.textContent = gameFinished ? 'selesai' : `soal dalam ${quizCountdown}s`;
       if (quizProgressBar) {
-        const pct = Math.max(0, Math.min(100, Math.round((quizTimerRemaining / QUIZ_INTERVAL_SEC) * 100)));
-        quizProgressBar.style.width = `${pct}%`;
+        const pct = Math.round(((QUIZ_INTERVAL_SECONDS - quizCountdown) / QUIZ_INTERVAL_SECONDS) * 100);
+        quizProgressBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
       }
     }
 
-    function startQuizCountdownTimer() {
-      if (quizIntervalTimer) clearInterval(quizIntervalTimer);
-      quizIntervalTimer = setInterval(() => {
-        if (isQuizActive || isGameOver || isGameFinished) return;
-        quizTimerRemaining--;
-        updateQuizHud();
-        if (quizTimerRemaining <= 0) {
-          quizTimerRemaining = QUIZ_INTERVAL_SEC;
-          triggerIntervalQuizModal();
-        }
-      }, 1000);
+    function isModalOpen(id) {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('hidden');
     }
+
+    // Jam soal: hanya berjalan saat murid benar-benar bermain.
+    setInterval(() => {
+      if (!progressLoaded || gameFinished || isQuizActive || activeDrag || document.hidden) return;
+      quizCountdown = Math.max(0, quizCountdown - 1);
+      updateQuizHud();
+      if (quizCountdown === 0) triggerIntervalQuizModal();
+    }, 1000);
 
     /* ==========================================================================
        6. SPAWN & DOCK LOGIC
@@ -858,26 +787,10 @@
       slots.forEach((slot, slotIndex) => {
         slot.innerHTML = '';
         const piece = handPieces[slotIndex];
-        if (!piece) {
-          slot.className = "dock-slot w-full h-full rounded-xl leather-tray flex items-center justify-center p-1 relative overflow-hidden opacity-30 pointer-events-none";
-          slot.onpointerdown = null;
-          slot.onmousedown = null;
-          slot.ontouchstart = null;
-          return;
-        }
+        if (!piece) return;
 
-        const isHeld = (heldPiece && heldPiece.slotIndex === slotIndex);
-        slot.className = `dock-slot w-full h-full rounded-xl leather-tray flex items-center justify-center p-1 relative overflow-hidden cursor-pointer transition-all duration-150 select-none ${
-          isHeld 
-            ? 'opacity-25 ring-2 ring-amber-400 border-2 border-amber-300 bg-amber-500/25 scale-105 shadow-[0_0_16px_rgba(251,191,36,0.55)]' 
-            : 'hover:border-amber-400/80 hover:bg-amber-500/10'
-        }`;
-
-        const pieceEl = createPieceElement(piece, slotIndex, false, false);
+        const pieceEl = createPieceElement(piece, slotIndex);
         slot.appendChild(pieceEl);
-
-        // Pasang interaksi pada seluruh wadah kotak (slot) balok
-        attachDockSlotInteraction(slot, piece, slotIndex);
       });
     }
 
@@ -901,9 +814,9 @@
       return 4;
     }
 
-    function createPieceElement(piece, slotIndex, isDraggable = false, forDragging = false) {
+    function createPieceElement(piece, slotIndex, isDraggable = true, forDragging = false) {
       const container = document.createElement('div');
-      container.className = `piece-preview inline-grid pointer-events-none touch-none select-none`;
+      container.className = `piece-preview inline-grid cursor-grab active:cursor-grabbing touch-none select-none`;
       container.dataset.slot = slotIndex;
 
       const rows = piece.matrix.length;
@@ -930,85 +843,96 @@
         }
       }
 
+      // Drag dimulai dari kotak dock (lihat initDockSlots), bukan hanya dari balok itu sendiri.
+      if (isDraggable) container.classList.add('pointer-events-none');
       return container;
     }
 
     /* ==========================================================================
-       7. UNIFIED CLICK-TO-PICK & SMOOTH DRAG-AND-DROP ENGINE (Touch & Mouse Support)
+       7. SMOOTH DRAG & DROP ENGINE (Touch & Mouse Support)
        ========================================================================== */
-    let heldPiece = null;
+    let activeDrag = null;
 
-    function pickUpPiece(slotIndex, clientX, clientY, isDragMode = false, isTouch = false) {
-      if (isQuizActive || isGameOver || isGameFinished) return;
-      const piece = handPieces[slotIndex];
-      if (!piece) return;
-
-      audio.init();
-
-      // Jika balok yang sama sudah dipegang dalam mode klik, klik lagi untuk mengembalikannya
-      if (heldPiece && heldPiece.slotIndex === slotIndex && !isDragMode) {
-        cancelHeldPiece();
-        return;
-      }
-
-      // Jika ada balok lain yang dipegang, kembalikan terlebih dahulu
-      if (heldPiece) {
-        cancelHeldPiece();
-      }
-
-      const slots = document.querySelectorAll('.dock-slot');
-      const slotEl = slots[slotIndex];
-
-      const existingFloating = document.getElementById('floatingHeldPiece');
-      if (existingFloating) existingFloating.remove();
-
-      const floatingEl = createPieceElement(piece, slotIndex, false, true);
-      floatingEl.id = 'floatingHeldPiece';
-      floatingEl.style.position = 'fixed';
-      floatingEl.style.zIndex = '9999';
-      floatingEl.style.pointerEvents = 'none';
-      floatingEl.style.filter = 'drop-shadow(0 14px 28px rgba(0,0,0,0.85))';
-      floatingEl.style.willChange = 'top, left, transform';
-      floatingEl.style.transform = 'scale(1.05)';
-      floatingEl.style.transition = 'transform 0.08s ease';
-      document.body.appendChild(floatingEl);
-
-      const cloneRect = floatingEl.getBoundingClientRect();
-      const touchOffsetY = isTouch ? 75 : 0;
-
-      if (slotEl) {
-        slotEl.style.opacity = '0.25';
-        slotEl.classList.add('ring-2', 'ring-amber-400', 'border-2', 'border-amber-300', 'bg-amber-500/25');
-      }
-
-      heldPiece = {
-        slotIndex,
-        piece,
-        slotEl,
-        floatingEl,
-        isDragMode,
-        isTouch,
-        hasMoved: false,
-        touchOffsetY,
-        width: cloneRect.width,
-        height: cloneRect.height,
-        lastValidPlacement: null
-      };
-
-      selectedPieceSlot = slotIndex;
-      audio.playLock();
-
-      updateHeldPiecePosition(clientX, clientY);
+    // Menekan di mana saja di dalam kotak dock langsung mengambil balok di kotak itu,
+    // jadi murid tidak perlu tepat mengenai bentuk baloknya yang kecil.
+    function initDockSlots() {
+      document.querySelectorAll('.dock-slot').forEach(slot => {
+        const slotIndex = parseInt(slot.dataset.slot, 10);
+        const onStart = (e) => {
+          const piece = handPieces[slotIndex];
+          const element = slot.firstElementChild;
+          if (!piece || !element) return;
+          if (e.cancelable) e.preventDefault();
+          startDrag(e, element, piece, slotIndex);
+        };
+        slot.classList.add('cursor-grab', 'touch-none', 'select-none');
+        slot.addEventListener('mousedown', onStart);
+        slot.addEventListener('touchstart', onStart, { passive: false });
+      });
     }
 
-    function updateHeldPiecePosition(clientX, clientY) {
-      if (!heldPiece || !heldPiece.floatingEl) return;
+    function startDrag(e, element, piece, slotIndex) {
+        if (isQuizActive || gameFinished) return; // Kuis pop-up sedang aktif / game selesai
+        audio.init();
+        if (activeDrag) return;
 
-      const targetX = clientX - heldPiece.width / 2;
-      const targetY = clientY - heldPiece.height / 2 - heldPiece.touchOffsetY;
+        const isTouch = e.type === 'touchstart';
+        const clientX = isTouch ? e.touches[0].clientX : e.clientX;
+        const clientY = isTouch ? e.touches[0].clientY : e.clientY;
 
-      heldPiece.floatingEl.style.left = `${targetX}px`;
-      heldPiece.floatingEl.style.top = `${targetY}px`;
+        const touchOffsetY = isTouch ? 85 : 45;
+
+        const dragClone = createPieceElement(piece, slotIndex, false, true);
+        dragClone.style.position = 'fixed';
+        dragClone.style.zIndex = '1000';
+        dragClone.style.pointerEvents = 'none';
+        dragClone.style.filter = 'drop-shadow(0 14px 24px rgba(0,0,0,0.7))';
+        dragClone.style.willChange = 'top, left';
+        document.body.appendChild(dragClone);
+
+        element.style.opacity = '0.15';
+
+        const cloneRect = dragClone.getBoundingClientRect();
+
+        activeDrag = {
+          element,
+          dragClone,
+          piece,
+          slotIndex,
+          touchOffsetY,
+          width: cloneRect.width,
+          height: cloneRect.height,
+          lastValidPlacement: null
+        };
+
+        moveDrag(clientX, clientY);
+
+        window.addEventListener('mousemove', onMove, { passive: false });
+        window.addEventListener('mouseup', onEnd);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onEnd);
+        window.addEventListener('touchcancel', onEnd);
+    }
+
+    function onMove(e) {
+      if (!activeDrag) return;
+      if (e.cancelable) e.preventDefault();
+
+      const isTouch = e.type.startsWith('touch');
+      const clientX = isTouch ? e.touches[0].clientX : e.clientX;
+      const clientY = isTouch ? e.touches[0].clientY : e.clientY;
+
+      moveDrag(clientX, clientY);
+    }
+
+    function moveDrag(clientX, clientY) {
+      const { dragClone, touchOffsetY, piece, width, height } = activeDrag;
+      
+      const targetX = clientX - width / 2;
+      const targetY = clientY - height / 2 - touchOffsetY;
+
+      dragClone.style.left = `${targetX}px`;
+      dragClone.style.top = `${targetY}px`;
 
       clearGhostOverlay();
 
@@ -1026,177 +950,36 @@
       const col = Math.round((pieceLeft - boardTopLeft.left) / stride);
       const row = Math.round((pieceTop - boardTopLeft.top) / stride);
 
-      if (canPlaceShape(board, heldPiece.piece.matrix, row, col)) {
-        showGhostOverlay(heldPiece.piece, row, col);
-        heldPiece.lastValidPlacement = { startRow: row, startCol: col };
+      if (canPlaceShape(board, piece.matrix, row, col)) {
+        showGhostOverlay(piece, row, col);
+        activeDrag.lastValidPlacement = { startRow: row, startCol: col };
       } else {
-        heldPiece.lastValidPlacement = null;
+        activeDrag.lastValidPlacement = null;
       }
     }
 
-    function commitHeldPiecePlacement() {
-      if (!heldPiece || !heldPiece.lastValidPlacement) return false;
+    function onEnd(e) {
+      if (!activeDrag) return;
 
-      const { piece, slotIndex, lastValidPlacement, floatingEl } = heldPiece;
+      const { element, dragClone, piece, slotIndex, lastValidPlacement } = activeDrag;
+
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onEnd);
+      window.removeEventListener('touchmove', onMove);
+      window.removeEventListener('touchend', onEnd);
+      window.removeEventListener('touchcancel', onEnd);
+
       clearGhostOverlay();
-      if (floatingEl) floatingEl.remove();
-      const dangling = document.getElementById('floatingHeldPiece');
-      if (dangling) dangling.remove();
+      dragClone.remove();
 
-      heldPiece = null;
-      selectedPieceSlot = null;
-
-      commitShapePlacement(piece, lastValidPlacement.startRow, lastValidPlacement.startCol, slotIndex);
-      return true;
-    }
-
-    function cancelHeldPiece() {
-      if (!heldPiece) return;
-      clearGhostOverlay();
-      if (heldPiece.floatingEl) heldPiece.floatingEl.remove();
-      const dangling = document.getElementById('floatingHeldPiece');
-      if (dangling) dangling.remove();
-      if (heldPiece.slotEl) {
-        heldPiece.slotEl.style.opacity = '1';
-        heldPiece.slotEl.classList.remove('ring-2', 'ring-amber-400', 'border-2', 'border-amber-300', 'bg-amber-500/25');
-      }
-      heldPiece = null;
-      selectedPieceSlot = null;
-      renderDock();
-    }
-
-    function attachDockSlotInteraction(slot, piece, slotIndex) {
-      let lastDownTime = 0;
-
-      const onPointerDown = (e) => {
-        // Hanya izinkan primary button (left click atau single touch)
-        if (e.button !== undefined && e.button !== 0) return;
-        if (isQuizActive || isGameOver || isGameFinished) return;
-        if (!handPieces[slotIndex]) return;
-
-        // Cegah eksekusi ganda jika browser memicu pointerdown & mousedown bersamaan
-        const now = Date.now();
-        if (now - lastDownTime < 100) return;
-        lastDownTime = now;
-
-        const isTouch = e.pointerType === 'touch' || e.type === 'touchstart';
-        const startX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
-        const startY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
-
-        // Jika balok yang sama sedang dipegang dalam mode klik, klik slot untuk mengembalikannya
-        if (heldPiece && heldPiece.slotIndex === slotIndex && !heldPiece.isDragMode) {
-          cancelHeldPiece();
-          return;
-        }
-
-        // Ambil balok langsung saat slot disentuh / diklik
-        pickUpPiece(slotIndex, startX, startY, true, isTouch);
-
-        const onPointerMove = (ev) => {
-          if (!heldPiece) return;
-          if (ev.cancelable) ev.preventDefault();
-          const curX = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
-          const curY = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : ev.clientY;
-          const dist = Math.hypot(curX - startX, curY - startY);
-
-          if (dist > 5) {
-            heldPiece.hasMoved = true;
-          }
-          updateHeldPiecePosition(curX, curY);
-        };
-
-        const onPointerUp = (ev) => {
-          window.removeEventListener('pointermove', onPointerMove);
-          window.removeEventListener('pointerup', onPointerUp);
-          window.removeEventListener('pointercancel', onPointerUp);
-          window.removeEventListener('mousemove', onPointerMove);
-          window.removeEventListener('mouseup', onPointerUp);
-          window.removeEventListener('touchmove', onPointerMove);
-          window.removeEventListener('touchend', onPointerUp);
-          window.removeEventListener('touchcancel', onPointerUp);
-
-          if (!heldPiece) return;
-
-          if (heldPiece.hasMoved) {
-            // Mode Drag: Jika dilepas di posisi valid, pasang; jika tidak, kembalikan
-            if (!commitHeldPiecePlacement()) {
-              cancelHeldPiece();
-            }
-          } else {
-            // Mode Klik: Balok tetap aktif dipegang menempel pada kursor
-            heldPiece.isDragMode = false;
-          }
-        };
-
-        window.addEventListener('pointermove', onPointerMove, { passive: false });
-        window.addEventListener('pointerup', onPointerUp);
-        window.addEventListener('pointercancel', onPointerUp);
-        window.addEventListener('mousemove', onPointerMove, { passive: false });
-        window.addEventListener('mouseup', onPointerUp);
-        window.addEventListener('touchmove', onPointerMove, { passive: false });
-        window.addEventListener('touchend', onPointerUp);
-        window.addEventListener('touchcancel', onPointerUp);
-      };
-
-      slot.onpointerdown = onPointerDown;
-      slot.onmousedown = onPointerDown;
-      slot.ontouchstart = (e) => {
-        if (e.cancelable && !isQuizActive) e.preventDefault();
-        onPointerDown(e);
-      };
-    }
-
-    // Listener pointermove & mousemove global untuk mode Click-to-Pick
-    const onGlobalCursorMove = (e) => {
-      if (heldPiece && !heldPiece.isDragMode) {
-        const curX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
-        const curY = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
-        updateHeldPiecePosition(curX, curY);
-      }
-    };
-    window.addEventListener('pointermove', onGlobalCursorMove);
-    window.addEventListener('mousemove', onGlobalCursorMove);
-    window.addEventListener('touchmove', onGlobalCursorMove, { passive: false });
-
-    // Listener click global untuk menempatkan balok yang sedang dipegang
-    window.addEventListener('click', (e) => {
-      if (!heldPiece || heldPiece.isDragMode) return;
-
-      // Jika klik berada di dock slot, biarkan handler slot yang memprosesnya
-      if (e.target.closest('.dock-slot')) return;
-
-      // Cek apakah klik berada di atas cell spesifik pada papan
-      const cellEl = e.target.closest('[id^="cell-"]');
-      if (cellEl && !heldPiece.lastValidPlacement) {
-        const parts = cellEl.id.split('-');
-        const cr = parseInt(parts[1], 10);
-        const cc = parseInt(parts[2], 10);
-        if (canPlaceShape(board, heldPiece.piece.matrix, cr, cc)) {
-          heldPiece.lastValidPlacement = { startRow: cr, startCol: cc };
-        }
-      }
-
-      if (heldPiece.lastValidPlacement) {
-        commitHeldPiecePlacement();
-      } else if (e.target.closest('#boardContainer')) {
-        audio.playFail();
+      if (lastValidPlacement && canPlaceShape(board, piece.matrix, lastValidPlacement.startRow, lastValidPlacement.startCol)) {
+        commitShapePlacement(piece, lastValidPlacement.startRow, lastValidPlacement.startCol, slotIndex);
       } else {
-        cancelHeldPiece();
+        element.style.opacity = '1';
       }
-    });
 
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && heldPiece) {
-        cancelHeldPiece();
-      }
-    });
-
-    window.addEventListener('contextmenu', (e) => {
-      if (heldPiece) {
-        e.preventDefault();
-        cancelHeldPiece();
-      }
-    });
+      activeDrag = null;
+    }
 
     /* ==========================================================================
        8. GHOST PREVIEW & PLACEMENT LOGIC
@@ -1272,10 +1055,11 @@
       checkAndClearLines();
 
       populateHandIfEmpty();
+      saveLocalState();
     }
 
     /* ==========================================================================
-       9. LINE CLEARING, COMBOS & PARTICLES + PENGHITUNG KUIS 10x
+       9. LINE CLEARING, COMBOS & PARTICLES
        ========================================================================== */
     function checkAndClearLines() {
       const fullRows = [];
@@ -1339,10 +1123,6 @@
           renderBoard();
         }, 220);
 
-        // Tambah counter pemecahan balok (baris/kolom)
-        clearedLinesCount += totalLines;
-        updateQuizHud();
-
       } else {
         combo = 0;
       }
@@ -1351,18 +1131,15 @@
     function showComboBanner(comboCount) {
       const banner = document.getElementById('comboBanner');
       const label = document.getElementById('comboLabel');
-      if (typeof comboCount === 'number') {
-        label.textContent = `COMBO x${comboCount}! +${comboCount * 50}`;
-      } else {
-        label.textContent = comboCount;
-      }
+      // Angka = combo baris; teks = pesan khusus (mis. "KUIS BENAR! +100", "PAPAN PENUH!").
+      label.textContent = typeof comboCount === 'number' ? `COMBO x${comboCount}! +${comboCount * 50}` : comboCount;
       banner.classList.remove('hidden');
       banner.classList.add('flex');
 
       setTimeout(() => {
         banner.classList.add('hidden');
         banner.classList.remove('flex');
-      }, 1200);
+      }, 1000);
     }
 
     function addScore(pts) {
@@ -1372,22 +1149,21 @@
       if (score > highScore) {
         highScore = score;
         highScoreDisplay.textContent = highScore;
-        localStorage.setItem('block_blast_high_score', highScore);
+        try { localStorage.setItem('block_blast_high_score', highScore); } catch (e) {}
       }
+      saveLocalState();
     }
 
     /* ==========================================================================
-       10. MEKANISME POP-UP KUIS BERKALA (SETIAP 15 DETIK)
+       10. MEKANISME POP-UP KUIS BERKALA (SETIAP 20 DETIK BERMAIN)
        ========================================================================== */
     function triggerIntervalQuizModal() {
-      if (isQuizActive || isGameFinished) return;
-      if (nextQuestionIdx >= QUIZ_QUESTIONS.length) {
+      if (!progressLoaded || isQuizActive || gameFinished) return;
+      if (nextQuestionIdx >= TOTAL_QUIZ) {
         finishGame();
         return;
       }
-
       isQuizActive = true;
-      deselectPiece();
       audio.init();
 
       const modal = document.getElementById('intervalQuizModal');
@@ -1400,14 +1176,23 @@
       explanationBox.classList.add('hidden');
       optsContainer.innerHTML = '';
 
-      const currentQ = QUIZ_QUESTIONS[nextQuestionIdx];
+      const currentQIndex = nextQuestionIdx;
+      const currentQ = QUIZ_QUESTIONS[currentQIndex];
       nextQuestionIdx++;
-      updateQuizHud();
 
-      qNumText.textContent = `Soal #${nextQuestionIdx} dari ${QUIZ_QUESTIONS.length}`;
+      qNumText.textContent = `Soal #${nextQuestionIdx} dari ${TOTAL_QUIZ}`;
+      const badge = document.getElementById('intervalQuizBadge');
+      if (badge) badge.textContent = nextQuestionIdx;
       qText.textContent = currentQ.question;
 
-      let timeLeft = currentQ.duration || 10;
+      const qImage = document.getElementById('intervalQuizImage');
+      if (qImage) {
+        qImage.classList.toggle('hidden', !currentQ.image);
+        if (currentQ.image) qImage.src = currentQ.image;
+        else qImage.removeAttribute('src');
+      }
+
+      let timeLeft = currentQ.duration || 25;
       timerText.textContent = `${timeLeft}s`;
 
       if (quizInterval) clearInterval(quizInterval);
@@ -1416,6 +1201,10 @@
         timerText.textContent = `${timeLeft}s`;
         if (timeLeft <= 0) {
           clearInterval(quizInterval);
+          optsContainer.querySelectorAll('button').forEach(b => { b.disabled = true; });
+          const correctBtn = optsContainer.children[currentQ.answer];
+          if (correctBtn) correctBtn.classList.add('!bg-emerald-600', '!border-emerald-400', 'text-white');
+          submitAnswerToBackend(currentQIndex, null);
           handleIntervalQuizAnswer(false, -1, currentQ);
         }
       }, 1000);
@@ -1423,16 +1212,25 @@
       currentQ.options.forEach((optText, optIdx) => {
         const btn = document.createElement('button');
         btn.className = "w-full py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-semibold metallic-badge hover:brightness-125 text-left transition active:scale-98 text-amber-100 flex items-center justify-between";
-        btn.innerHTML = `<span>${optText}</span><span class="text-xs text-amber-400 font-mono font-bold">${String.fromCharCode(65 + optIdx)}</span>`;
+        const optLabel = document.createElement('span');
+        optLabel.textContent = optText;
+        const optCode = document.createElement('span');
+        optCode.className = 'text-xs text-amber-400 font-mono font-bold';
+        optCode.textContent = String.fromCharCode(65 + optIdx);
+        btn.append(optLabel, optCode);
 
         btn.onclick = () => {
           clearInterval(quizInterval);
-          Array.from(optsContainer.children).forEach(b => b.disabled = true);
+          optsContainer.querySelectorAll('button').forEach(b => { b.disabled = true; });
           const isCorrect = (optIdx === currentQ.answer);
+          submitAnswerToBackend(currentQIndex, optIdx);
           if (isCorrect) {
             btn.classList.add('!bg-emerald-600', '!border-emerald-400', 'text-white');
           } else {
-            btn.classList.add('!bg-sky-600', '!border-sky-400', 'text-white');
+            btn.classList.add('!bg-rose-600', '!border-rose-400', 'text-white');
+            // Tandai jawaban yang benar
+            const correctBtn = optsContainer.children[currentQ.answer];
+            if (correctBtn) correctBtn.classList.add('!bg-emerald-600', '!border-emerald-400', 'text-white');
           }
           handleIntervalQuizAnswer(isCorrect, optIdx, currentQ);
         };
@@ -1447,53 +1245,86 @@
       const explanationText = document.getElementById('intervalQuizExplanationText');
       const btnContinue = document.getElementById('btnContinueAfterQuiz');
 
-      // Rekam jawaban siswa untuk ditampilkan lengkap di akhir game
-      answersHistory.push({
-        num: answersHistory.length + 1,
-        questionText: questionData.question,
-        userAnswer: selectedIdx >= 0 ? (questionData.options[selectedIdx] ?? `Pilihan ${selectedIdx + 1}`) : 'Waktu Habis',
-        correctAnswer: questionData.options[questionData.answer] ?? '-',
+      quizReview.push({
+        question: questionData.question,
+        selectedOption: selectedIdx >= 0 ? (questionData.options[selectedIdx] || '') : 'Tidak menjawab (waktu habis)',
+        correctKey: questionData.options[questionData.answer] || '',
         isCorrect: isCorrect,
-        explanation: questionData.explanation || 'Pembahasan materi kuis balok.'
+        explanation: questionData.explanation || ''
       });
-
-      const onModalDismiss = () => {
-        document.getElementById('intervalQuizModal').classList.add('hidden');
-        isQuizActive = false;
-        if (nextQuestionIdx >= QUIZ_QUESTIONS.length) {
-          finishGame();
-        } else {
-          quizTimerRemaining = QUIZ_INTERVAL_SEC;
-          updateQuizHud();
-        }
-      };
+      updateQuizHud();
 
       if (isCorrect) {
         audio.playLineClear(3);
         audio.playRevive();
         addScore(100);
 
-        // Kirim sinkronisasi skor ke server bila ada room session aktif
-        submitScoreToBackend(100);
 
         // Bonus: Ledakkan 4 balok acak di papan sebagai reward!
         clearRandomBlocksReward(4);
 
         setTimeout(() => {
-          onModalDismiss();
+          closeIntervalQuiz();
           showComboBanner("KUIS BENAR! +100");
         }, 850);
       } else {
         audio.playFail();
-        explanationText.textContent = 'Jawaban telah tersimpan (+0 poin). Kunci jawaban dan pembahasan lengkap dapat kamu lihat di akhir permainan.';
+        explanationText.textContent = questionData.explanation || 'Jawaban kurang tepat. Periksa kembali konsep materi ini ya!';
         explanationBox.classList.remove('hidden');
 
-        // Loloskan progres ke server tanpa nilai (+0)
-        submitScoreToBackend(0, false);
+        // Jawaban salah / waktu habis: pembahasan tampil sebentar, lalu otomatis lanjut.
+        btnContinue.textContent = nextQuestionIdx >= TOTAL_QUIZ ? 'Lihat Hasil Akhir ▶' : 'Lanjut Main Balok ▶';
+        btnContinue.onclick = () => closeIntervalQuiz();
+        quizAutoCloseTimer = setTimeout(closeIntervalQuiz, WRONG_ANSWER_REVIEW_MS);
+      }
+    }
 
-        btnContinue.onclick = () => {
-          onModalDismiss();
-        };
+    function closeIntervalQuiz() {
+      if (quizAutoCloseTimer) clearTimeout(quizAutoCloseTimer);
+      quizAutoCloseTimer = null;
+      if (!isQuizActive) return;
+      document.getElementById('intervalQuizModal').classList.add('hidden');
+      isQuizActive = false;
+      quizCountdown = QUIZ_INTERVAL_SECONDS;
+      updateQuizHud();
+      if (nextQuestionIdx >= TOTAL_QUIZ) finishGame();
+    }
+
+    /* Semua soal terjawab: game selesai. Skor balok hanya terlihat oleh murid;
+       guru melihat nilai kuis yang dihitung server. */
+    async function finishGame() {
+      if (gameFinished) return;
+      gameFinished = true;
+      isQuizActive = true;
+      if (quizInterval) clearInterval(quizInterval);
+      updateQuizHud();
+
+      const correctCount = quizReview.filter(a => a.isCorrect).length;
+      let rank = 1;
+      let totalStudents = 1;
+      if (ROOM_DATA.code && ROOM_DATA.code !== 'DEMO99' && RAW_QUESTIONS.length) {
+        try {
+          const res = await fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/sync-progress`, { headers: { 'Accept': 'application/json' } });
+          if (res.ok) {
+            const data = await res.json();
+            rank = data.my_rank || 1;
+            totalStudents = data.total_participants || 1;
+          }
+        } catch (err) {}
+      }
+
+      if (typeof window.showStudentEvaluationModal === 'function') {
+        window.showStudentEvaluationModal({
+          studentName: CURRENT_PLAYER_NAME,
+          score: correctCount * 100,
+          totalQuestions: TOTAL_QUIZ,
+          correctCount: correctCount,
+          rank: rank,
+          totalStudents: totalStudents,
+          answers: quizReview,
+          gameScore: score,
+          gameLabel: 'Skor Balok Block Blast'
+        });
       }
     }
 
@@ -1518,28 +1349,111 @@
         }
       });
       renderBoard();
+      saveLocalState();
     }
 
-    function submitScoreToBackend(points, isCorrect = true) {
-      if (!ROOM_DATA.code || ROOM_DATA.code === 'DEMO') return;
-      fetch(`/game/${ROOM_DATA.code}/submit-task`, {
+    // Nilai dihitung server dari nomor soal & pilihan (tiap soal hanya dinilai sekali).
+    // answerIndex null = tidak menjawab. Bila koneksi putus sesaat, pengiriman diulang otomatis
+    // (1, 2, 4, 8, 16 detik); server menolak jawaban ganda, jadi pengulangan aman.
+    function submitAnswerToBackend(questionIndex, answerIndex, attempt = 0) {
+      if (IS_DEMO) return;
+      fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/submit-task`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-CSRF-TOKEN': CSRF_TOKEN,
           'Accept': 'application/json'
         },
-        body: JSON.stringify({
-          task_id: `block_blast_task_${Date.now()}`,
-          student_name: CURRENT_PLAYER_NAME,
-          is_correct: isCorrect,
-          points: points
-        })
-      }).catch(err => console.warn('Submit score error:', err));
+        // Format API yang berlaku: task_id "q_{nomor soal}" + pilihan; nilai dihitung server.
+        body: JSON.stringify({ task_id: `q_${questionIndex}`, option_index: answerIndex, answer_index: answerIndex })
+      }).then(res => {
+        if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status}`);
+      }).catch(err => {
+        if (attempt >= 5) {
+          console.warn('Jawaban gagal terkirim:', err);
+          return;
+        }
+        setTimeout(() => submitAnswerToBackend(questionIndex, answerIndex, attempt + 1), 1000 * 2 ** attempt);
+      });
+    }
+
+    /* Papan & skor balok disimpan di browser agar tidak hilang saat halaman dimuat ulang. */
+    function saveLocalState() {
+      if (IS_DEMO) return;
+      try {
+        sessionStorage.setItem(STATE_KEY, JSON.stringify({ board, handPieces, score }));
+      } catch (e) {}
+    }
+
+    function restoreLocalState() {
+      if (IS_DEMO) return false;
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(STATE_KEY) || 'null');
+        if (!saved || !Array.isArray(saved.board) || saved.board.length !== GRID_SIZE) return false;
+        board = saved.board;
+        handPieces = Array.isArray(saved.handPieces) ? saved.handPieces : [null, null, null];
+        score = parseInt(saved.score, 10) || 0;
+        scoreDisplay.textContent = score;
+        renderBoard();
+        renderDock();
+        populateHandIfEmpty();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    /* Lanjutkan dari soal terakhir yang tercatat di server (setelah refresh / HP terkunci). */
+    async function loadProgressFromServer() {
+      if (IS_DEMO) return;
+      try {
+        const res = await fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/sync-progress`, { headers: { 'Accept': 'application/json' } });
+        if (res.ok) {
+          const data = await res.json();
+          (data.my_answers || []).forEach(a => {
+            const q = QUIZ_QUESTIONS[a.question_index];
+            if (!q) return;
+            quizReview.push({
+              question: q.question,
+              selectedOption: a.answer_index === null ? 'Tidak menjawab (waktu habis)' : (q.options[a.answer_index] || ''),
+              correctKey: q.options[q.answer] || '',
+              isCorrect: !!a.is_correct,
+              explanation: q.explanation || ''
+            });
+            nextQuestionIdx = Math.max(nextQuestionIdx, a.question_index + 1);
+          });
+          if (data.status === 'finished' || nextQuestionIdx >= TOTAL_QUIZ) {
+            progressLoaded = true;
+            finishGame();
+            return;
+          }
+        }
+      } catch (e) {}
+      progressLoaded = true;
+      updateQuizHud();
+    }
+
+    /* Guru menutup sesi / murid dikeluarkan: hentikan permainan dan tampilkan hasil. */
+    function watchSessionStatus() {
+      if (IS_DEMO) return;
+      setInterval(async () => {
+        try {
+          const res = await fetch(`/game/${encodeURIComponent(ROOM_DATA.code)}/status`, { headers: { 'Accept': 'application/json' } });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status === 'kicked') {
+            window.location.href = "{{ url('/') }}";
+          } else if (data.status === 'finished' && !gameFinished) {
+            closeIntervalQuiz();
+            showComboBanner('SESI DITUTUP GURU');
+            finishGame();
+          }
+        } catch (e) {}
+      }, 6000);
     }
 
     /* ==========================================================================
-       11. BOARD FULL RESET (PRESERVE POINTS) & GAME FINISH
+       11. DETEKSI PAPAN PENUH (KO)
        ========================================================================== */
     function checkGameOver() {
       let hasValidMove = false;
@@ -1561,240 +1475,36 @@
 
       const piecesLeft = handPieces.some(p => p !== null);
       if (piecesLeft && !hasValidMove) {
-        // Aturan: Jika blok penuh / tidak ada langkah yang muat,
-        // ulangi dari awal TANPA mereset poin!
-        clearBoardPreservingScore();
+        handleBoardKO();
       }
     }
 
-    function clearBoardPreservingScore() {
-      audio.playLineClear(3);
-      showComboBanner("PAPAN PENUH! DIBERSIHKAN (SKOR AMAN)");
-
-      for (let r = 0; r < GRID_SIZE; r++) {
-        for (let c = 0; c < GRID_SIZE; c++) {
-          const cellEl = document.getElementById(`cell-${r}-${c}`);
-          if (cellEl && board[r][c] !== 0) {
-            const rect = cellEl.getBoundingClientRect();
-            createExplosion(rect.left + rect.width / 2, rect.top + rect.height / 2, '#fbbf24', 12);
-          }
-          board[r][c] = 0;
-        }
-      }
-      renderBoard();
-
-      handPieces = [getRandomPiece(), getRandomPiece(), getRandomPiece()];
-      deselectPiece();
-      renderDock();
+    // KO (papan penuh): papan langsung dikosongkan dan soal berikutnya muncul.
+    function handleBoardKO() {
+      if (gameFinished) return;
+      audio.playFail();
+      showComboBanner('PAPAN PENUH!');
+      resetBoard();
+      if (nextQuestionIdx >= TOTAL_QUIZ) finishGame();
+      else setTimeout(triggerIntervalQuizModal, 600);
     }
-
-    function finishGame() {
-      isGameFinished = true;
-      isGameOver = true;
-      if (quizIntervalTimer) clearInterval(quizIntervalTimer);
-      if (quizInterval) clearInterval(quizInterval);
-      audio.playRevive();
-
-      const modal = document.getElementById('gameOverModal');
-      const titleEl = modal.querySelector('h2');
-      const subEl = modal.querySelector('p');
-      if (titleEl) titleEl.textContent = "🎉 SELURUH KUIS SELESAI!";
-      if (subEl) subEl.textContent = `Hebat! Kamu telah menuntaskan seluruh ${QUIZ_QUESTIONS.length} soal kuis Block Blast.`;
-
-      const startQuizBtn = document.getElementById('startQuizBtn');
-      if (startQuizBtn) startQuizBtn.classList.add('hidden');
-
-      document.getElementById('modalFinalScore').textContent = score;
-      document.getElementById('modalHighScore').textContent = highScore;
-
-      const countEl = document.getElementById('blockBlastReviewCount');
-      if (countEl) countEl.innerText = `${answersHistory.length} Soal Selesai`;
-
-      renderAnswersReview();
-
-      modal.classList.remove('hidden');
-    }
-
-    function renderAnswersReview() {
-      const reviewList = document.getElementById('blockBlastReviewList');
-      if (!reviewList) return;
-      if (answersHistory.length === 0) {
-        reviewList.innerHTML = `<div class="p-3 bg-black/40 rounded-xl text-amber-200/50 text-center text-xs">Belum ada kuis yang dikerjakan.</div>`;
-      } else {
-        reviewList.innerHTML = answersHistory.map(h => `
-          <div class="p-2.5 rounded-xl border ${h.isCorrect ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-rose-500/10 border-rose-500/25'} space-y-1">
-            <div class="flex items-start justify-between gap-1.5">
-              <span class="font-bold text-amber-100 text-xs">${h.num}. ${h.questionText}</span>
-              <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded font-black ${h.isCorrect ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-                ${h.isCorrect ? '✓ Benar' : '✗ Salah'}
-              </span>
-            </div>
-            <div class="text-[11px] space-y-0.5 text-left">
-              <div class="text-amber-200/70">Jawabanmu: <span class="font-bold ${h.isCorrect ? 'text-emerald-300' : 'text-rose-300'}">${h.userAnswer}</span></div>
-              <div class="text-emerald-300 font-medium">Kunci: ✓ ${h.correctAnswer}</div>
-            </div>
-            ${h.explanation ? `<div class="mt-1 pt-1 border-t border-white/5 text-[10px] text-amber-100/70 leading-relaxed"><span class="text-amber-300 font-semibold">Pembahasan:</span> ${h.explanation}</div>` : ''}
-          </div>
-        `).join('');
-      }
-    }
-
-    function resetGame() {
-      if (quizInterval) clearInterval(quizInterval);
-      if (quizIntervalTimer) clearInterval(quizIntervalTimer);
-      board = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0));
-      score = 0;
-      combo = 0;
-      hasRevived = false;
-      clearedLinesCount = 0;
-      isQuizActive = false;
-      isGameOver = false;
-      isGameFinished = false;
-      nextQuestionIdx = 0;
-      answersHistory = [];
-      quizTimerRemaining = QUIZ_INTERVAL_SEC;
-      selectedPieceSlot = null;
-
-      scoreDisplay.textContent = score;
-      updateQuizHud();
-
-      document.getElementById('gameOverModal').classList.add('hidden');
-      document.getElementById('intervalQuizModal').classList.add('hidden');
-      renderBoard();
-
-      handPieces = [getRandomPiece(), getRandomPiece(), getRandomPiece()];
-      renderDock();
-      startQuizCountdownTimer();
-    }
-
-    // Modal Alert Helper
-    function showCustomAlert(title, message, callback) {
-      const alertBox = document.getElementById('customAlertBox');
-      const alertTitle = document.getElementById('customAlertTitle');
-      const alertMsg = document.getElementById('customAlertMsg');
-      const closeBtn = document.getElementById('customAlertCloseBtn');
-
-      alertTitle.textContent = title;
-      alertMsg.textContent = message;
-      alertBox.classList.remove('hidden');
-
-      const handleClose = () => {
-        alertBox.classList.add('hidden');
-        closeBtn.removeEventListener('click', handleClose);
-        if (callback) callback();
-      };
-      closeBtn.addEventListener('click', handleClose);
-    }
-
-    // Revival Quiz Handlers
-    document.getElementById('startQuizBtn').addEventListener('click', () => {
-      audio.init();
-      startQuizReviveChallenge();
-    });
-
-    document.getElementById('modalNewGameBtn').addEventListener('click', () => {
-      resetGame();
-    });
 
     document.getElementById('restartBtn').addEventListener('click', () => {
-      resetGame();
+      if (!gameFinished) resetBoard();
     });
 
-    function startQuizReviveChallenge() {
-      const quizPromptBox = document.getElementById('quizPromptBox');
-      const liveQuizBox = document.getElementById('liveQuizBox');
-      const qText = document.getElementById('quizQuestionText');
-      const optsContainer = document.getElementById('quizOptionsContainer');
-      const timerText = document.getElementById('quizTimerText');
+    // Papan baru tanpa mengulang soal: skor balok dan progres soal guru tetap.
+    function resetBoard() {
+      if (quizInterval && !isQuizActive) clearInterval(quizInterval);
+      board = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0));
+      combo = 0;
+      if (!isModalOpen('intervalQuizModal')) isQuizActive = false;
+      updateQuizHud();
+      renderBoard();
 
-      quizPromptBox.classList.add('hidden');
-      liveQuizBox.classList.remove('hidden');
-
-      const randomQuiz = QUIZ_QUESTIONS[Math.floor(Math.random() * QUIZ_QUESTIONS.length)];
-      qText.textContent = randomQuiz.question;
-      optsContainer.innerHTML = '';
-
-      let timeLeft = 15;
-      timerText.textContent = `${timeLeft}s`;
-
-      if (quizInterval) clearInterval(quizInterval);
-      quizInterval = setInterval(() => {
-        timeLeft--;
-        timerText.textContent = `${timeLeft}s`;
-        if (timeLeft <= 0) {
-          clearInterval(quizInterval);
-          answersHistory.push({
-            num: answersHistory.length + 1,
-            questionText: `[Revival] ${randomQuiz.question}`,
-            userAnswer: 'Waktu Habis',
-            correctAnswer: randomQuiz.options[randomQuiz.answer] ?? '-',
-            isCorrect: false,
-            explanation: randomQuiz.explanation || 'Pembahasan kuis revival.'
-          });
-          onQuizFailed("Waktu kuis habis! Simak kunci di akhir.");
-        }
-      }, 1000);
-
-      randomQuiz.options.forEach((opt, idx) => {
-        const btn = document.createElement('button');
-        btn.className = "w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold metallic-badge hover:brightness-125 text-left transition active:scale-98 text-amber-100 flex items-center justify-between";
-        btn.innerHTML = `<span>${opt}</span><span class="text-xs text-amber-400 font-mono">${String.fromCharCode(65 + idx)}</span>`;
-        
-        btn.onclick = () => {
-          clearInterval(quizInterval);
-          Array.from(optsContainer.children).forEach(b => b.disabled = true);
-          const isCorrect = (idx === randomQuiz.answer);
-          answersHistory.push({
-            num: answersHistory.length + 1,
-            questionText: `[Revival] ${randomQuiz.question}`,
-            userAnswer: randomQuiz.options[idx] ?? `Pilihan ${idx + 1}`,
-            correctAnswer: randomQuiz.options[randomQuiz.answer] ?? '-',
-            isCorrect: isCorrect,
-            explanation: randomQuiz.explanation || 'Pembahasan kuis revival.'
-          });
-
-          if (isCorrect) {
-            btn.classList.add('!bg-emerald-600', '!border-emerald-400', 'text-white');
-            onQuizSuccess();
-          } else {
-            btn.classList.add('!bg-sky-600', '!border-sky-400', 'text-white');
-            setTimeout(() => onQuizFailed("Jawaban tersimpan (+0 poin). Kunci & pembahasan lengkap dapat dilihat di akhir permainan."), 600);
-          }
-        };
-        optsContainer.appendChild(btn);
-      });
-    }
-
-    function onQuizSuccess() {
-      hasRevived = true;
-      audio.playRevive();
-
-      setTimeout(() => {
-        document.getElementById('gameOverModal').classList.add('hidden');
-
-        // Blast 3x3 section in center of board
-        for (let r = 2; r <= 5; r++) {
-          for (let c = 2; c <= 5; c++) {
-            const cellEl = document.getElementById(`cell-${r}-${c}`);
-            if (cellEl && board[r][c] !== 0) {
-              const rect = cellEl.getBoundingClientRect();
-              createExplosion(rect.left + rect.width / 2, rect.top + rect.height / 2, '#4ade80', 16);
-            }
-            board[r][c] = 0;
-          }
-        }
-
-        renderBoard();
-        showComboBanner("REVIVED!");
-        checkGameOver();
-      }, 650);
-    }
-
-    function onQuizFailed(reason) {
-      audio.playFail();
-      showCustomAlert("Revival Gagal", `Alasan: ${reason}`, () => {
-        resetGame();
-      });
+      handPieces = [getRandomPiece(), getRandomPiece(), getRandomPiece()];
+      renderDock();
+      saveLocalState();
     }
 
     // Sound toggle button
@@ -1814,12 +1524,29 @@
        ========================================================================= */
     window.addEventListener('load', () => {
       buildBoardGridDOM();
-      resetGame();
+      initDockSlots();
+      if (!restoreLocalState()) resetBoard();
+      updateQuizHud();
+      loadProgressFromServer();
+      watchSessionStatus();
     });
   </script>
 
+  <!-- Hasil akhir: nilai kuis + review jawaban (skor balok hanya untuk murid) -->
+  @include('partials.game.student-evaluation-modal')
+
   <!-- Host Leaderboard & Controls -->
   @include('game.partials.host-game-controls')
+  @if(!empty($isHost))
+  <style>
+    /* Layar guru di HP: beri ruang di atas agar HUD guru tidak menutupi tombol header game. */
+    @media (max-width: 640px) {
+      body { padding-top: 56px !important; }
+      :root { --bb-host-offset: 56px; }
+    }
+  </style>
+  @endif
+  @include('game.partials.peek-client')
 </body>
 </html>
 

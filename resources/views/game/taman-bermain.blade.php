@@ -16,6 +16,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script>window.qmEsc = window.qmEsc || function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); };</script>
     <title>🎪 Taman Petualangan ({{ $themeTitle }}) - {{ $room->title ?? $room->quiz_title ?? 'SMP' }} | QuizMaster</title>
     @include('partials.prevent-back-cache')
     @include('partials.broadcasting-config')
@@ -71,6 +72,12 @@
         const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
         const MY_PLAYER_ID = "{{ auth()->check() ? 'host-' . auth()->id() : (session('participant_id') ? (string) session('participant_id') : 'p_' . uniqid()) }}";
         const IS_HOST = {{ !empty($isHost) ? 'true' : 'false' }};
+        // Mode penonton: guru di sesi asli hanya melihat & mengawasi, tidak bermain (demo tetap bisa dimainkan).
+        const IS_SPECTATOR = IS_HOST && !!ROOM_DATA.code && ROOM_DATA.code !== 'DEMO99';
+// Sub-Room / Multi-Arena: murid hanya melihat teman di arena yang sama (data dari server).
+const SUB_ROOMS_ON = {{ (! empty($room->sub_rooms_enabled) && (int) ($room->sub_rooms_count ?? 1) > 1) ? 'true' : 'false' }};
+const SUB_ROOMS_COUNT = {{ max(1, (int) ($room->sub_rooms_count ?? 1)) }};
+const MY_ARENA = {{ max(1, (int) ($room->arena_id ?? 1)) }};
     </script>
 
     <!-- 4. Pure Web Audio Synthesizer -->
