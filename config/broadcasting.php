@@ -15,9 +15,11 @@ return [
     |
     */
 
+    // Tanpa kredensial (mis. saat `docker build`, env Render belum tersedia) pakai driver "null"
+    // agar artisan bisa jalan; saat runtime BROADCAST_CONNECTION=reverb + REVERB_APP_SECRET terisi.
     'default' => env(
         'BROADCAST_CONNECTION',
-        env('PUSHER_APP_KEY') ? 'pusher' : 'reverb'
+        env('PUSHER_APP_KEY') ? 'pusher' : (env('REVERB_APP_SECRET') ? 'reverb' : 'null')
     ),
 
     /*
