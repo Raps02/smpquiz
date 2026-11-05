@@ -81,7 +81,7 @@ class SessionController extends Controller
             'game_key' => ['nullable', 'string', 'max:50'],
             'game_theme' => ['nullable', 'string', 'max:50'],
             'mode' => ['required', 'in:individu,pvp_kelompok'],
-            'sub_rooms_count' => ['nullable', 'integer', 'min:1', 'max:4'],
+            'sub_rooms_count' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_ARENAS],
         ]);
 
         $currentUser = Auth::user();
@@ -177,11 +177,14 @@ class SessionController extends Controller
                     'hint' => 'Pilih jawaban yang paling tepat.',
                     'pembahasan' => $q->explanation ?? 'Jawaban yang tepat adalah opsi '.$q->correct_answer,
                     'explanation' => $q->explanation ?? 'Jawaban yang tepat adalah opsi '.$q->correct_answer,
+                    // PC 3D Lab: komponen yang dibahas & mode jawab klik 3D
+                    'komponen' => $q->pc_component,
+                    'jawab_klik' => (bool) $q->pc_click,
                 ];
             })->toArray();
         }
 
-        $subRoomsCount = max(1, min(4, (int) ($validated['sub_rooms_count'] ?? 1)));
+        $subRoomsCount = max(1, min(self::MAX_ARENAS, (int) ($validated['sub_rooms_count'] ?? 1)));
         $subRoomsEnabled = $subRoomsCount > 1;
 
         $initialSettings = [
@@ -290,7 +293,7 @@ class SessionController extends Controller
         // Sesi individu tidak memiliki pembagian kelompok (data lama diabaikan).
         $groupDivision = $session->mode === 'pvp_kelompok' ? ($settings['group_division'] ?? null) : null;
         $subRoomsEnabled = (bool) ($settings['sub_rooms_enabled'] ?? false);
-        $subRoomsCount = max(1, min(4, (int) ($settings['sub_rooms_count'] ?? 1)));
+        $subRoomsCount = max(1, min(self::MAX_ARENAS, (int) ($settings['sub_rooms_count'] ?? 1)));
 
         $arenas = [];
         if ($subRoomsEnabled && $subRoomsCount > 1) {
@@ -352,8 +355,7 @@ class SessionController extends Controller
             'group_division' => $groupDivision,
             'sub_rooms_enabled' => $subRoomsEnabled,
             'sub_rooms_count' => $subRoomsCount,
-            'auto_arenas_count' => self::calculateAutoArenasCount($participants->count()),
-            'auto_arena_enabled' => (bool) ($settings['auto_arena'] ?? true),
+            'auto_arenas_count' => self::autoArenasFor($session, $participants->count()),
             'arenas' => $arenas,
             'has_top_tie' => $hasTopTie,
             'arena_winners' => $arenaWinners,
@@ -513,14 +515,12 @@ class SessionController extends Controller
         $this->authorizeSessionHost($session);
 
         $settings = $session->settings ?? [];
-        $isAutoArena = (bool) ($settings['auto_arena'] ?? true);
         $totalStudents = $session->participants()->count();
 
-        // Auto arena: seimbangkan ulang sesuai jumlah murid final saat kuis dimulai.
-        // Sebelumnya hanya bila >= 13 murid, sehingga bila murid berkurang (di-kick / keluar)
-        // sesi tetap memakai beberapa arena dengan isi timpang (mis. 1 murid sendirian di Arena 2).
-        if ($isAutoArena && $totalStudents > 0) {
-            self::balanceParticipantsToArenas($session, self::calculateAutoArenasCount($totalStudents));
+        // Sub-arena selalu otomatis: dihitung ulang dari isi lobi final saat kuis dimulai
+        // (8 murid per arena; game kelompok: 2 kelompok utuh per arena).
+        if ($totalStudents > 0) {
+            self::balanceParticipantsToArenas($session, self::autoArenasFor($session, $totalStudents));
             $session->refresh();
         }
 
@@ -633,38 +633,72 @@ class SessionController extends Controller
         return $capacities;
     }
 
+    /** Batas jumlah Sub-Arena (kelas 38–40 murid = 5 arena; cadangan sampai 48 murid). */
+    public const MAX_ARENAS = 6;
+
+    /** Isi ideal satu Sub-Arena untuk game individu / kuis. */
+    public const PLAYERS_PER_ARENA = 8;
+
     /**
-     * Hitung jumlah arena otomatis berdasarkan jumlah murid di lobi.
-     *
-     * - <= 12 siswa: 1 Arena (Semua bersama dalam 1 arena)
-     * - 13 - 22 siswa: 2 Arena (± 7 - 11 siswa / room)
-     * - 23 - 32 siswa: 3 Arena (± 8 - 11 siswa / room - standar kelas 30 siswa)
-     * - >= 33 siswa: 4 Arena (± 8 - 12 siswa / room)
+     * Jumlah arena otomatis per orang: 8 murid per arena (dibulatkan ke atas), 1–6 arena.
+     * Contoh: 8 murid = 1 arena, 9–16 = 2, 33–40 = 5.
      */
     public static function calculateAutoArenasCount(int $studentCount): int
     {
-        if ($studentCount <= 12) {
-            return 1;
-        }
-        if ($studentCount <= 22) {
-            return 2;
-        }
-        if ($studentCount <= 32) {
-            return 3;
-        }
+        return max(1, min(self::MAX_ARENAS, (int) ceil(max(1, $studentCount) / self::PLAYERS_PER_ARENA)));
+    }
 
-        return 4;
+    /** Game kelompok (bukan kuis layar bersama): arena dibagi per kelompok, bukan per orang. */
+    public static function isGroupGameSession(GameSession $session): bool
+    {
+        return ($session->session_type ?? 'kuis') === 'game' && ($session->mode ?? 'individu') === 'pvp_kelompok';
+    }
+
+    /** Nomor kelompok (> 0) yang punya anggota, urut naik. */
+    private static function sessionGroupIds(GameSession $session): array
+    {
+        return $session->participants()->where('team', '>', 0)
+            ->distinct()->orderBy('team')->pluck('team')
+            ->map(fn ($t) => (int) $t)->values()->all();
     }
 
     /**
-     * Bagi atau seimbangkan murid ke arena secara merata.
+     * Saran jumlah arena untuk sesi ini. Game kelompok: 2 kelompok utuh per arena (kelompok ganjil
+     * terakhir ikut arena terakhir). Selain itu: 8 murid per arena.
      */
-    public static function balanceParticipantsToArenas(GameSession $session, int $arenasCount): void
+    public static function autoArenasFor(GameSession $session, ?int $studentCount = null): int
     {
-        $arenasCount = max(1, min(4, $arenasCount));
-        $participants = $session->participants()->get();
+        if (self::isGroupGameSession($session)) {
+            return max(1, min(self::MAX_ARENAS, intdiv(count(self::sessionGroupIds($session)), 2)));
+        }
 
-        if ($arenasCount === 1) {
+        return self::calculateAutoArenasCount($studentCount ?? $session->participants()->count());
+    }
+
+    /**
+     * Bagi murid ke arena. Game kelompok: tiap kelompok utuh di satu arena, berpasangan (2 kelompok
+     * per arena) dan dibagi rata bila arena lebih sedikit dari pasangan. Lainnya: bergiliran per orang.
+     * Mengembalikan jumlah arena yang benar-benar dipakai.
+     */
+    public static function balanceParticipantsToArenas(GameSession $session, int $arenasCount): int
+    {
+        $arenasCount = max(1, min(self::MAX_ARENAS, $arenasCount));
+        $participants = $session->participants()->orderBy('id')->get();
+
+        if ($arenasCount > 1 && self::isGroupGameSession($session)) {
+            $groupIds = self::sessionGroupIds($session);
+            $pairs = max(1, intdiv(count($groupIds), 2));
+            $arenasCount = max(1, min($arenasCount, $pairs));
+            $arenaOfGroup = [];
+            foreach ($groupIds as $i => $gid) {
+                $pairIndex = min(intdiv($i, 2), $pairs - 1);
+                $arenaOfGroup[$gid] = intdiv($pairIndex * $arenasCount, $pairs) + 1;
+            }
+            foreach ($participants as $p) {
+                // Belum punya kelompok: arena 1 (guru sebaiknya membagi kelompok sebelum mulai).
+                $p->update(['arena_id' => $arenaOfGroup[(int) $p->team] ?? 1]);
+            }
+        } elseif ($arenasCount === 1) {
             $session->participants()->update(['arena_id' => 1]);
         } else {
             $arenaIdx = 1;
@@ -681,65 +715,8 @@ class SessionController extends Controller
 
             return $settings;
         });
-    }
 
-    /**
-     * Mengatur atau membagi peserta ke dalam sub-arena (secara otomatis atau manual dari lobi).
-     */
-    public function balanceArenas(Request $request, string $roomCode): JsonResponse
-    {
-        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
-
-        $this->authorizeSessionHost($session);
-        $this->ensureLobbyEditable($session);
-
-        $validated = $request->validate([
-            'mode' => ['nullable', 'string', 'in:auto,manual'],
-            'arenas_count' => ['nullable', 'integer', 'min:1', 'max:4'],
-        ]);
-
-        $participants = $session->participants()->get();
-        $total = $participants->count();
-
-        $isAuto = ($validated['mode'] ?? 'auto') === 'auto' || empty($validated['arenas_count']);
-        $arenasCount = $isAuto
-            ? self::calculateAutoArenasCount($total)
-            : max(1, min(4, (int) $validated['arenas_count']));
-
-        $settings = $session->mutateSettings(function (array $settings) use ($isAuto, $arenasCount) {
-            $settings['auto_arena'] = $isAuto;
-            $settings['sub_rooms_enabled'] = ($arenasCount > 1);
-            $settings['sub_rooms_count'] = $arenasCount;
-
-            return $settings;
-        });
-
-        if ($total > 0) {
-            if ($arenasCount === 1) {
-                $session->participants()->update(['arena_id' => 1]);
-            } else {
-                $arenaIdx = 1;
-                foreach ($participants as $p) {
-                    $p->update(['arena_id' => $arenaIdx]);
-                    $arenaIdx = ($arenaIdx % $arenasCount) + 1;
-                }
-            }
-        }
-
-        $message = $arenasCount > 1
-            ? ($isAuto
-                ? "Sub-Arena Otomatis aktif: {$total} murid dibagi merata ke dalam {$arenasCount} Arena (±".(int) ceil($total / $arenasCount).' murid/arena).'
-                : "Berhasil mengatur {$total} murid ke dalam {$arenasCount} Sub-Arena secara merata.")
-            : 'Mode 1 Arena aktif: Semua murid bermain bersama dalam 1 arena.';
-
-        return response()->json([
-            'success' => true,
-            'message' => $message,
-            'sub_rooms_enabled' => $settings['sub_rooms_enabled'],
-            'sub_rooms_count' => $arenasCount,
-            'auto_arena' => $isAuto,
-            'student_count' => $total,
-        ]);
+        return $arenasCount;
     }
 
     /**
@@ -809,6 +786,11 @@ class SessionController extends Controller
 
             return $fresh;
         });
+
+        // Sub-Arena otomatis: kelompok baru langsung dipasangkan ke arena (2 kelompok utuh per arena).
+        if (self::isGroupGameSession($session)) {
+            self::balanceParticipantsToArenas($session, self::autoArenasFor($session));
+        }
 
         return response()->json([
             'success' => true,

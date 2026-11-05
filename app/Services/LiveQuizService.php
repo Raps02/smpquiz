@@ -45,7 +45,7 @@ class LiveQuizService
     public static function arenaCount(GameSession $session): int
     {
         $settings = $session->settings ?? [];
-        $count = max(1, min(4, (int) ($settings['sub_rooms_count'] ?? 1)));
+        $count = max(1, min(\App\Http\Controllers\SessionController::MAX_ARENAS, (int) ($settings['sub_rooms_count'] ?? 1)));
 
         return (! empty($settings['sub_rooms_enabled']) && $count > 1) ? $count : 1;
     }

@@ -187,6 +187,8 @@ class QuizController extends Controller
             'questions.*.gambar' => ['nullable', 'string'],
             'questions.*.image' => ['nullable', 'string'],
             'questions.*.durasi' => ['nullable', 'integer'],
+            'questions.*.komponen' => ['nullable', 'string', 'max:20'],
+            'questions.*.jawab_klik' => ['nullable', 'boolean'],
         ]);
 
         $currentUser = Auth::user();
@@ -232,6 +234,8 @@ class QuizController extends Controller
                     }
                 }
 
+                $pcTag = Question::normalizePcTag($q['komponen'] ?? null, $q['jawab_klik'] ?? false);
+
                 Question::create([
                     'quiz_id' => $quiz->id,
                     'question' => $q['pertanyaan'],
@@ -242,6 +246,8 @@ class QuizController extends Controller
                     'explanation' => $explanation,
                     'duration' => $q['durasi'] ?? 20,
                     'order' => $idx + 1,
+                    'pc_component' => $pcTag[0],
+                    'pc_click' => $pcTag[1],
                 ]);
             }
 
@@ -331,6 +337,8 @@ class QuizController extends Controller
             'questions.*.gambar' => ['nullable', 'string'],
             'questions.*.image' => ['nullable', 'string'],
             'questions.*.durasi' => ['nullable', 'integer'],
+            'questions.*.komponen' => ['nullable', 'string', 'max:20'],
+            'questions.*.jawab_klik' => ['nullable', 'boolean'],
         ]);
 
         $currentUser = Auth::user();
@@ -377,6 +385,8 @@ class QuizController extends Controller
                     }
                 }
 
+                $pcTag = Question::normalizePcTag($q['komponen'] ?? null, $q['jawab_klik'] ?? false);
+
                 Question::create([
                     'quiz_id' => $quiz->id,
                     'question' => $q['pertanyaan'],
@@ -387,6 +397,8 @@ class QuizController extends Controller
                     'explanation' => $explanation,
                     'duration' => $q['durasi'] ?? 20,
                     'order' => $idx + 1,
+                    'pc_component' => $pcTag[0],
+                    'pc_click' => $pcTag[1],
                 ]);
             }
 
@@ -451,6 +463,8 @@ class QuizController extends Controller
                 'Penjelasan_D',
                 'Kunci_Jawaban',
                 'Durasi_Detik',
+                'Komponen_PC',   // opsional, untuk game PC 3D Lab (mis. CPU, RAM, VGA, PSU)
+                'Jawab_Klik',    // opsional: Ya = siswa menjawab dengan mengklik komponen 3D
             ]);
 
             // Baris Contoh 1: Matematika SMP
@@ -536,6 +550,25 @@ class QuizController extends Controller
                 'Kurang tepat. Wudhu harus dilakukan dengan rukun-rukun yang lengkap.',
                 'B',
                 20,
+            ]);
+
+            // Baris Contoh PC 3D Lab: soal dijawab dengan mengklik komponen 3D
+            fputcsv($handle, [
+                6,
+                'Komponen yang berfungsi sebagai "otak" komputer adalah...',
+                '',
+                'CPU (Prosesor)',
+                'Tepat! CPU menjalankan instruksi program dan melakukan perhitungan.',
+                'RAM',
+                'Kurang tepat. RAM adalah memori kerja sementara.',
+                'PSU',
+                'Kurang tepat. PSU menyediakan daya listrik.',
+                'VGA',
+                'Kurang tepat. VGA memproses tampilan grafis.',
+                'A',
+                20,
+                'CPU',
+                'Ya',
             ]);
 
             fclose($handle);

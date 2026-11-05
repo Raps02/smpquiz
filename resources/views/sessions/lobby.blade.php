@@ -126,7 +126,7 @@
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <div id="groupViewToggleWrapper" class="inline-flex flex-wrap gap-1 rounded-xl bg-sheet-muted p-1" role="group" aria-label="Tampilan">
                         <button type="button" id="btnViewAllGrid" class="lobby-view-btn" aria-pressed="{{ $isPlaying ? 'false' : 'true' }}">Semua siswa</button>
-                        <button type="button" id="btnViewArenas" class="lobby-view-btn {{ ($session->settings['sub_rooms_enabled'] ?? false) ? '' : 'hidden' }}" aria-pressed="false">Per arena</button>
+                        <button type="button" id="btnViewArenas" class="lobby-view-btn {{ ($session->settings['sub_rooms_enabled'] ?? false) ? '' : 'hidden' }}" aria-pressed="false">Per arena · {{ (int) ($session->settings['sub_rooms_count'] ?? 1) }}</button>
                         <button type="button" id="btnViewGroupColumns" class="lobby-view-btn hidden" aria-pressed="false">Per kelompok</button>
                         <button type="button" id="btnViewLeaderboard" class="lobby-view-btn" aria-pressed="{{ $isPlaying ? 'true' : 'false' }}">Papan Peringkat</button>
                     </div>
@@ -252,10 +252,6 @@
                                     <span id="groupBtnBadge" class="hidden text-[12px] text-ink-3">4 Tim</span>
                                 </button>
                             @endif
-                            <button type="button" id="btnOpenArenaModal" @if($lobbyLocked) disabled aria-disabled="true" title="Sub-arena tidak dapat diubah setelah kuis dimulai" @endif class="ui-menu-item flex w-full items-center justify-between gap-2 {{ $lobbyLocked ? $lockedCtrlClass : '' }}">
-                                <span>Atur sub-arena</span>
-                                <span id="arenaBtnBadge" class="text-[12px] text-ink-3">Auto: {{ ($session->settings['sub_rooms_enabled'] ?? false) ? (($session->settings['sub_rooms_count'] ?? 1) . ' Arena') : '1 Arena' }}</span>
-                            </button>
                             <form action="{{ route('session.close', ['room_code' => $session->room_code]) }}" method="POST" onsubmit="return confirm('Tutup sesi ini? Siswa tidak bisa melanjutkan kuis.');" class="border-t border-line pt-1 mt-1">
                                 @csrf
                                 <button type="submit" class="ui-menu-item is-danger w-full text-left">Tutup sesi</button>
@@ -353,40 +349,6 @@
     </div>
     @endif
 
-    <!-- Modal: sub-arena -->
-    <div id="modalArenaDivision" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/60 sm:items-center sm:p-4 [&:not(.hidden)]:flex" role="dialog" aria-modal="true" aria-labelledby="arenaModalTitle">
-        <div class="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-sheet p-5 shadow-2xl sm:rounded-2xl sm:p-7">
-            <button type="button" id="btnCloseArenaModal" class="ui-btn ui-btn-ghost ui-btn-icon absolute right-3 top-3" aria-label="Tutup">
-                <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
-            </button>
-            <h3 id="arenaModalTitle" class="pr-10 text-lg font-bold text-ink">Atur sub-arena</h3>
-            <p class="mt-1 text-sm text-ink-2">Siswa tetap memakai satu PIN dan satu papan peringkat. Arena dipecah agar karakter tidak bertumpuk di layar game.</p>
-
-            <div class="mt-4 rounded-lg bg-school-tint px-3.5 py-3">
-                <p class="flex items-center justify-between gap-3 text-sm">
-                    <span class="font-semibold text-ink">Saran otomatis</span>
-                    <span id="arenaAutoRecommendationText" class="num font-bold text-school">{{ App\Http\Controllers\SessionController::calculateAutoArenasCount($participants->count()) }} Arena</span>
-                </p>
-                <p class="mt-0.5 text-[13px] text-ink-2"><span id="arenaAutoDetailText">Dihitung dari {{ $participants->count() }} siswa di lobi.</span> · <span id="arenaModalStudentCount">{{ $participants->count() }} Murid Terhubung</span></p>
-            </div>
-
-            <p class="ui-label mt-5">Jumlah arena</p>
-            <div class="grid grid-cols-2 gap-2" id="arenaOptionsGrid">
-                @foreach([['auto', 0, 'Otomatis', 'Sesuai isi lobi'], ['manual', 1, '1 arena', 'Semua di satu layar'], ['manual', 2, '2 arena', '± 15 siswa per arena'], ['manual', 3, '3 arena', '± 10 siswa per arena'], ['manual', 4, '4 arena', '± 8 siswa per arena, untuk kelas 35+']] as [$aMode, $aCount, $aTitle, $aDesc])
-                    <button type="button" class="btnArenaOption lobby-choice rounded-xl border border-line p-3 text-left hover:border-line-strong {{ $aCount === 4 ? 'col-span-2' : '' }}" data-arena-mode="{{ $aMode }}" data-arena-count="{{ $aCount }}" aria-pressed="{{ $aMode === 'auto' ? 'true' : 'false' }}">
-                        <span class="block text-sm font-bold text-ink">{{ $aTitle }}</span>
-                        <span class="block text-[13px] text-ink-3">{{ $aDesc }}</span>
-                    </button>
-                @endforeach
-            </div>
-
-            <div class="mt-5 flex justify-end gap-2 border-t border-line pt-4">
-                <button type="button" id="btnCancelArenaModal" class="ui-btn ui-btn-ghost">Tutup</button>
-                <button type="button" id="btnApplyArenaDivision" class="ui-btn ui-btn-primary">Terapkan</button>
-            </div>
-        </div>
-    </div>
-
     <div id="toastContainer" class="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-5 sm:top-20 sm:bottom-auto sm:items-end"></div>
 
     <script>
@@ -414,7 +376,7 @@
                 const banner = document.getElementById('lobbyGameLockBanner');
                 if (banner) banner.classList.toggle('hidden', !lobbyGameLocked);
 
-                ['btnToggleLock', 'btnOpenGroupModal', 'btnOpenArenaModal'].forEach(id => {
+                ['btnToggleLock', 'btnOpenGroupModal'].forEach(id => {
                     const el = document.getElementById(id);
                     if (!el) return;
                     el.disabled = lobbyGameLocked;
@@ -432,7 +394,7 @@
                         if (typeof lucide !== 'undefined') lucide.createIcons();
                     }
                     // Tutup modal pengaturan yang mungkin sedang terbuka
-                    ['modalGroupDivision', 'modalArenaDivision', 'modalMoveParticipant'].forEach(id => {
+                    ['modalGroupDivision', 'modalMoveParticipant'].forEach(id => {
                         document.getElementById(id)?.classList.add('hidden');
                     });
                 }
@@ -453,7 +415,6 @@
             const resetGroupsUrl = "{{ route('session.groups.reset', ['room_code' => $session->room_code]) }}";
             const triggerSuddenDeathUrl = "{{ route('session.sudden_death.trigger', ['room_code' => $session->room_code]) }}";
             const cancelSuddenDeathUrl = "{{ route('session.sudden_death.cancel', ['room_code' => $session->room_code]) }}";
-            const balanceArenasUrl = "{{ route('session.arenas.balance', ['room_code' => $session->room_code]) }}";
 
             // Elemen DOM
             const participantGrid = document.getElementById('participantGrid');
@@ -474,20 +435,7 @@
             const liveCountLabel = document.getElementById('liveCountLabel');
             const searchInput = document.getElementById('searchParticipantInput');
 
-            // Elemen Modal Sub-Arena
-            const modalArenaDivision = document.getElementById('modalArenaDivision');
-            const btnOpenArenaModal = document.getElementById('btnOpenArenaModal');
-            const btnCloseArenaModal = document.getElementById('btnCloseArenaModal');
-            const btnCancelArenaModal = document.getElementById('btnCancelArenaModal');
-            const btnApplyArenaDivision = document.getElementById('btnApplyArenaDivision');
-            const arenaBtnBadge = document.getElementById('arenaBtnBadge');
-            const arenaModalStudentCount = document.getElementById('arenaModalStudentCount');
-            const arenaAutoRecommendationText = document.getElementById('arenaAutoRecommendationText');
-            const arenaAutoDetailText = document.getElementById('arenaAutoDetailText');
-            let selectedArenaMode = 'auto';
-            let selectedArenaCount = 0;
-            let autoArenasCount = {{ App\Http\Controllers\SessionController::calculateAutoArenasCount($participants->count()) }};
-            let isAutoArena = @json((bool) ($session->settings['auto_arena'] ?? true));
+            // Sub-arena selalu otomatis (8 murid/arena; game kelompok: 2 kelompok utuh/arena), tidak diatur guru.
             let subRoomsCount = @json((int) ($session->settings['sub_rooms_count'] ?? 1));
 
             let studentCount = {{ $participants->count() }};
@@ -735,32 +683,12 @@
                     if (json.sub_rooms_count !== undefined) {
                         subRoomsCount = parseInt(json.sub_rooms_count) || 1;
                     }
-                    if (json.auto_arenas_count !== undefined) {
-                        autoArenasCount = parseInt(json.auto_arenas_count) || 1;
-                    }
-                    if (json.auto_arena_enabled !== undefined) {
-                        isAutoArena = Boolean(json.auto_arena_enabled);
-                    }
                     if (json.arenas) {
                         cachedArenas = json.arenas;
                     }
 
-                    // Perbarui badge tombol dan ringkasan modal arena
-                    if (arenaBtnBadge) {
-                        arenaBtnBadge.textContent = isAutoArena 
-                            ? `Auto: ${autoArenasCount} Arena`
-                            : `${subRoomsCount || 1} Arena`;
-                    }
-                    if (arenaModalStudentCount) {
-                        arenaModalStudentCount.textContent = `${json.data.length} Murid Terhubung`;
-                    }
-                    if (arenaAutoRecommendationText) {
-                        const perArena = Math.ceil(json.data.length / Math.max(1, autoArenasCount));
-                        arenaAutoRecommendationText.textContent = `${autoArenasCount} Arena (±${perArena} Murid / Room)`;
-                    }
-                    if (arenaAutoDetailText) {
-                        arenaAutoDetailText.textContent = `Dihitung otomatis dari ${json.data.length} murid yang ada di lobi saat ini.`;
-                    }
+                    // Tombol tampilan "Per arena" sekaligus menunjukkan hasil pembagian otomatis.
+                    if (btnViewArenas) btnViewArenas.textContent = `Per arena · ${subRoomsCount || 1}`;
 
                     // Tampilkan / Sembunyikan Tombol Sub-Arena di view toggler
                     if (subRoomsEnabled && btnViewArenas) {
@@ -1084,74 +1012,6 @@
                     }
                 } catch (err) {
                     showToast('Gagal mereset kelompok.', 'error');
-                }
-            });
-
-            // ==============================================================
-            // 5C. SUB-ARENA (SUB-ROOMS) UI & LOGIC (OTOMATIS BERDASARKAN LOBI)
-            // ==============================================================
-            function updateArenaModalOptionsUI() {
-                document.querySelectorAll('.btnArenaOption').forEach(btn => {
-                    const mode = btn.getAttribute('data-arena-mode');
-                    const count = parseInt(btn.getAttribute('data-arena-count'));
-                    const isSelected = (selectedArenaMode === 'auto' && mode === 'auto') ||
-                                       (selectedArenaMode === 'manual' && mode === 'manual' && selectedArenaCount === count);
-
-                    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-                });
-            }
-
-            btnOpenArenaModal?.addEventListener('click', () => {
-                if (blockIfLobbyLocked()) return;
-                selectedArenaMode = isAutoArena ? 'auto' : 'manual';
-                selectedArenaCount = isAutoArena ? 0 : subRoomsCount;
-                updateArenaModalOptionsUI();
-                modalArenaDivision?.classList.remove('hidden');
-                if (typeof lucide !== 'undefined') lucide.createIcons();
-            });
-
-            btnCloseArenaModal?.addEventListener('click', () => modalArenaDivision?.classList.add('hidden'));
-            btnCancelArenaModal?.addEventListener('click', () => modalArenaDivision?.classList.add('hidden'));
-
-            document.querySelectorAll('.btnArenaOption').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    selectedArenaMode = btn.getAttribute('data-arena-mode');
-                    selectedArenaCount = parseInt(btn.getAttribute('data-arena-count'));
-                    updateArenaModalOptionsUI();
-                });
-            });
-
-            btnApplyArenaDivision?.addEventListener('click', async () => {
-                btnApplyArenaDivision.disabled = true;
-                btnApplyArenaDivision.classList.add('opacity-70');
-
-                try {
-                    const res = await fetch(balanceArenasUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken
-                        },
-                        body: JSON.stringify({
-                            mode: selectedArenaMode,
-                            arenas_count: selectedArenaCount
-                        })
-                    });
-
-                    const json = await res.json();
-                    if (res.ok && json.success) {
-                        modalArenaDivision?.classList.add('hidden');
-                        showToast(json.message, 'success');
-                        await pollParticipants();
-                    } else {
-                        throw new Error(json.message || 'Gagal menerapkan pembagian arena.');
-                    }
-                } catch (err) {
-                    showToast(err.message, 'error');
-                } finally {
-                    btnApplyArenaDivision.disabled = false;
-                    btnApplyArenaDivision.classList.remove('opacity-70');
                 }
             });
 

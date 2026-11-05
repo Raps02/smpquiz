@@ -64,9 +64,8 @@
 
     <header class="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-            <a href="{{ url('/') }}" class="min-w-0 shrink" aria-label="Beranda SMP Islam Parung">
-                <img src="{{ asset('logosmp.png') }}" alt="SMP Islam Parung" class="h-7 w-auto max-w-full dark:hidden sm:h-9">
-                <img src="{{ asset('logosmp-white.png') }}" alt="SMP Islam Parung" class="hidden h-7 w-auto max-w-full dark:block sm:h-9">
+            <a href="{{ url('/') }}" class="min-w-0 shrink" aria-label="Beranda SMP Islam Parung &amp; Universitas Pamulang">
+                @include('partials.brand-logos', ['size' => 'responsive'])
             </a>
             <div class="flex shrink-0 items-center gap-1 sm:gap-2">
                 <button type="button" data-theme-toggle class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Ganti tema">
@@ -113,6 +112,8 @@
 
                     @if ($errors->any())
                         <p class="mb-4 rounded-lg border border-l-4 border-line border-l-danger bg-danger-tint px-3.5 py-2.5 text-sm font-semibold text-danger" role="alert">{{ $errors->first() }}</p>
+                    @elseif (session('success'))
+                        <p class="mb-4 rounded-lg border border-l-4 border-line border-l-school bg-school-tint px-3.5 py-2.5 text-sm font-semibold text-school" role="status">{{ session('success') }}</p>
                     @endif
 
                     <form id="joinForm" action="{{ route('game.join') }}" method="POST" novalidate>
@@ -210,9 +211,10 @@
         <div class="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-14">
             <div class="col-span-2 sm:col-span-1 lg:col-span-4">
                 <a href="{{ $site }}" target="_blank" rel="noopener" class="inline-block" aria-label="Situs resmi SMP Islam Parung (tab baru)">
-                    <img src="{{ asset('logosmp-white.png') }}" alt="SMP Islam Parung" class="h-9 w-auto">
+                    @include('partials.brand-logos', ['size' => 'responsive', 'onDark' => true])
                 </a>
-                <p class="mt-4 text-sm font-semibold text-white">Yayasan Al-Manshuriyah · SMP Islam Parung, Bogor</p>
+                <p class="mt-4 text-sm font-semibold text-white">Kolaborasi SMP Islam Parung &amp; Universitas Pamulang</p>
+                <p class="mt-1 text-sm">Yayasan Al-Manshuriyah · SMP Islam Parung, Bogor</p>
                 <p class="mt-2 max-w-sm text-sm leading-relaxed">Maju dalam prestasi akademik dan nonakademik, lingkungan hijau, rindang, berakhlak dan religius Islami.</p>
             </div>
 

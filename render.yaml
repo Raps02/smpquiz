@@ -44,3 +44,12 @@ services:
         generateValue: true
       - key: SESSION_SECURE_COOKIE
         value: "true"
+      # Email (lupa kata sandi & akun guru baru) lewat API Brevo: paket gratis Render memblokir SMTP.
+      - key: MAIL_MAILER
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: "QuizMaster SMP Islam Parung"

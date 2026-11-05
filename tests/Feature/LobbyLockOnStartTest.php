@@ -71,7 +71,6 @@ class LobbyLockOnStartTest extends TestCase
             ['session.groups.enable_choice', ['group_count' => 2]],
             ['session.groups.move_participant', ['participant_id' => $student->id, 'team' => 2]],
             ['session.groups.reset', []],
-            ['session.arenas.balance', ['count' => 2]],
         ];
 
         foreach ($requests as [$route, $payload]) {

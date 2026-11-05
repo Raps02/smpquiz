@@ -28,6 +28,12 @@ class User extends Authenticatable
         'avatar',
     ];
 
+    /** Email "Lupa kata sandi" berbahasa Indonesia. */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\ResetKataSandi($token));
+    }
+
     /**
      * URL Foto Avatar Pengajar
      */

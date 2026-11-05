@@ -25,8 +25,8 @@
 
     <main class="flex flex-1 items-start justify-center px-4 pb-10 pt-2 sm:items-center sm:px-6">
         <div class="w-full max-w-md">
-            <img src="{{ asset('logosmp.png') }}" alt="SMP Islam Parung" class="mx-auto h-10 w-auto dark:hidden">
-            <img src="{{ asset('logosmp-white.png') }}" alt="SMP Islam Parung" class="mx-auto hidden h-10 w-auto dark:block">
+            @include('partials.brand-logos', ['size' => 'lg', 'center' => true])
+            <p class="mt-2 text-center text-[13px] text-ink-3">Kolaborasi SMP Islam Parung &amp; Universitas Pamulang</p>
 
             <div class="ui-card relative mt-6 p-6 shadow-[0_18px_40px_-24px_rgb(var(--c-shadow)/0.45)] sm:p-8">
                 @yield('content')

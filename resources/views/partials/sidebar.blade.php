@@ -22,9 +22,8 @@
 <aside id="mainSidebar" class="fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 -translate-x-full flex-col border-r border-line bg-sheet transition-transform duration-200 ease-out md:static md:translate-x-0" aria-label="Navigasi panel guru">
 
     <div class="flex items-center justify-between gap-2 px-5 pt-5 pb-4">
-        <a href="{{ route('dashboard') }}" class="rounded-md">
-            <img src="{{ asset('logosmp.png') }}" alt="SMP Islam Parung" class="h-7 w-auto max-w-[170px] object-contain dark:hidden">
-            <img src="{{ asset('logosmp-white.png') }}" alt="SMP Islam Parung" class="hidden h-7 w-auto max-w-[170px] object-contain dark:block">
+        <a href="{{ route('dashboard') }}" class="min-w-0 rounded-md">
+            @include('partials.brand-logos', ['size' => 'sm'])
         </a>
         <button id="btnTutupSidebarMobile" type="button" aria-label="Tutup menu" class="ui-btn ui-btn-ghost ui-btn-icon md:hidden">
             <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>

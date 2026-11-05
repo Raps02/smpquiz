@@ -25,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Transport email "brevo": kirim lewat API HTTPS Brevo (lihat App\Mail\BrevoApiTransport).
+        \Illuminate\Support\Facades\Mail::extend('brevo', fn (array $config) => new \App\Mail\BrevoApiTransport($config['key'] ?? null));
+
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
         }

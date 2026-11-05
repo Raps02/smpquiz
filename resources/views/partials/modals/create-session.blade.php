@@ -19,6 +19,7 @@
         ['key' => 'balapan_matematika', 'name' => 'Balapan Matematika', 'desc' => 'Balapan mobil, tiap jawaban memajukan mobil.', 'img' => 'images/games/banner/balapan_matematika.jpg'],
         ['key' => 'lantai_runtuh', 'name' => 'Lantai Runtuh', 'desc' => 'Berdiri di zona jawaban benar sebelum runtuh.', 'img' => 'images/games/banner/lantai_runtuh.jpg'],
         ['key' => 'tower_jump', 'name' => 'Lompat Menara', 'desc' => 'Lompat ke atas, buka peti soal.', 'img' => 'images/games/banner/tower_jump.jpg'],
+        ['key' => 'pc_3d_lab', 'name' => 'PC 3D Lab', 'desc' => 'Rakit PC 3D, soal sesuai komponen.', 'img' => 'images/games/banner/pc_3d_lab.jpg'],
         ['key' => 'tebak_angka', 'name' => 'Tebak Angka', 'desc' => 'Duel 1 lawan 1 menebak angka.', 'img' => 'images/games/banner/tebak_angka.jpg'],
     ];
     $kelompokGames = [
@@ -273,7 +274,7 @@
         const themeCardsLabirin = document.getElementById('themeCardsLabirin');
 
         const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang', 'balap_perahu', 'benteng_kuis'];
-        const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'block_blast', 'rpg_sekolah', 'balap_lari', 'lantai_runtuh', 'tower_jump', 'ular_tangga', 'balapan_matematika', 'tebak_angka'];
+        const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'block_blast', 'rpg_sekolah', 'balap_lari', 'lantai_runtuh', 'tower_jump', 'ular_tangga', 'balapan_matematika', 'pc_3d_lab', 'tebak_angka'];
 
         function closeModalSesiDirectly() {
             if (!modalSesi) return;

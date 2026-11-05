@@ -39,7 +39,15 @@ Route::get('/', function () {
             $activeParticipant = SessionParticipant::where('game_session_id', $activeSession->id)
                 ->where('id', $participantId)
                 ->first();
-            if (! $activeParticipant) {
+            if (! $activeParticipant || $activeParticipant->finished_at !== null) {
+                // Murid yang sudah selesai tidak ditawari "Lanjut Main" (tidak boleh mengulang dari awal).
+                if ($activeParticipant) {
+                    $finished = (array) session('finished_rooms', []);
+                    $finished[] = (string) $activeSession->room_code;
+                    session(['finished_rooms' => array_values(array_unique(array_slice($finished, -20)))]);
+                }
+                $activeSession = null;
+                $activeParticipant = null;
                 session()->forget(['participant_id', 'room_code', 'student_name', 'avatar', 'player_team', 'arena_id']);
             }
         }
@@ -55,6 +63,12 @@ Route::middleware('guest')->group(function () {
     })->name('login');
 
     Route::post('/masuk', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.post');
+
+    // Lupa kata sandi & buat kata sandi akun baru (tautan dikirim ke email guru)
+    Route::get('/lupa-sandi', [\App\Http\Controllers\PasswordResetController::class, 'showForgot'])->name('password.request');
+    Route::post('/lupa-sandi', [\App\Http\Controllers\PasswordResetController::class, 'sendLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/atur-sandi/{token}', [\App\Http\Controllers\PasswordResetController::class, 'showReset'])->name('password.reset');
+    Route::post('/atur-sandi', [\App\Http\Controllers\PasswordResetController::class, 'reset'])->middleware('throttle:10,1')->name('password.update');
 });
 
 // Pendaftaran mandiri ditutup: alamat lama /daftar diarahkan ke halaman masuk.
@@ -72,6 +86,7 @@ Route::get('/login', function () {
 Route::match(['get', 'post'], '/join', [StudentGameController::class, 'join'])->middleware('throttle:game-join')->name('join');
 Route::match(['get', 'post'], '/game/join', [StudentGameController::class, 'join'])->middleware('throttle:game-join')->name('game.join');
 Route::match(['get', 'post'], '/game/leave/{room_code?}', [StudentGameController::class, 'leaveSession'])->name('game.leave');
+Route::post('/game/{room_code}/finish', [StudentGameController::class, 'finishSession'])->middleware('throttle:game-actions')->name('game.finish');
 Route::get('/game/{room_code}/waiting', [StudentGameController::class, 'waiting'])->name('game.waiting');
 Route::post('/game/{room_code}/register-player', [StudentGameController::class, 'registerPlayer'])->middleware('throttle:game-actions')->name('game.register_player');
 Route::post('/game/{room_code}/choose-group', [StudentGameController::class, 'chooseGroup'])->middleware('throttle:game-actions')->name('game.choose_group');
@@ -144,7 +159,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/session/{room_code}/groups/enable-choice', [SessionController::class, 'enableGroupChoice'])->name('session.groups.enable_choice');
     Route::post('/session/{room_code}/groups/move-participant', [SessionController::class, 'moveParticipantGroup'])->name('session.groups.move_participant');
     Route::post('/session/{room_code}/groups/reset', [SessionController::class, 'resetGroups'])->name('session.groups.reset');
-    Route::post('/session/{room_code}/arenas/balance', [SessionController::class, 'balanceArenas'])->name('session.arenas.balance');
     Route::post('/session/{room_code}/sudden-death/trigger', [SessionController::class, 'triggerSuddenDeath'])->name('session.sudden_death.trigger');
     Route::post('/session/{room_code}/sudden-death/cancel', [SessionController::class, 'cancelSuddenDeath'])->name('session.sudden_death.cancel');
     Route::post('/session/{room_code}/quiz-control', [SessionController::class, 'controlQuiz'])->name('session.quiz_control');
@@ -172,6 +186,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::post('/users/import', [UserController::class, 'import'])->middleware('throttle:10,1')->name('users.import');
+    Route::post('/users/{user}/kirim-email-akun', [UserController::class, 'sendInvite'])->middleware('throttle:10,1')->name('users.send_invite');
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 

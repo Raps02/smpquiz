@@ -70,22 +70,24 @@ class SubRoomSecurityAndTeamLockTest extends TestCase
 
     public function test_auto_arena_on_join_keeps_teacher_settings_and_balances(): void
     {
-        $session = $this->makeGameSession(['status' => 'waiting', 'mode' => 'pvp_kelompok', 'settings' => [
+        // Sesi individu: 8 murid per arena, jadi murid ke-9 membuka arena ke-2.
+        // Setelan lain milik guru (mis. catatan khusus) tidak boleh tertimpa saat murid bergabung.
+        $session = $this->makeGameSession(['status' => 'waiting', 'settings' => [
             'auto_arena' => true,
-            'group_division' => ['is_active' => true, 'mode' => 'random', 'group_count' => 2, 'groups' => []],
+            'teacher_note' => 'jangan dihapus',
         ]]);
-        for ($i = 1; $i <= 12; $i++) {
+        for ($i = 1; $i <= 8; $i++) {
             SessionParticipant::create(['game_session_id' => $session->id, 'student_name' => "Murid {$i}", 'score' => 0, 'arena_id' => 1]);
         }
 
-        $this->postJson("/game/{$session->room_code}/register-player", ['student_name' => 'Murid Ketiga Belas', 'avatar' => 'siswa_putra_1'])
+        $this->postJson("/game/{$session->room_code}/register-player", ['student_name' => 'Murid Kesembilan', 'avatar' => 'siswa_putra_1'])
             ->assertOk();
 
         $fresh = $session->fresh();
         $this->assertTrue((bool) $fresh->settings['sub_rooms_enabled']);
         $this->assertSame(2, (int) $fresh->settings['sub_rooms_count']);
-        $this->assertArrayHasKey('group_division', $fresh->settings);
-        $this->assertSame(2, (int) SessionParticipant::where('student_name', 'Murid Ketiga Belas')->value('arena_id'));
+        $this->assertSame('jangan dihapus', $fresh->settings['teacher_note']);
+        $this->assertSame(2, (int) SessionParticipant::where('student_name', 'Murid Kesembilan')->value('arena_id'));
     }
 
     public function test_shared_world_view_receives_server_arena(): void

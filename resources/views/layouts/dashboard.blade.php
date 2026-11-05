@@ -387,7 +387,9 @@
                     'Pilihan_D', 
                     'Penjelasan_D', 
                     'Kunci_Jawaban', 
-                    'Durasi_Detik'
+                    'Durasi_Detik',
+                    'Komponen_PC',
+                    'Jawab_Klik'
                 ];
 
                 const sampleRows = [
@@ -405,7 +407,9 @@
                         '33',
                         'Kurang tepat. Perhatikan tanda minus pada (-12) dan hasil kali negatifnya.',
                         'A',
-                        20
+                        20,
+                        '',
+                        ''
                     ],
                     [
                         2,
@@ -420,7 +424,9 @@
                         'Hukum Pascal',
                         'Belum tepat. Hukum Pascal berkaitan dengan tekanan zat cair di ruang tertutup.',
                         'A',
-                        20
+                        20,
+                        '',
+                        ''
                     ],
                     [
                         3,
@@ -435,7 +441,44 @@
                         'Ginjal',
                         'Kurang tepat. Ginjal berfungsi menyaring darah dan memproduksi urine.',
                         'B',
-                        20
+                        20,
+                        '',
+                        ''
+                    ],
+                    // Contoh soal untuk game PC 3D Lab (kolom Komponen_PC & Jawab_Klik opsional)
+                    [
+                        4,
+                        'Bahan yang dioleskan di antara CPU dan cooler agar panas berpindah dengan baik adalah...',
+                        '',
+                        'Thermal paste',
+                        'Tepat! Thermal paste mengisi celah mikroskopis antara CPU dan pelat cooler.',
+                        'Lem tembak',
+                        'Kurang tepat. Lem tidak menghantarkan panas dan bisa merusak komponen.',
+                        'Oli mesin',
+                        'Kurang tepat. Oli bukan penghantar panas untuk komponen elektronik.',
+                        'Air',
+                        'Kurang tepat. Air dapat menyebabkan korsleting.',
+                        'A',
+                        20,
+                        'CPU Cooler',
+                        'Tidak'
+                    ],
+                    [
+                        5,
+                        'Komponen yang berfungsi sebagai "otak" komputer adalah...',
+                        '',
+                        'CPU (Prosesor)',
+                        'Tepat! CPU menjalankan instruksi program dan melakukan perhitungan.',
+                        'RAM',
+                        'Kurang tepat. RAM adalah memori kerja sementara.',
+                        'PSU',
+                        'Kurang tepat. PSU menyediakan daya listrik.',
+                        'VGA',
+                        'Kurang tepat. VGA memproses tampilan grafis.',
+                        'A',
+                        20,
+                        'CPU',
+                        'Ya'
                     ]
                 ];
 
@@ -453,7 +496,9 @@
                     { wch: 20 },
                     { wch: 35 },
                     { wch: 15 },
-                    { wch: 14 }
+                    { wch: 14 },
+                    { wch: 16 },
+                    { wch: 12 }
                 ];
 
                 const wb = XLSX.utils.book_new();
@@ -575,11 +620,22 @@
                     opsiD: -1, expD: -1,
                     kunci: -1,
                     durasi: -1,
-                    penjelasanUmum: -1
+                    penjelasanUmum: -1,
+                    komponen: -1,
+                    klik: -1
                 };
 
                 if (isHeaderPresent && headerRow.length > 0) {
                     headerRow.forEach((h, idx) => {
+                        // Kolom opsional game PC 3D Lab (dicek lebih dulu agar tidak tertukar dengan kolom lain)
+                        if (/^(komponenpc|komponen|pckomponen|component|pccomponent)$/.test(h)) {
+                            colMap.komponen = idx;
+                            return;
+                        }
+                        if (/^(jawabklik|klik|klik3d|modeklik|jawabdenganklik)$/.test(h)) {
+                            colMap.klik = idx;
+                            return;
+                        }
                         if (/^(soal|pertanyaan|tanya|question|soalkuis|isi)$/.test(h) || (h.includes('soal') && !h.includes('nomor') && !h.includes('kuis'))) {
                             if (colMap.pertanyaan === -1) colMap.pertanyaan = idx;
                         } else if (/^(gambar|gambarurl|linkgambar|foto|image|imageurl|img)$/.test(h)) {
@@ -675,6 +731,28 @@
                     return 'A'; // Default aman
                 }
 
+                // Komponen PC 3D Lab: terima nama umum (CPU, Prosesor, VGA, Kartu Grafis, Power Supply, ...)
+                function normalizePcComponent(raw) {
+                    const v = String(raw || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    if (!v) return '';
+                    const aliases = {
+                        mobo: ['mobo', 'motherboard', 'papaninduk', 'mainboard'],
+                        cpu: ['cpu', 'prosesor', 'processor', 'cpuprosesor'],
+                        cooler: ['cooler', 'cpucooler', 'heatsink', 'pendingin', 'pendinginprosesor'],
+                        ram: ['ram', 'memori', 'memory', 'ramddr'],
+                        m2: ['m2', 'ssd', 'ssdm2', 'nvme', 'ssdnvme', 'penyimpanan', 'storage'],
+                        gpu: ['gpu', 'vga', 'kartugrafis', 'vgakartugrafis', 'graphicscard'],
+                        psu: ['psu', 'powersupply', 'catudaya', 'psupowersupply'],
+                        fan: ['fan', 'kipas', 'kipascasing', 'casefan'],
+                        panel: ['panel', 'panelsamping', 'panelsampingpenutup', 'casing'],
+                        post: ['post', 'bios', 'menyalakanpc', 'penutupmenyalakanpcpost']
+                    };
+                    for (const [key, list] of Object.entries(aliases)) {
+                        if (list.includes(v)) return key;
+                    }
+                    return '';
+                }
+
                 // Bersihkan teks pilihan dari awalan "A. " atau "A) "
                 function cleanOptionText(text) {
                     if (!text) return '';
@@ -716,12 +794,18 @@
                                  (key === 'D' ? (generalExp || 'Tepat sekali! Pilihan jawaban ini benar.') : 'Kurang tepat. Periksa konsep materi kembali.');
 
                     const rowImage = (colMap.gambar !== -1 && row[colMap.gambar]) ? String(row[colMap.gambar]).trim() : '';
+                    const rowKomponen = colMap.komponen !== -1 ? normalizePcComponent(row[colMap.komponen]) : '';
+                    const rowKlik = colMap.klik !== -1
+                        && /^(ya|y|yes|1|true|klik|benar)$/i.test(String(row[colMap.klik] || '').trim())
+                        && rowKomponen !== '' && rowKomponen !== 'post';
 
                     globalParsedQuestions.push({
                         nomor: globalParsedQuestions.length + 1,
                         pertanyaan: qText,
                         gambar: rowImage,
                         durasi: duration,
+                        komponen: rowKomponen,
+                        jawab_klik: rowKlik,
                         pilihan: [
                             { kode: 'A', teks: rawOptA || 'Pilihan A', benar: key === 'A', penjelasan: expA },
                             { kode: 'B', teks: rawOptB || 'Pilihan B', benar: key === 'B', penjelasan: expB },

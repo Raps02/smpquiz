@@ -53,6 +53,7 @@ class StudentGameController extends Controller
         'lantai_runtuh' => 'Lantai Runtuh Royale', 'lantai-runtuh' => 'Lantai Runtuh Royale', 'quiz_royale' => 'Lantai Runtuh Royale',
         'tower_jump' => 'Lompat Cerdas Tower', 'tower-jump' => 'Lompat Cerdas Tower', 'lompat_cerdas' => 'Lompat Cerdas Tower',
         'block_blast' => 'Block Blast', 'block-blast' => 'Block Blast',
+        'pc_3d_lab' => 'PC 3D Lab', 'pc-3d-lab' => 'PC 3D Lab',
         'ular_tangga' => 'Ular Tangga', 'ular-tangga' => 'Ular Tangga', 'snakes_and_ladders' => 'Ular Tangga', 'snakes-and-ladders' => 'Ular Tangga',
         'rpg_sekolah' => 'Petualangan Sekolah RPG', 'rpg-sekolah' => 'Petualangan Sekolah RPG', 'school_rpg' => 'Petualangan Sekolah RPG', 'school-rpg' => 'Petualangan Sekolah RPG', 'petualangan_sekolah' => 'Petualangan Sekolah RPG',
         'tebak_angka' => 'Tebak Angka', 'tebak-angka' => 'Tebak Angka', 'guess_quiz' => 'Tebak Angka', 'guess-quiz' => 'Tebak Angka',
@@ -92,6 +93,12 @@ class StudentGameController extends Controller
                 ->withErrors(['pin' => 'Sesi kuis ini sudah selesai.']);
         }
 
+        if ($this->hasFinishedRoom($session)) {
+            return redirect('/')
+                ->withInput(['pin' => $cleanPin])
+                ->withErrors(['pin' => self::FINISHED_MESSAGE]);
+        }
+
         $participantId = session('participant_id');
         $isExistingParticipant = $participantId && SessionParticipant::where('game_session_id', $session->id)->where('id', $participantId)->exists();
 
@@ -112,6 +119,84 @@ class StudentGameController extends Controller
      * Keluar dari sesi kuis/game secara bersih (menghapus sesi peserta di browser
      * agar tombol Back browser tidak otomatis me-login ulang murid ke dalam game).
      */
+    /**
+     * Contoh soal bertanda komponen untuk pratinjau PC 3D Lab: 1 soal pilihan ganda (RAM)
+     * dan 2 soal klik komponen 3D, agar guru bisa mencoba kedua cara menjawab.
+     */
+    private static function pcLabDemoQuestions(): array
+    {
+        $make = fn (string $q, array $opts, string $key, bool $click, string $why) => [
+            'pertanyaan' => $q,
+            'pilihan' => array_map(fn ($t, $i) => ['kode' => chr(65 + $i), 'teks' => $t, 'benar' => $i === 0], $opts, array_keys($opts)),
+            'jawaban' => 0,
+            'pembahasan' => $why,
+            'komponen' => $key,
+            'jawab_klik' => $click,
+        ];
+
+        return [
+            $make('Dua keping RAM identik yang dipasang bersama akan bekerja dalam mode...', ['Dual channel', 'Single channel', 'RAID', 'Overclock'], 'ram', false,
+                'Dua keping RAM identik di slot yang tepat bekerja dalam mode dual channel sehingga lebih cepat.'),
+            $make('Klik komponen yang berfungsi sebagai "otak" komputer.', ['CPU (Prosesor)', 'RAM', 'PSU', 'VGA'], 'cpu', true,
+                'CPU menjalankan instruksi program dan melakukan perhitungan.'),
+            $make('Klik komponen yang mengubah listrik AC dari stop kontak menjadi listrik DC.', ['PSU (Power Supply)', 'Motherboard', 'Kipas', 'SSD'], 'psu', true,
+                'PSU mengubah listrik AC menjadi DC (+12V, +5V, +3.3V) untuk semua komponen.'),
+        ];
+    }
+
+    public const FINISHED_MESSAGE = 'Kamu sudah menyelesaikan kuis ini. Nilaimu sudah tersimpan untuk guru.';
+
+    /**
+     * Murid menekan "Selesai": tandai selesai di server, lalu keluar dari ruangan.
+     * Setelah ini PIN yang sama tidak bisa dipakai lagi untuk mengulang dari awal.
+     */
+    public function finishSession(Request $request, string $roomCode): RedirectResponse
+    {
+        $session = GameSession::where('room_code', $roomCode)->first();
+        $participantId = session('participant_id');
+
+        if ($session && $participantId) {
+            $participant = SessionParticipant::where('game_session_id', $session->id)->find($participantId);
+            if ($participant) {
+                $this->markParticipantFinished($participant);
+            }
+        }
+
+        $finishedRooms = (array) $request->session()->get('finished_rooms', []);
+        $finishedRooms[] = (string) $roomCode;
+        $request->session()->put('finished_rooms', array_values(array_unique(array_slice($finishedRooms, -20))));
+        $request->session()->forget(['participant_id', 'room_code', 'student_name', 'avatar', 'player_team', 'arena_id']);
+        $request->session()->put('left_game_guard', true);
+        $request->session()->put('left_room_code', (string) $roomCode);
+
+        return redirect()->route('landing')->with('success', 'Terima kasih! Nilaimu sudah tersimpan untuk guru.');
+    }
+
+    private function markParticipantFinished(SessionParticipant $participant): void
+    {
+        if ($participant->finished_at === null) {
+            $participant->forceFill(['finished_at' => now()])->save();
+        }
+    }
+
+    /**
+     * Browser ini sudah menyelesaikan ruangan tersebut: lewat tombol Selesai (dicatat di sesi browser)
+     * atau peserta yang tersimpan di sesi browser sudah ditandai selesai di server.
+     */
+    private function hasFinishedRoom(GameSession $session): bool
+    {
+        if (in_array((string) $session->room_code, (array) session('finished_rooms', []), true)) {
+            return true;
+        }
+
+        $participantId = session('participant_id');
+
+        return $participantId && SessionParticipant::where('game_session_id', $session->id)
+            ->whereKey($participantId)
+            ->whereNotNull('finished_at')
+            ->exists();
+    }
+
     public function leaveSession(Request $request, ?string $roomCode = null): RedirectResponse
     {
         $targetRoom = $roomCode ?: session('room_code') ?: 'DEMO99';
@@ -180,6 +265,10 @@ class StudentGameController extends Controller
                 'status' => 'waiting',
                 'is_locked' => false,
             ]);
+        }
+
+        if (! Auth::check() && $session->exists && $this->hasFinishedRoom($session)) {
+            return redirect()->route('landing')->withErrors(['pin' => self::FINISHED_MESSAGE]);
         }
 
         $participantId = session('participant_id');
@@ -258,6 +347,9 @@ class StudentGameController extends Controller
 
             // Hanya izinkan reconnect jika sesi browser saat ini memang milik partisipan tersebut
             if ($currentSessionParticipantId && (int) $currentSessionParticipantId === (int) $existingParticipant->id) {
+                if ($existingParticipant->finished_at !== null) {
+                    return response()->json(['success' => false, 'message' => self::FINISHED_MESSAGE], 422);
+                }
                 if (! empty($validated['avatar'])) {
                     $existingParticipant->update(['avatar' => $validated['avatar']]);
                 }
@@ -325,11 +417,12 @@ class StudentGameController extends Controller
         $participant = DB::transaction(function () use ($session, $validated, $teamNumber) {
             $locked = GameSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
             $settings = $locked->settings ?? [];
-            $isAutoArena = (bool) ($settings['auto_arena'] ?? true);
             $subRoomsEnabled = (bool) ($settings['sub_rooms_enabled'] ?? false);
-            $subRoomsCount = max(1, min(4, (int) ($settings['sub_rooms_count'] ?? 1)));
+            $subRoomsCount = max(1, min(SessionController::MAX_ARENAS, (int) ($settings['sub_rooms_count'] ?? 1)));
+            $isGroupGame = SessionController::isGroupGameSession($locked);
 
-            if ($isAutoArena) {
+            // Game kelompok: arena ditentukan per kelompok saat kelompok dibagi / kuis dimulai.
+            if (! $isGroupGame) {
                 $currentCount = SessionParticipant::where('game_session_id', $locked->id)->count();
                 $autoArenas = SessionController::calculateAutoArenasCount($currentCount + 1);
                 if ($autoArenas > 1) {
@@ -345,7 +438,7 @@ class StudentGameController extends Controller
             }
 
             $arenaId = 1;
-            if ($subRoomsEnabled && $subRoomsCount > 1) {
+            if ($subRoomsEnabled && $subRoomsCount > 1 && ! $isGroupGame) {
                 $arenaCounts = [];
                 for ($a = 1; $a <= $subRoomsCount; $a++) {
                     $arenaCounts[$a] = SessionParticipant::where('game_session_id', $locked->id)->where('arena_id', $a)->count();
@@ -578,6 +671,10 @@ class StudentGameController extends Controller
             ]);
         }
 
+        if (! Auth::check() && $session->exists && $this->hasFinishedRoom($session)) {
+            return redirect('/')->withErrors(['pin' => self::FINISHED_MESSAGE]);
+        }
+
         $participantId = session('participant_id');
         $participant = null;
         if ($participantId && $session->exists) {
@@ -674,7 +771,7 @@ class StudentGameController extends Controller
             // Sub-Room untuk game kelompok realtime: murid → channel arenanya sendiri;
             // guru → layar bertab (satu tab = satu arena) atau satu arena via ?arena=N.
             $settingsNow = $session->settings ?? [];
-            $arenaCount = max(1, min(4, (int) ($settingsNow['sub_rooms_count'] ?? 1)));
+            $arenaCount = max(1, min(SessionController::MAX_ARENAS, (int) ($settingsNow['sub_rooms_count'] ?? 1)));
             $subRoomsActive = $session->exists && ! empty($settingsNow['sub_rooms_enabled']) && $arenaCount > 1;
             $viewArena = $isHost ? $request->integer('arena', 0) : $playerArena;
             $arenaChannelSuffix = ($subRoomsActive && $viewArena >= 1 && $viewArena <= $arenaCount) ? '.a'.$viewArena : '';
@@ -853,6 +950,18 @@ class StudentGameController extends Controller
                     'playerName' => $playerName,
                     'player' => (object) ['team' => $playerTeam],
                     'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'pc_3d_lab' || $gameKey === 'pc-3d-lab') {
+                // Soal guru lengkap (dengan penanda komponen) dikirim seperti game individu lain; nilai dihitung server.
+                return view('game.pc-3d-lab', [
+                    'room' => $room,
+                    'questions' => $questionsForView,
+                    'playerName' => $playerName,
+                    'participant' => $participant,
+                    'isHost' => $isHost,
+                    'isDemo' => false,
                 ]);
             }
 
@@ -1099,6 +1208,17 @@ class StudentGameController extends Controller
                     'isHost' => true,
                 ]);
 
+            case 'pc_3d_lab':
+            case 'pc-3d-lab':
+                return view('game.pc-3d-lab', [
+                    'room' => $dummyRoom,
+                    'questions' => self::pcLabDemoQuestions(),
+                    'playerName' => $playerName,
+                    'participant' => null,
+                    'isHost' => true,
+                    'isDemo' => true,
+                ]);
+
             case 'balapan_matematika':
             case 'balapan-matematika':
             case 'math_race':
@@ -1208,7 +1328,7 @@ class StudentGameController extends Controller
         $students = is_array($request->input('students')) ? array_slice($request->input('students'), 0, 200) : [];
         $game = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string) $request->input('game', 'kelompok')) ?: 'kelompok';
         $maxQuestionsCount = max(1, count($this->resolveQuestions($session)));
-        $arena = min(4, max(0, (int) $request->input('arena', 0)));
+        $arena = min(SessionController::MAX_ARENAS, max(0, (int) $request->input('arena', 0)));
 
         DB::transaction(function () use ($session, $teams, $students, $game, $isHost, $maxQuestionsCount, $arena) {
             $lockedSession = GameSession::where('id', $session->id)->lockForUpdate()->first();
@@ -1376,6 +1496,8 @@ class StudentGameController extends Controller
             'hint' => $petunjuk,
             'pembahasan' => $pembahasan,
             'explanation' => $pembahasan,
+            'komponen' => \App\Models\Question::normalizePcTag($q['komponen'] ?? null, $q['jawab_klik'] ?? false)[0],
+            'jawab_klik' => \App\Models\Question::normalizePcTag($q['komponen'] ?? null, $q['jawab_klik'] ?? false)[1],
         ];
     }
 
@@ -1448,6 +1570,9 @@ class StudentGameController extends Controller
                     'hint' => 'Pilih jawaban yang paling tepat.',
                     'pembahasan' => $q->explanation ?? 'Jawaban yang tepat adalah opsi '.$q->correct_answer,
                     'explanation' => $q->explanation ?? 'Jawaban yang tepat adalah opsi '.$q->correct_answer,
+                    // PC 3D Lab: komponen yang dibahas & mode jawab klik 3D
+                    'komponen' => $q->pc_component,
+                    'jawab_klik' => (bool) $q->pc_click,
                 ];
             })->toArray();
         }
@@ -1887,6 +2012,13 @@ class StudentGameController extends Controller
         $raceFinishMs = null;
         if ($isRace && $participant) {
             $raceFinishMs = $this->recordRaceFinish($session, $participant->fresh(), count($resolvedQuestions));
+        }
+
+        // Format game: semua soal sudah dijawab = murid selesai (tidak bisa masuk lagi & mengulang).
+        // Kuis layar bersama tidak, karena tempo & hasil akhirnya dikendalikan guru.
+        if (($session->session_type ?? 'kuis') === 'game' && $participant && count($resolvedQuestions) > 0
+            && count(self::answeredQuestions($participant->fresh())) >= count($resolvedQuestions)) {
+            $this->markParticipantFinished($participant->fresh());
         }
 
         $sortedList = $session->participants()->orderByDesc('score')->orderBy('total_time')->get(['id', 'score', 'total_time', 'arena_id']);

@@ -19,7 +19,8 @@
   <script>
     // Modal hasil belajar memakai Tailwind; preflight (reset CSS) dimatikan agar tombol & judul game
     // tidak kehilangan gayanya. Konfigurasi CDN harus diisi SETELAH skrip Tailwind dimuat.
-    tailwind.config = { corePlugins: { preflight: false } };
+    // Warna brand dipakai tombol "Selesai" di modal hasil.
+    tailwind.config = { corePlugins: { preflight: false }, theme: { extend: { colors: { brand: { emerald: '#10b981', emeraldHover: '#059669' } } } } };
   </script>
   <link rel="stylesheet" href="{{ $assetBase }}css/style.css?v={{ $assetVersion }}">
   <style>

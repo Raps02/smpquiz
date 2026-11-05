@@ -37,6 +37,12 @@ return [
 
     'mailers' => [
 
+        // Brevo lewat API HTTPS (Render paket gratis memblokir port SMTP).
+        'brevo' => [
+            'transport' => 'brevo',
+            'key' => env('BREVO_API_KEY'),
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),

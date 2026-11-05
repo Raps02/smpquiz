@@ -33,7 +33,7 @@ class GameSessionFinished implements ShouldBroadcastNow
         $channels = [];
         foreach (['game', 'mv', 'game-room', 'tug-of-war'] as $prefix) {
             $channels[] = new PresenceChannel($prefix.'.'.$this->roomCode);
-            for ($arena = 1; $arena <= 4; $arena++) {
+            for ($arena = 1; $arena <= \App\Http\Controllers\SessionController::MAX_ARENAS; $arena++) {
                 $channels[] = new PresenceChannel($prefix.'.'.$this->roomCode.'.a'.$arena);
             }
         }

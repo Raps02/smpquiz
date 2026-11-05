@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\PasswordResetController;
 use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\Subject;
@@ -97,7 +98,8 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'role' => ['required', 'string', 'in:guru,admin'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            // Opsional: kosong = guru membuat kata sandi sendiri lewat tautan di email.
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'subject_ids' => ['nullable', 'array'],
             'subject_ids.*' => ['exists:subjects,id'],
         ]);
@@ -106,7 +108,8 @@ class UserController extends Controller
             'name' => trim($validated['name']),
             'email' => strtolower(trim($validated['email'])),
             'role' => $validated['role'],
-            'password' => Hash::make($validated['password']),
+            // Tanpa kata sandi dari admin: kata sandi acak yang tidak diketahui siapa pun sampai guru membuatnya.
+            'password' => Hash::make(! empty($validated['password']) ? $validated['password'] : Str::password(32)),
         ]);
 
         // Kata sandi dibuat admin, jadi pemilik akun wajib menggantinya saat pertama masuk.
@@ -122,9 +125,13 @@ class UserController extends Controller
         }
 
         $roleText = $user->role === 'admin' ? 'Administrator' : 'Pengajar';
+        $emailed = PasswordResetController::sendAccountInvite($user);
+        $emailNote = $emailed
+            ? " Tautan buat kata sandi sudah dikirim ke {$user->email}."
+            : ' Email belum terkirim (periksa pengaturan email), gunakan "Kirim ulang email akun" atau beri kata sandi sementara.';
 
         return redirect()->route('admin.users.index')
-            ->with('success', "Akun {$roleText} baru \"{$user->name}\" berhasil dibuat!");
+            ->with($emailed ? 'success' : 'error', "Akun {$roleText} baru \"{$user->name}\" berhasil dibuat.".$emailNote);
     }
 
     /** Batas baris per sekali impor agar permintaan tetap ringan. */
@@ -220,8 +227,9 @@ class UserController extends Controller
             $generated = $password === '';
             $plainPassword = $generated ? Str::password(10, symbols: false) : $password;
 
-            DB::transaction(function () use ($name, $email, $plainPassword, $subjectIds) {
-                $user = User::create([
+            $newUser = null;
+            DB::transaction(function () use ($name, $email, $plainPassword, $subjectIds, &$newUser) {
+                $user = $newUser = User::create([
                     'name' => $name,
                     'email' => $email,
                     'role' => 'guru',
@@ -240,10 +248,14 @@ class UserController extends Controller
                 'email' => $email,
                 // Kata sandi hanya dikembalikan bila dibuat otomatis, agar admin bisa membagikannya.
                 'password' => $generated ? $plainPassword : null,
+                // Tautan "Buat kata sandi" dikirim ke email guru.
+                'emailed' => $newUser ? PasswordResetController::sendAccountInvite($newUser) : false,
             ];
         }
 
-        $message = count($created).' akun guru dibuat'.(count($failed) ? ', '.count($failed).' baris dilewati.' : '.');
+        $emailedCount = count(array_filter(array_column($created, 'emailed')));
+        $message = count($created).' akun guru dibuat'.(count($failed) ? ', '.count($failed).' baris dilewati' : '')
+            .($created ? ". Email akun terkirim ke {$emailedCount} dari ".count($created).' guru.' : '.');
 
         return response()->json([
             'success' => true,
@@ -251,6 +263,19 @@ class UserController extends Controller
             'created' => $created,
             'failed' => $failed,
         ]);
+    }
+
+    /**
+     * Kirim ulang email berisi tautan buat kata sandi (mis. tautan lama kedaluwarsa / email tidak sampai).
+     */
+    public function sendInvite(User $user): RedirectResponse
+    {
+        $ok = PasswordResetController::sendAccountInvite($user);
+
+        return redirect()->route('admin.users.index')->with(
+            $ok ? 'success' : 'error',
+            $ok ? "Tautan buat kata sandi dikirim ulang ke {$user->email}." : 'Email belum terkirim. Periksa pengaturan email (BREVO_API_KEY & pengirim terverifikasi).'
+        );
     }
 
     /**

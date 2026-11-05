@@ -232,7 +232,9 @@
 
         function renderResult() {
             const { created, failed } = lastResult;
-            $('teacherImportResultSummary').textContent = `${created.length} akun guru dibuat` + (failed.length ? `, ${failed.length} baris dilewati.` : '.');
+            const emailed = created.filter(c => c.emailed).length;
+            $('teacherImportResultSummary').textContent = `${created.length} akun guru dibuat` + (failed.length ? `, ${failed.length} baris dilewati` : '')
+                + (created.length ? `. Tautan buat kata sandi terkirim ke email ${emailed} dari ${created.length} guru.` : '.');
             $('teacherImportPasswordNotice').classList.toggle('hidden', !created.some(c => c.password));
             $('teacherImportFailedWrap').classList.toggle('hidden', failed.length === 0);
             $('teacherImportFailed').innerHTML = failed.map(f => `

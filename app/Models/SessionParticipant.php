@@ -32,6 +32,7 @@ class SessionParticipant extends Model implements AuthenticatableContract
         'answers' => 'array',
         // Waktu finis Balapan Matematika (ms sejak aba-aba GO), hanya diisi server.
         'race_finish_ms' => 'integer',
+        'finished_at' => 'datetime',
     ];
 
     public function getNameAttribute(): ?string

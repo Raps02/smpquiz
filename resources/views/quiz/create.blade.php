@@ -191,6 +191,28 @@
                     </div>
                 @endforeach
             </fieldset>
+
+            <!-- Penanda untuk game PC 3D Lab (opsional) -->
+            <div class="rounded-lg border border-line p-3">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div class="min-w-0 flex-1">
+                        <label for="pcComponentSelect" class="ui-label">Komponen PC <span class="font-normal text-ink-3">(opsional, untuk game PC 3D Lab)</span></label>
+                        <div class="select-dropdown-wrapper">
+                            <select id="pcComponentSelect" class="ui-select min-h-[36px] py-1.5 text-[13px]">
+                                <option value="">Tidak terkait komponen</option>
+                                @foreach(App\Models\Question::PC_COMPONENTS as $pcKey => $pcLabel)
+                                    <option value="{{ $pcKey }}">{{ $pcLabel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <label class="flex shrink-0 cursor-pointer items-center gap-2 text-[13px] text-ink-2 sm:pb-2">
+                        <input type="checkbox" id="pcClickInput" class="h-4 w-4 accent-[rgb(var(--c-green))]">
+                        Jawab dengan klik komponen 3D
+                    </label>
+                </div>
+                <p id="pcComponentHint" class="ui-hint mt-2">Soal muncul saat komponen ini dipasang di game PC 3D Lab.</p>
+            </div>
         </section>
 
         <!-- Pratinjau layar HP siswa -->
@@ -232,6 +254,8 @@
 @push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', () => {
+        const PC_COMPONENT_LABELS = @json(App\Models\Question::PC_COMPONENTS);
+
         // Data State Array Soal
         @if(isset($quiz) && $quiz->questions->isNotEmpty())
         let questionsData = {!! json_encode($quiz->questions->map(function ($q, $idx) {
@@ -259,6 +283,8 @@
                 'durasi' => $q->duration ?? 20,
                 'kunci' => $q->correct_answer ?? 'A',
                 'pilihan' => $normalizedOptions,
+                'komponen' => $q->pc_component ?? '',
+                'jawab_klik' => (bool) $q->pc_click,
             ];
         })->values()) !!};
         @else
@@ -269,6 +295,8 @@
                 gambar: "",
                 durasi: 20,
                 kunci: "A",
+                komponen: "",
+                jawab_klik: false,
                 pilihan: [
                     { kode: 'A', teks: '', penjelasan: '' },
                     { kode: 'B', teks: '', penjelasan: '' },
@@ -307,6 +335,31 @@
         const optD = document.getElementById('optionD');
         const expD = document.getElementById('explanationD');
         const radioKeys = document.querySelectorAll('input[name="correct_answer"]');
+        const pcComponentSelect = document.getElementById('pcComponentSelect');
+        const pcClickInput = document.getElementById('pcClickInput');
+        const pcComponentHint = document.getElementById('pcComponentHint');
+
+        // Mode klik hanya untuk komponen yang bisa diklik (bukan soal penutup POST).
+        function syncPcControls() {
+            if (!pcComponentSelect || !pcClickInput) return;
+            const comp = pcComponentSelect.value;
+            const clickable = comp !== '' && comp !== 'post';
+            pcClickInput.disabled = !clickable;
+            if (!clickable) pcClickInput.checked = false;
+            pcClickInput.closest('label')?.classList.toggle('opacity-50', !clickable);
+            const name = pcComponentSelect.options[pcComponentSelect.selectedIndex]?.text || '';
+            if (pcComponentHint) {
+                pcComponentHint.textContent = comp === ''
+                    ? 'Di game PC 3D Lab, soal ini ditanyakan setelah PC selesai dirakit.'
+                    : (pcClickInput.checked
+                        ? `Siswa menjawab dengan mengklik ${name} pada model 3D setelah PC dirakit. Pilihan A–D tetap dipakai di game lain, jadi isi kuncinya dengan ${name}.`
+                        : (comp === 'post'
+                            ? 'Ditanyakan saat PC selesai dirakit dan dinyalakan.'
+                            : `Ditanyakan saat ${name} dipasang di game PC 3D Lab.`));
+            }
+        }
+        pcComponentSelect?.addEventListener('change', () => { syncPcControls(); saveCurrentFormState(); renderSummaryTable(); });
+        pcClickInput?.addEventListener('change', () => { syncPcControls(); saveCurrentFormState(); renderSummaryTable(); });
 
         // Elemen Mockup Preview Ponsel
         const prevQText = document.getElementById('previewQuestionText');
@@ -351,6 +404,7 @@
                         <td class="max-w-[280px] px-3 py-2.5">
                             <div class="line-clamp-2 text-ink ${isCurrent ? 'font-semibold' : ''}">${escapeHtml(q.pertanyaan || '-')}</div>
                             ${hasImage ? '<div class="mt-0.5 text-xs text-ink-3">Ada gambar</div>' : ''}
+                            ${q.komponen ? `<div class="mt-0.5 text-xs text-school">PC 3D Lab: ${escapeHtml(PC_COMPONENT_LABELS[q.komponen] || q.komponen)}${q.jawab_klik ? ' · klik 3D' : ''}</div>` : ''}
                         </td>
                         ${['A', 'B', 'C', 'D'].map(code => `<td class="max-w-[130px] truncate px-3 py-2.5 ${q.kunci === code ? 'font-semibold text-school' : ''}">${escapeHtml(getOptText(code))}</td>`).join('')}
                         <td class="px-3 py-2.5 text-center font-semibold text-school">${escapeHtml(q.kunci)}</td>
@@ -482,6 +536,8 @@
                 gambar: currentImage,
                 durasi: parseInt(timerSelect.value, 10) || 20,
                 kunci: checkedKey,
+                komponen: pcComponentSelect ? pcComponentSelect.value : '',
+                jawab_klik: pcClickInput ? pcClickInput.checked : false,
                 pilihan: [
                     { kode: 'A', teks: optA.value.trim(), penjelasan: expA.value.trim() },
                     { kode: 'B', teks: optB.value.trim(), penjelasan: expB.value.trim() },
@@ -532,6 +588,10 @@
             radioKeys.forEach(r => {
                 r.checked = (r.value === data.kunci);
             });
+
+            if (pcComponentSelect) pcComponentSelect.value = data.komponen || '';
+            if (pcClickInput) pcClickInput.checked = Boolean(data.jawab_klik);
+            syncPcControls();
 
             syncToPreview();
         }
@@ -670,6 +730,8 @@
                 gambar: '',
                 durasi: parseInt(timerSelect.value, 10) || 20,
                 kunci: 'A',
+                komponen: '',
+                jawab_klik: false,
                 pilihan: [
                     { kode: 'A', teks: '', penjelasan: '' },
                     { kode: 'B', teks: '', penjelasan: '' },
@@ -713,6 +775,8 @@
                         gambar: q.gambar || q.image || '',
                         durasi: 20,
                         kunci: correctOpt ? correctOpt.kode : 'A',
+                        komponen: q.komponen || '',
+                        jawab_klik: Boolean(q.jawab_klik),
                         pilihan: q.pilihan.map(p => ({
                             kode: p.kode,
                             teks: p.teks,
@@ -741,6 +805,8 @@
                         gambar: q.gambar || q.image || '',
                         durasi: q.durasi || 20,
                         kunci: correctOpt ? correctOpt.kode : 'A',
+                        komponen: q.komponen || '',
+                        jawab_klik: Boolean(q.jawab_klik),
                         pilihan: q.pilihan.map(p => ({
                             kode: p.kode,
                             teks: p.teks,
@@ -781,6 +847,8 @@
                             gambar: q.gambar || q.image || '',
                             durasi: q.durasi || 20,
                             kunci: correctOpt ? correctOpt.kode : 'A',
+                            komponen: q.komponen || '',
+                            jawab_klik: Boolean(q.jawab_klik),
                             pilihan: q.pilihan.map(p => ({
                                 kode: p.kode,
                                 teks: p.teks,

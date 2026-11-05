@@ -34,7 +34,7 @@
     </form>
 
     <div class="mt-6 space-y-1.5 border-t border-line pt-5 text-center text-sm text-ink-2">
-        <p><span class="font-semibold text-ink">Lupa kata sandi?</span> Hubungi admin sekolah untuk mengatur ulang.</p>
+        <p><a href="{{ route('password.request') }}" class="font-semibold text-school hover:underline">Lupa kata sandi?</a> Kami kirim tautan ke email Anda.</p>
         <p class="text-[13px] text-ink-3">Akun guru dibuat oleh admin sekolah.</p>
     </div>
 @endsection

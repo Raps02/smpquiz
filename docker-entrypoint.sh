@@ -13,7 +13,7 @@ sed -i "s/<VirtualHost \*:[0-9]*>/<VirtualHost *:${TARGET_PORT}>/" /etc/apache2/
 
 # 2. Teruskan environment variables ke worker process Apache
 echo "==> [Apache] Sinkronisasi environment variables..."
-env | grep -E '^(APP_|DB_|DATABASE_|SESSION_|CACHE_|QUEUE_|PORT|LOG_|REVERB_|PUSHER_)' >> /etc/apache2/envvars 2>/dev/null || true
+env | grep -E '^(APP_|DB_|DATABASE_|SESSION_|CACHE_|QUEUE_|PORT|LOG_|REVERB_|PUSHER_|MAIL_|BREVO_)' >> /etc/apache2/envvars 2>/dev/null || true
 
 # 3. Validasi & Auto-generate APP_KEY jika belum diset di Render Dashboard
 if [ -z "$APP_KEY" ]; then

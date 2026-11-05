@@ -275,92 +275,44 @@ class SubRoomFeaturesTest extends TestCase
             ]);
         }
 
-        // 25 murid seharusnya otomatis direkomendasikan dan dibagi ke 3 arena (23-32 murid -> 3 arena)
-        $response = $this->actingAs($this->teacher)->postJson(
-            route('session.arenas.balance', ['room_code' => $session->room_code]),
-            ['mode' => 'auto']
-        );
+        // 25 murid: 8 murid per arena -> ceil(25 / 8) = 4 arena, dibagi otomatis saat kuis dimulai.
+        $this->actingAs($this->teacher)->post(route('session.start', ['room_code' => $session->room_code]))->assertRedirect();
 
-        $response->assertStatus(200);
-        $response->assertJson([
-            'success' => true,
-            'sub_rooms_enabled' => true,
-            'sub_rooms_count' => 3,
-            'auto_arena' => true,
-        ]);
+        $settings = $session->fresh()->settings;
+        $this->assertTrue((bool) $settings['sub_rooms_enabled']);
+        $this->assertSame(4, (int) $settings['sub_rooms_count']);
 
-        $arena1Count = SessionParticipant::where('game_session_id', $session->id)->where('arena_id', 1)->count();
-        $arena2Count = SessionParticipant::where('game_session_id', $session->id)->where('arena_id', 2)->count();
-        $arena3Count = SessionParticipant::where('game_session_id', $session->id)->where('arena_id', 3)->count();
-
-        $this->assertSame(9, $arena1Count);
-        $this->assertSame(8, $arena2Count);
-        $this->assertSame(8, $arena3Count);
+        $counts = collect(range(1, 4))->map(fn ($a) => SessionParticipant::where('game_session_id', $session->id)->where('arena_id', $a)->count())->all();
+        $this->assertSame([7, 6, 6, 6], $counts);
     }
 
     /**
-     * Test Guru dapat memilih override manual (misal 2 arena atau 1 arena) dari modal lobby.
+     * Sub-arena tidak bisa lagi diatur manual oleh guru: endpoint dihapus, dan setelan manual
+     * lama di sesi (auto_arena = false) diabaikan; saat mulai tetap dihitung otomatis.
      */
-    public function test_teacher_can_manually_override_arena_count_from_lobby(): void
+    public function test_arena_count_is_always_automatic_and_cannot_be_set_manually(): void
     {
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('session.arenas.balance'));
+
         $session = GameSession::create([
             'room_code' => '666555',
             'user_id' => $this->teacher->id,
-            'quiz_title' => 'Kuis Manual Arena Override',
+            'quiz_title' => 'Kuis Setelan Lama',
             'session_type' => 'game',
             'game_key' => 'balap_lari',
             'mode' => 'individu',
             'status' => 'waiting',
-            'settings' => [
-                'sub_rooms_enabled' => false,
-                'sub_rooms_count' => 1,
-                'auto_arena' => true,
-            ],
+            'settings' => ['sub_rooms_enabled' => true, 'sub_rooms_count' => 3, 'auto_arena' => false],
         ]);
-
-        // Tambah 10 murid
         for ($i = 1; $i <= 10; $i++) {
-            SessionParticipant::create([
-                'game_session_id' => $session->id,
-                'student_name' => "Murid {$i}",
-                'arena_id' => 1,
-            ]);
+            SessionParticipant::create(['game_session_id' => $session->id, 'student_name' => "Murid {$i}", 'arena_id' => 1]);
         }
 
-        // Override manual menjadi 2 arena
-        $response = $this->actingAs($this->teacher)->postJson(
-            route('session.arenas.balance', ['room_code' => $session->room_code]),
-            ['mode' => 'manual', 'arenas_count' => 2]
-        );
+        $this->actingAs($this->teacher)->post(route('session.start', ['room_code' => $session->room_code]))->assertRedirect();
 
-        $response->assertStatus(200);
-        $response->assertJson([
-            'success' => true,
-            'sub_rooms_enabled' => true,
-            'sub_rooms_count' => 2,
-            'auto_arena' => false,
-        ]);
-
-        $arena1Count = SessionParticipant::where('game_session_id', $session->id)->where('arena_id', 1)->count();
-        $arena2Count = SessionParticipant::where('game_session_id', $session->id)->where('arena_id', 2)->count();
-        $this->assertSame(5, $arena1Count);
-        $this->assertSame(5, $arena2Count);
-
-        // Override kembali ke 1 arena
-        $response1 = $this->actingAs($this->teacher)->postJson(
-            route('session.arenas.balance', ['room_code' => $session->room_code]),
-            ['mode' => 'manual', 'arenas_count' => 1]
-        );
-
-        $response1->assertStatus(200);
-        $response1->assertJson([
-            'success' => true,
-            'sub_rooms_enabled' => false,
-            'sub_rooms_count' => 1,
-            'auto_arena' => false,
-        ]);
-
-        $allArena1 = SessionParticipant::where('game_session_id', $session->id)->where('arena_id', 1)->count();
-        $this->assertSame(10, $allArena1);
+        // 10 murid -> 2 arena (5 + 5), bukan 3 arena dari setelan manual lama.
+        $this->assertSame(2, (int) $session->fresh()->settings['sub_rooms_count']);
+        $this->assertSame(5, SessionParticipant::where('game_session_id', $session->id)->where('arena_id', 1)->count());
+        $this->assertSame(5, SessionParticipant::where('game_session_id', $session->id)->where('arena_id', 2)->count());
     }
 }

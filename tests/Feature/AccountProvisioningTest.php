@@ -29,12 +29,13 @@ class AccountProvisioningTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'penyusup@contoh.test']);
     }
 
-    public function test_login_page_has_no_register_link_and_shows_contact_admin_hint(): void
+    public function test_login_page_has_no_register_link_and_offers_forgot_password(): void
     {
         $this->get(route('login'))
             ->assertOk()
             ->assertDontSee('Daftar sebagai guru')
-            ->assertSee('Hubungi admin sekolah');
+            ->assertSee('Lupa kata sandi?')
+            ->assertSee('Akun guru dibuat oleh admin sekolah');
     }
 
     public function test_admin_created_teacher_must_change_password_before_using_the_app(): void

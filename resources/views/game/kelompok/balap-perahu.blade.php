@@ -4,9 +4,14 @@
     $currentUser = auth()->user();
     $pName = $playerName ?? ($currentUser->name ?? (session('student_name') ?? 'Pemain Murid'));
     // Tim & nama di sesi asli dikunci ke data server; ?team= hanya untuk demo DEMO99.
-    $serverTeamId = $player->team ?? session('player_team') ?? 2;
-    $playerTeamId = (int) ($roomCode === 'DEMO99' ? request('team', $serverTeamId) : $serverTeamId);
-    if ($playerTeamId < 1 || $playerTeamId > 4) $playerTeamId = 2;
+    $serverTeamId = (int) ($player->team ?? session('player_team') ?? 0);
+    $playerTeamId = (int) ($roomCode === 'DEMO99' ? request('team', $serverTeamId ?: 2) : $serverTeamId);
+    // Belum dibagi kelompok (tim 0): perahu ditentukan dari ID peserta, sama seperti di layar guru
+    // (ganjil = perahu 1, genap = perahu 2), agar murid tidak "hilang" di proyektor.
+    if ($playerTeamId < 1 || $playerTeamId > 8) {
+        $pid = (int) session('participant_id');
+        $playerTeamId = $pid > 0 ? ($pid % 2 === 1 ? 1 : 2) : 2;
+    }
     // Status host ditentukan controller (pemilik sesi / admin). Parameter URL `?host=1` tidak lagi dipercaya.
     $isHostUser = ! empty($isHost);
 @endphp
@@ -178,13 +183,15 @@
                 </div>
             </div>
 
-            <!-- Pos Kuis / Lane Switcher Bar -->
+            <!-- Pilihan kamera: hanya untuk guru (murid otomatis mengikuti perahunya sendiri) -->
+            @if($isHostUser)
             <div class="hud-card rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-xl">
                 <div class="text-[10px] font-extrabold uppercase leading-tight text-slate-300 tracking-wider pr-1">
                     KAMERA
                 </div>
                 <div id="laneSwitcherContainer" class="flex items-center gap-1.5"></div>
             </div>
+            @endif
 
             <!-- Distance, Speed & VFX Status Pill -->
             <div class="hud-card rounded-2xl px-3.5 py-2 hidden xl:flex items-center gap-3 text-white shadow-xl">
@@ -828,7 +835,8 @@
                 const teams = {};
                 (data.participants || []).forEach((p) => {
                     if (arena && Number(p.arena_id) !== arena) return;
-                    const t = Number(p.team);
+                    // Tim 0 = guru belum membagi kelompok: bagi otomatis dari ID (sama dengan perhitungan di HP murid).
+                    const t = Number(p.team) >= 1 ? Number(p.team) : (Number(p.id) % 2 === 1 ? 1 : 2);
                     if (!(t >= 1 && t <= TEAM_BOATS_CONFIG.length)) return;
                     if (!teams[t]) teams[t] = { members: [], correct: 0 };
                     teams[t].members.push({ id: p.id, name: String(p.name || 'Murid') });
@@ -2212,6 +2220,7 @@
 
         function renderLaneSwitcherBar() {
             const container = document.getElementById('laneSwitcherContainer');
+            if (!container) return;
             container.innerHTML = '';
 
             state.boats.forEach((boat) => {

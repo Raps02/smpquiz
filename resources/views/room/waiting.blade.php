@@ -26,8 +26,7 @@
     @endphp
 
     <header class="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-3">
-        <img src="{{ asset('logosmp.png') }}" alt="SMP Islam Parung" class="h-8 w-auto dark:hidden">
-        <img src="{{ asset('logosmp-white.png') }}" alt="SMP Islam Parung" class="hidden h-8 w-auto dark:block">
+        @include('partials.brand-logos', ['size' => 'md'])
         <div class="flex items-center gap-1">
             <button type="button" data-theme-toggle class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Ganti tema">
                 <svg class="qm-theme-moon h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>

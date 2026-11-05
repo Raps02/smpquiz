@@ -199,15 +199,15 @@
             </fieldset>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                    <label for="addUserPassword" class="ui-label">Kata sandi</label>
-                    <input type="password" id="addUserPassword" name="password" required minlength="8" autocomplete="new-password" class="ui-input">
+                    <label for="addUserPassword" class="ui-label">Kata sandi <span class="font-normal text-ink-3">(opsional)</span></label>
+                    <input type="password" id="addUserPassword" name="password" minlength="8" autocomplete="new-password" class="ui-input">
                 </div>
                 <div>
                     <label for="addUserPassword2" class="ui-label">Ulangi kata sandi</label>
-                    <input type="password" id="addUserPassword2" name="password_confirmation" required minlength="8" autocomplete="new-password" class="ui-input">
+                    <input type="password" id="addUserPassword2" name="password_confirmation" minlength="8" autocomplete="new-password" class="ui-input">
                 </div>
             </div>
-            <p class="ui-hint -mt-1">Kata sandi sementara, minimal 8 karakter. Guru wajib menggantinya saat pertama masuk.</p>
+            <p class="ui-hint -mt-1">Kosongkan agar guru membuat kata sandi sendiri lewat tautan yang dikirim ke emailnya. Jika diisi (minimal 8 karakter), guru wajib menggantinya saat pertama masuk.</p>
             <div class="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
                 <button type="button" class="btnTutupAddUser ui-btn ui-btn-ghost">Batal</button>
                 <button type="submit" class="ui-btn ui-btn-primary">Buat akun</button>

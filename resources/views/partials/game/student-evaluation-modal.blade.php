@@ -108,10 +108,24 @@
 
         <!-- Tombol Selesai & Kembali ke Landing Page (Sesuai Permintaan User) -->
         <div class="pt-1">
+            @php
+                // Sesi asli: tombol Selesai menandai murid selesai di server (tidak bisa masuk lagi & mengulang).
+                $evalRoomCode = (string) ($room->code ?? $room->room_code ?? session('room_code') ?? '');
+            @endphp
+            @if($evalRoomCode !== '' && $evalRoomCode !== 'DEMO99')
+            <form method="POST" action="{{ route('game.finish', ['room_code' => $evalRoomCode]) }}" class="m-0">
+                @csrf
+                <button type="submit" id="btnEvaluationExitLanding" class="group relative w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-brand-emerald via-emerald-600 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-xs sm:text-sm text-center shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                    <i data-lucide="home" class="w-4 h-4 transition-transform duration-200 group-hover:scale-110"></i>
+                    <span>Selesai & Kembali ke Beranda</span>
+                </button>
+            </form>
+            @else
             <a href="{{ url('/') }}" id="btnEvaluationExitLanding" class="group relative w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-brand-emerald via-emerald-600 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-xs sm:text-sm text-center shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
                 <i data-lucide="home" class="w-4 h-4 transition-transform duration-200 group-hover:scale-110"></i>
                 <span>Selesai & Kembali ke Beranda</span>
             </a>
+            @endif
             <p class="text-[10px] text-center text-slate-500 font-medium mt-2">
                 Nilai dan catatan evaluasi otomatis tersimpan ke rekap penilaian guru.
             </p>
