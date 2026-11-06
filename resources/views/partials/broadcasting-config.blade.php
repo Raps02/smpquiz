@@ -14,9 +14,9 @@
         },
         reverb: {
             key: "{{ config('broadcasting.connections.reverb.key') ?: 'smpquiz-reverb-key' }}",
-            host: "{{ env('REVERB_HOST') ?: request()->getHost() }}",
-            port: {{ (int) (env('REVERB_PORT') ?: (request()->isSecure() ? 443 : 80)) }},
-            scheme: "{{ env('REVERB_SCHEME') ?: (request()->isSecure() ? 'https' : 'http') }}"
+            host: "{{ config('reverb_client.host') ?: request()->getHost() }}",
+            port: {{ (int) (config('reverb_client.port') ?: (request()->isSecure() ? 443 : 80)) }},
+            scheme: "{{ config('reverb_client.scheme') ?: (request()->isSecure() ? 'https' : 'http') }}"
         }
     };
 </script>
