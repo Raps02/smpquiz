@@ -135,3 +135,12 @@ table.res td.n,table.res th.n{text-align:right}
   .h-br{display:none}
   .ibtn.fs{display:none}
 }
+
+/* ---------- HUD bersama QuizMaster (game.partials.hud) ---------- */
+body.has-qm-hud .h-tr{top:calc(var(--qm-hud-h) + 4px) !important}
+body.has-qm-hud .has-host-hud .h-tr,body.has-qm-hud:has(#hostGameHudBar) .h-tr{top:calc(var(--qm-hud-h) + 4px) !important}
+body.has-qm-hud .banner{top:calc(var(--qm-hud-h) + 8px)}
+/* Di lembar "Lainnya", chat/emote/peta tampil penuh (di HP biasanya disembunyikan) */
+.qm-hud-sheet #hChat,.qm-hud-sheet #hEmote,.qm-hud-sheet .h-br{display:flex !important;position:static !important;transform:none !important;max-width:100% !important}
+.qm-hud-sheet .h-br{flex-direction:column;align-items:center}
+.qm-hud-sheet #hBoard{display:block !important;width:100%}

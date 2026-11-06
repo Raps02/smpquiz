@@ -61,7 +61,17 @@
 <body class="relative w-screen h-screen bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
 
     <!-- Tombol Kembali Standar -->
-    @include('game.partials.game-back-button')
+    @include('game.partials.hud', ['hud' => [
+        'name' => $pName ?? $playerName ?? 'Pemain',
+        'stats' => [
+            ['label' => 'Poin', 'source' => '#hudScoreBadge', 'value' => '0 Poin', 'number' => true],
+            ['label' => 'Ronde', 'source' => '#hudRoundBadge', 'value' => '1 / 10', 'number' => true],
+            ['label' => 'Waktu', 'source' => '#hudTimer', 'value' => '15'],
+        ],
+        // Baris skor/ronde/waktu digantikan HUD; kartu soal di bawahnya tetap tampil, tepat di bawah HUD.
+        'hide' => ['#legacyTopHud > div:first-child'],
+        'belowHud' => ['#legacyTopHud'],
+    ]])
 
     @if(!empty($isHost))
         @include('game.partials.host-game-controls')
@@ -71,7 +81,7 @@
     <canvas id="arenaCanvas"></canvas>
 
     <!-- Top HUD Bar: Countdown & Info Ronde -->
-    <div class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex flex-col items-center gap-2">
+    <div id="legacyTopHud" class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex flex-col items-center gap-2">
         <div class="w-full flex items-center justify-between gap-2">
             <!-- Player Status & Round Info -->
             <div class="hud-glass px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg pointer-events-auto">

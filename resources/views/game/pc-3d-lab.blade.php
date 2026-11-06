@@ -31,10 +31,7 @@
     <div id="labels"></div>
 
     <header id="topbar">
-        <div style="display:flex;align-items:center;gap:6px;min-width:0">
-            @include('game.partials.game-back-button', ['inlineHud' => true])
-            <div class="logo"><span class="hl">PC</span> 3D LAB</div>
-        </div>
+        <div class="logo"><span class="hl">PC</span> 3D LAB</div>
         <nav class="tabs">
             <button id="tab-explore" class="tab on">🔍 Jelajahi 3D</button>
             <button id="tab-build" class="tab">🧩 Susun Ulang</button>
@@ -151,9 +148,21 @@
 
     @if(!empty($isHost))
         @include('game.partials.host-game-controls')
-        {{-- Bilah atas game memenuhi bagian atas; kontrol guru turun ke bawahnya. --}}
-        <style>#hostGameHudBar { top: calc(64px + env(safe-area-inset-top, 0px)) !important; }</style>
     @endif
+    @include('game.partials.hud', ['hud' => [
+        'name' => $playerName ?? 'Murid',
+        'stats' => [
+            ['label' => 'Skor', 'source' => '#hud-score', 'value' => '0'],
+            ['label' => 'Waktu', 'source' => '#hud-time', 'value' => '00:00'],
+            ['label' => 'Salah', 'source' => '#hud-mistakes', 'value' => '0'],
+        ],
+        'buttons' => [
+            ['icon' => 'volume', 'label' => 'Suara', 'target' => '#btn-sound'],
+        ],
+        // Logo, statistik & tombol suara lama digantikan HUD; tab Jelajahi/Susun tetap, tepat di bawah HUD.
+        'hide' => ['#topbar .logo', '#topbar .right'],
+        'css' => 'body.has-qm-hud #topbar{top:var(--qm-hud-h) !important;height:auto !important;padding-top:0 !important;justify-content:center !important;background:none !important;border:0 !important;box-shadow:none !important;pointer-events:none} body.has-qm-hud #topbar .tabs{pointer-events:auto} body.has-qm-hud #hint{top:calc(var(--qm-hud-h) + 52px) !important}',
+    ]])
     @include('game.partials.peek-client')
     @include('partials.game.session-watch', ['roomCode' => $roomCode, 'isHost' => $isHost ?? false])
 </body>

@@ -51,7 +51,15 @@
 <body class="relative w-screen h-screen bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
 
     <!-- Tombol Kembali Standar -->
-    @include('game.partials.game-back-button')
+    @include('game.partials.hud', ['hud' => [
+        'name' => $pName ?? $playerName ?? 'Pemain',
+        'stats' => [
+            ['label' => 'Poin', 'source' => '#hudScore', 'value' => '0 Poin', 'number' => true],
+            ['label' => 'Tinggi', 'source' => '#hudHeight', 'value' => '0m', 'strip' => '^Tinggi:?'],
+            ['label' => 'Buku soal', 'source' => '#hudBooksCounter', 'value' => '0', 'number' => true],
+        ],
+        'hide' => ['#legacyTopHud'],
+    ]])
 
     @if(!empty($isHost))
         @include('game.partials.host-game-controls')
@@ -61,7 +69,7 @@
     <canvas id="towerCanvas"></canvas>
 
     <!-- Top HUD Bar: Score, Height & Book Progress -->
-    <div class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex items-center justify-between gap-2">
+    <div id="legacyTopHud" class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex items-center justify-between gap-2">
         <!-- Player & Score Badge -->
         <div class="hud-glass px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg pointer-events-auto">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-400 to-sky-500 flex items-center justify-center font-black text-slate-950 text-base shadow">

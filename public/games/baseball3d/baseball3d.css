@@ -1,0 +1,212 @@
+/* Baseball Quiz 3D — semua gaya ter-scope di .bb3d supaya tidak mengubah tema website.
+   Warna bisa disesuaikan dengan tema website lewat variabel di bawah. */
+.bb3d {
+  --bb3d-accent: #ff8a3d;
+  --bb3d-accent-dark: #d9661c;
+  --bb3d-navy: #14204a;
+  --bb3d-cream: #fdf6e6;
+  --bb3d-good: #22a35a;
+  --bb3d-bad: #e0414f;
+  --bb3d-font: inherit;
+  --bb3d-radius: 16px;
+  position: relative;
+  width: 100%;
+  font-family: var(--bb3d-font);
+  line-height: 1.3;
+  color: var(--bb3d-navy);
+}
+.bb3d *, .bb3d *::before, .bb3d *::after { box-sizing: border-box; }
+.bb3d-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 100vh;
+  overflow: hidden;
+  border-radius: var(--bb3d-radius);
+  background: #10204a;
+  user-select: none;
+  -webkit-user-select: none;
+  container-type: inline-size;
+}
+.bb3d-stage:fullscreen { border-radius: 0; aspect-ratio: auto; width: 100vw; height: 100vh; max-height: none; }
+.bb3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+/* Ukuran huruf mengikuti lebar kotak game (cqw), bukan layar. */
+.bb3d-hud { position: absolute; inset: 0; pointer-events: none; font-size: clamp(11px, 1.45cqw, 22px); }
+.bb3d-hud button, .bb3d-hud input, .bb3d-hud form { pointer-events: auto; }
+
+/* Scorebug */
+.bb3d-bug { position: absolute; top: 2.2%; left: 1.6%; display: flex; align-items: stretch; gap: 0.4em; background: rgba(10, 18, 44, 0.85); color: #fff; border-radius: 0.7em; padding: 0.45em; box-shadow: 0 0.3em 1em rgba(0, 0, 0, 0.35); }
+.bb3d-teams { display: flex; flex-direction: column; gap: 0.2em; }
+.bb3d-team { display: flex; justify-content: space-between; gap: 1em; min-width: 7.5em; padding: 0.15em 0.55em; border-radius: 0.4em; font-weight: 800; }
+.bb3d-team.home { background: #2f6fd6; }
+.bb3d-team.away { background: #d2394a; }
+.bb3d-team b { font-size: 1.15em; }
+.bb3d-inning { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 0.6em; border-left: 1px solid rgba(255, 255, 255, 0.15); }
+.bb3d-inning small, .bb3d-count small { font-size: 0.65em; opacity: 0.8; letter-spacing: 0.08em; }
+.bb3d-inning span { font-size: 1.5em; font-weight: 900; color: #ffd23f; }
+.bb3d-bases { position: relative; width: 3em; height: 3em; margin: 0 0.3em; }
+.bb3d-bases i { position: absolute; width: 0.95em; height: 0.95em; transform: rotate(45deg); border: 2px solid rgba(255, 255, 255, 0.7); background: transparent; }
+.bb3d-bases i.on { background: #ffd23f; border-color: #ffd23f; box-shadow: 0 0 0.5em #ffd23f; }
+.bb3d-bases i:nth-child(1) { left: 1.02em; top: 0.25em; } /* base 2 */
+.bb3d-bases i:nth-child(2) { left: 0.2em; top: 1.1em; } /* base 3 */
+.bb3d-bases i:nth-child(3) { left: 1.85em; top: 1.1em; } /* base 1 */
+.bb3d-count { display: flex; flex-direction: column; justify-content: center; gap: 0.2em; padding-left: 0.5em; border-left: 1px solid rgba(255, 255, 255, 0.15); }
+.bb3d-count > div { display: flex; align-items: center; gap: 0.4em; justify-content: space-between; }
+.bb3d-dots { display: inline-flex; gap: 0.25em; }
+.bb3d-dots i { width: 0.6em; height: 0.6em; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+.bb3d-dots i.on { background: #ff6262; box-shadow: 0 0 0.4em #ff6262; }
+
+.bb3d-tools { position: absolute; top: 2.2%; right: 1.6%; display: flex; gap: 0.4em; align-items: center; }
+.bb3d-progress { color: #fff; background: rgba(10, 18, 44, 0.75); padding: 0.35em 0.8em; border-radius: 2em; font-weight: 700; font-size: 0.85em; }
+.bb3d-icon { width: 2.4em; height: 2.4em; border-radius: 0.6em; border: 0; background: rgba(10, 18, 44, 0.8); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.bb3d-icon svg { width: 1.3em; height: 1.3em; fill: currentColor; }
+.bb3d-icon:hover { background: var(--bb3d-accent); }
+.bb3d-icon:focus-visible, .bb3d-btn:focus-visible, .bb3d-opt:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+
+/* Kartu soal */
+.bb3d-card { position: absolute; left: 50%; bottom: 3.5%; width: min(64%, 62em); transform: translate(-50%, 130%); opacity: 0; transition: transform 0.35s cubic-bezier(.2, .9, .3, 1.2), opacity 0.25s; background: var(--bb3d-cream); border-radius: 1em; padding: 0.9em 1.1em 1em; box-shadow: 0 0.4em 0 #e2d3ad, 0 1em 2.5em rgba(0, 0, 0, 0.45); pointer-events: auto; }
+.bb3d-card.on { transform: translate(-50%, 0); opacity: 1; }
+.bb3d-card.is-right { box-shadow: 0 0 0 0.25em var(--bb3d-good), 0 1em 2.5em rgba(0, 0, 0, 0.45); }
+.bb3d-card.is-wrong { box-shadow: 0 0 0 0.25em var(--bb3d-bad), 0 1em 2.5em rgba(0, 0, 0, 0.45); animation: bb3d-shake 0.4s; }
+.bb3d-qhead { display: flex; justify-content: space-between; font-size: 0.8em; font-weight: 700; color: #7a6a4a; }
+.bb3d-qmeta { background: var(--bb3d-navy); color: #fff; padding: 0.15em 0.7em; border-radius: 1em; }
+.bb3d-timer { height: 0.45em; border-radius: 1em; background: #e8dcbf; overflow: hidden; margin: 0.55em 0; }
+.bb3d-timer i { display: block; height: 100%; background: var(--bb3d-good); transform-origin: left; transition: transform 0.1s linear; }
+.bb3d-timer i.low { background: var(--bb3d-bad); }
+.bb3d-qtext { margin: 0.2em 0 0.7em; font-size: 1.35em; font-weight: 800; color: var(--bb3d-navy); max-height: 6.2em; overflow: auto; }
+.bb3d-qimg { display: block; max-height: 9em; max-width: 100%; margin: 0 auto 0.5em; border-radius: 0.5em; }
+.bb3d-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em; }
+.bb3d-options.isian { display: block; }
+.bb3d-options form { display: flex; gap: 0.5em; }
+.bb3d-options input { flex: 1; min-width: 0; font: inherit; font-size: 1.15em; padding: 0.55em 0.8em; border-radius: 0.6em; border: 3px solid #e2d3ad; background: #fff; color: var(--bb3d-navy); }
+.bb3d-opt { display: flex; align-items: center; gap: 0.6em; text-align: left; border: 0; border-radius: 0.7em; padding: 0.55em 0.7em; font: inherit; font-size: 1.05em; font-weight: 700; color: var(--bb3d-navy); background: #fff; box-shadow: 0 0.2em 0 #e2d3ad; cursor: pointer; transition: transform 0.1s, background 0.15s; }
+.bb3d-opt b { flex: none; width: 1.8em; height: 1.8em; display: grid; place-items: center; border-radius: 0.45em; color: #fff; background: #2f6fd6; }
+.bb3d-opt:nth-child(2) b { background: var(--bb3d-accent); }
+.bb3d-opt:nth-child(3) b { background: var(--bb3d-good); }
+.bb3d-opt:nth-child(4) b { background: #8a4fd1; }
+.bb3d-opt:not(:disabled):hover { transform: translateY(-2px); background: #fffbea; }
+.bb3d-opt.right { background: #d8f5e2; box-shadow: 0 0 0 3px var(--bb3d-good); }
+.bb3d-opt.wrong { background: #fde0e3; box-shadow: 0 0 0 3px var(--bb3d-bad); }
+.bb3d-opt:disabled { cursor: default; }
+.bb3d-key { margin: 0.5em 0 0; font-weight: 800; color: var(--bb3d-good); }
+
+/* Petunjuk ayun */
+.bb3d-swing { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%) scale(0.8); opacity: 0; transition: 0.2s; text-align: center; color: #fff; }
+.bb3d-swing.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.bb3d-swing p { margin: 0 0 0.4em; font-weight: 900; letter-spacing: 0.05em; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.bb3d-meter { position: relative; width: 22em; height: 0.9em; border-radius: 1em; background: rgba(0, 0, 0, 0.45); margin: 0 auto 0.5em; }
+.bb3d-meter em { position: absolute; left: 80%; top: -0.3em; bottom: -0.3em; width: 3px; background: #fff; transform: translateX(-50%); }
+.bb3d-meter b { position: absolute; left: 80%; top: 0; bottom: 0; transform: translateX(-50%); background: rgba(255, 210, 63, 0.75); border-radius: 1em; }
+.bb3d-meter i { position: absolute; top: 50%; width: 1.1em; height: 1.1em; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); box-shadow: 0 0 0.6em #fff; }
+.bb3d-swingbtn { font: inherit; font-size: 1.2em; font-weight: 900; padding: 0.4em 1.8em; border: 0; border-radius: 2em; color: #fff; background: var(--bb3d-accent); box-shadow: 0 0.25em 0 var(--bb3d-accent-dark); cursor: pointer; }
+.bb3d-swingbtn:active { transform: translateY(2px); box-shadow: 0 0.1em 0 var(--bb3d-accent-dark); }
+
+/* Banner */
+.bb3d-banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: 4em; font-weight: 900; color: #fff; letter-spacing: 0.03em; -webkit-text-stroke: 0.04em var(--bb3d-navy); text-shadow: 0 0.08em 0 var(--bb3d-navy), 0 0.2em 0.5em rgba(0, 0, 0, 0.5); opacity: 0; transform: scale(0.5); pointer-events: none; }
+.bb3d-banner.on { animation: bb3d-pop 1.9s ease forwards; }
+.bb3d-banner.good { color: #ffd23f; }
+.bb3d-banner.bad { color: #ff7a85; }
+.bb3d-banner.big { font-size: 5em; color: #ffd23f; }
+.bb3d-banner.hr { font-size: 6em; color: #ffd23f; background: linear-gradient(90deg, #ffd23f, #ff8a3d, #ff4d6d, #ffd23f); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.bb3d-sub { position: absolute; left: 0; right: 0; top: calc(24% + 5.6em); text-align: center; font-size: 1.3em; font-weight: 800; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); opacity: 0; }
+.bb3d-sub.on { animation: bb3d-fade 1.9s ease forwards; }
+.bb3d-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.bb3d-flash.go { animation: bb3d-flash 0.45s ease-out; }
+
+/* Layar mulai / jeda / selesai */
+.bb3d-screen { position: absolute; inset: 0; display: none; place-items: center; background: radial-gradient(circle at 50% 40%, rgba(20, 32, 74, 0.55), rgba(5, 10, 28, 0.85)); font-size: clamp(11px, 1.45cqw, 22px); z-index: 2; }
+.bb3d-screen.on { display: grid; animation: bb3d-fade-in 0.3s; }
+.bb3d-panel { width: min(78%, 46em); max-height: 92%; overflow: auto; background: var(--bb3d-cream); border-radius: 1.2em; padding: 1.4em 1.8em; text-align: center; box-shadow: 0 0.5em 0 #e2d3ad, 0 1.5em 3em rgba(0, 0, 0, 0.5); }
+.bb3d-panel.small { width: auto; }
+.bb3d-panel h2 { margin: 0.1em 0 0.4em; font-size: 2.4em; font-weight: 900; color: var(--bb3d-navy); line-height: 1.1; }
+.bb3d-panel h2.win { color: var(--bb3d-accent); }
+.bb3d-kicker { margin: 0; font-size: 0.8em; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: var(--bb3d-accent); }
+.bb3d-rules { text-align: left; margin: 0.6em auto 0.8em; padding-left: 1.4em; max-width: 36em; font-size: 1em; }
+.bb3d-rules li { margin: 0.25em 0; }
+.bb3d-keys { font-size: 0.8em; color: #7a6a4a; }
+.bb3d-status { font-size: 0.9em; font-weight: 700; color: #4a5a7a; min-height: 1.2em; }
+.bb3d-status.error { color: var(--bb3d-bad); }
+.bb3d-btn { font: inherit; font-size: 1.2em; font-weight: 900; padding: 0.55em 1.6em; border-radius: 0.8em; border: 0; color: #fff; background: var(--bb3d-accent); box-shadow: 0 0.25em 0 var(--bb3d-accent-dark); cursor: pointer; }
+.bb3d-btn:disabled { opacity: 0.55; cursor: wait; }
+.bb3d-btn:not(:disabled):hover { filter: brightness(1.07); }
+.bb3d-stars { margin: 0; font-size: 2.6em; color: #ffc01f; letter-spacing: 0.1em; }
+.bb3d-final { font-size: 1.5em; font-weight: 900; margin: 0.2em 0 0.6em; }
+.bb3d-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5em; margin-bottom: 0.6em; }
+.bb3d-stats div { background: #fff; border-radius: 0.7em; padding: 0.5em; box-shadow: 0 0.15em 0 #e2d3ad; }
+.bb3d-stats small { display: block; font-size: 0.75em; color: #7a6a4a; }
+.bb3d-stats b { font-size: 1.4em; }
+.bb3d-endactions { display: flex; gap: 0.6em; justify-content: center; }
+
+@keyframes bb3d-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  12% { opacity: 1; transform: scale(1.12); }
+  20% { transform: scale(1); }
+  80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.1) translateY(-0.3em); }
+}
+@keyframes bb3d-fade { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
+@keyframes bb3d-fade-in { from { opacity: 0; } }
+@keyframes bb3d-flash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bb3d-shake { 0%, 100% { margin-left: 0; } 25% { margin-left: -0.5em; } 75% { margin-left: 0.5em; } }
+
+/* Layar sempit (HP/tablet portrait): kartu soal lebih lebar, pilihan satu kolom. */
+@container (max-width: 640px) {
+  .bb3d-hud, .bb3d-screen { font-size: 11px; }
+  .bb3d-card { width: 94%; bottom: 2%; }
+  .bb3d-options { grid-template-columns: 1fr; }
+  .bb3d-banner { font-size: 2.6em; }
+  .bb3d-banner.hr { font-size: 3.2em; }
+  .bb3d-meter { width: 16em; }
+  .bb3d-panel { width: 94%; padding: 1em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb3d-banner.on, .bb3d-sub.on { animation-duration: 2.5s; }
+  .bb3d-card { transition: none; }
+}
+
+/* ===================== Mode PvP kelompok ===================== */
+.bb3d-panel.wide { width: min(90%, 60em); }
+.bb3d-code { display: inline-flex; flex-direction: column; align-items: center; background: var(--bb3d-navy); color: #fff; border-radius: 0.8em; padding: 0.4em 1.4em 0.5em; margin: 0.2em 0 0.4em; }
+.bb3d-code small { font-size: 0.7em; letter-spacing: 0.2em; opacity: 0.8; }
+.bb3d-code b { font-size: 3em; letter-spacing: 0.18em; font-family: Consolas, 'Courier New', monospace; color: #ffd23f; line-height: 1.1; }
+.bb3d-join { margin: 0 0 0.6em; font-weight: 700; color: #4a5a7a; }
+.bb3d-lobby-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; margin: 0.4em 0; text-align: left; }
+.bb3d-lteam { border-radius: 0.8em; background: #fff; border-top: 0.35em solid var(--tc); padding: 0.6em 0.8em; min-height: 6em; box-shadow: 0 0.15em 0 #e2d3ad; }
+.bb3d-lteam h4 { margin: 0 0 0.4em; color: var(--tc); font-size: 1.15em; }
+.bb3d-chips { display: flex; flex-wrap: wrap; gap: 0.35em; }
+.bb3d-chips em { color: #9a8a6a; font-size: 0.9em; }
+.bb3d-chip { font: inherit; font-size: 0.9em; font-weight: 700; padding: 0.25em 0.7em; border-radius: 2em; border: 2px solid var(--tc); background: #fff; color: var(--bb3d-navy); }
+button.bb3d-chip { cursor: pointer; }
+button.bb3d-chip:hover { background: var(--tc); color: #fff; }
+.bb3d-chip.me { background: var(--tc); color: #fff; }
+.bb3d-chip.off { opacity: 0.45; border-style: dashed; }
+.bb3d-lobby-actions { display: flex; flex-wrap: wrap; gap: 0.5em; justify-content: center; align-items: center; margin-top: 0.4em; }
+.bb3d-lobby-actions select { font: inherit; font-size: 1em; padding: 0.45em 0.6em; border-radius: 0.6em; border: 2px solid #e2d3ad; background: #fff; color: var(--bb3d-navy); }
+.bb3d-btn.ghost { background: #fff; color: var(--bb3d-navy); box-shadow: 0 0.25em 0 #e2d3ad; border: 2px solid #e2d3ad; }
+.bb3d-duel { position: absolute; top: 2.2%; left: 50%; transform: translate(-50%, -150%); width: min(34%, 26em); background: rgba(10, 18, 44, 0.88); color: #fff; border-radius: 0.8em; padding: 0.5em 0.7em; transition: transform 0.3s; box-shadow: 0 0.3em 1em rgba(0, 0, 0, 0.35); }
+.bb3d-duel.on { transform: translate(-50%, 0); }
+.bb3d-duelhead { display: flex; justify-content: space-between; font-size: 0.75em; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.85; margin-bottom: 0.3em; }
+.bb3d-duelhead b { color: #ffd23f; font-size: 1.3em; letter-spacing: 0; }
+.bb3d-duelrow { display: grid; grid-template-columns: 1.6em 1fr auto auto; gap: 0.4em; align-items: center; padding: 0.25em 0.4em; border-radius: 0.5em; border-left: 0.3em solid var(--tc); background: rgba(255, 255, 255, 0.07); margin-top: 0.25em; }
+.bb3d-duelrow small { opacity: 0.7; font-size: 0.75em; }
+.bb3d-duelrow .st { font-weight: 800; min-width: 3em; text-align: right; }
+.bb3d-duelrow.ok .st { color: #4ee07a; }
+.bb3d-duelrow.bad .st { color: #ff7a85; }
+.bb3d-duelq { margin: 0.45em 0 0.1em; font-size: 0.85em; opacity: 0.9; }
+.bb3d-duelkey { margin: 0.2em 0 0; font-size: 0.85em; font-weight: 800; color: #4ee07a; }
+.bb3d-role { position: absolute; left: 1.6%; top: calc(2.2% + 5.4em); padding: 0.3em 0.9em; border-radius: 2em; color: #fff; font-weight: 800; font-size: 0.9em; background: var(--bb3d-navy); opacity: 0; transition: opacity 0.3s; }
+.bb3d-role.on { opacity: 1; }
+.bb3d-opt.picked { box-shadow: 0 0 0 3px var(--bb3d-navy); }
+.bb3d-mine { font-weight: 800; color: var(--bb3d-accent-dark); margin: 0 0 0.5em; }
+.bb3d-tablewrap { max-height: 14em; overflow: auto; border-radius: 0.6em; background: #fff; box-shadow: 0 0.15em 0 #e2d3ad; margin-bottom: 0.5em; }
+.bb3d-table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.bb3d-table th { position: sticky; top: 0; background: var(--bb3d-navy); color: #fff; padding: 0.35em 0.5em; text-align: left; }
+.bb3d-table td { padding: 0.3em 0.5em; border-bottom: 1px solid #efe5cc; text-align: left; }
+.bb3d-table tr.me td { background: #fff1e0; font-weight: 800; }
+.bb3d-table tr.mvp td:nth-child(2) { color: var(--bb3d-accent-dark); font-weight: 800; }
+@container (max-width: 640px) {
+  .bb3d-duel { width: 60%; }
+  .bb3d-lobby-teams { grid-template-columns: 1fr; }
+  .bb3d-code b { font-size: 2.2em; }
+}

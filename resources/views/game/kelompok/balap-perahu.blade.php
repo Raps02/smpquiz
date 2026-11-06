@@ -160,10 +160,10 @@
     <canvas id="raceCanvas" class="w-full h-full"></canvas>
 
     <!-- Top HUD Navigation & Status Bar -->
-    <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2.5 pointer-events-none">
+    <div id="legacyTopHud" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2.5 pointer-events-none">
         <div class="flex flex-wrap items-center gap-2.5 pointer-events-auto">
             <!-- Profile Card -->
-            <div class="hud-card rounded-2xl px-3.5 py-2.5 flex items-center gap-3 min-w-[195px] shadow-xl">
+            <div id="legacyProfileCard" class="hud-card rounded-2xl px-3.5 py-2.5 flex items-center gap-3 min-w-[195px] shadow-xl">
                 <div class="relative w-12 h-12 rounded-2xl bg-[#6366f1] border-2 border-white/90 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
                     <canvas id="hudAvatarCanvas" width="44" height="44" class="w-11 h-11"></canvas>
                 </div>
@@ -194,7 +194,7 @@
             @endif
 
             <!-- Distance, Speed & VFX Status Pill -->
-            <div class="hud-card rounded-2xl px-3.5 py-2 hidden xl:flex items-center gap-3 text-white shadow-xl">
+            <div id="legacyStatsPill" class="hud-card rounded-2xl px-3.5 py-2 hidden xl:flex items-center gap-3 text-white shadow-xl">
                 <div class="text-center px-2 border-r border-slate-700">
                     <div class="text-[10px] uppercase font-bold text-slate-400">Jarak Tim</div>
                     <div id="hudDistanceText" class="text-sm font-extrabold text-sky-300 font-mono">0m / 1000m</div>
@@ -210,7 +210,7 @@
             </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 pointer-events-auto ml-auto">
+        <div id="legacyTopButtons" class="flex flex-wrap items-center gap-2 pointer-events-auto ml-auto">
             <button id="toggleQuizPanelBtn"
                 class="hud-card hover:bg-slate-800/95 active:scale-95 transition rounded-2xl px-3.5 py-2.5 text-white flex items-center gap-2 text-xs font-extrabold border border-sky-400/60 bg-sky-500/10">
                 <span>❓</span>
@@ -258,7 +258,7 @@
     </div>
 
     <!-- Floating Emoji Reaction Bar -->
-    <div class="fixed bottom-3 left-3 z-20 hud-card rounded-2xl px-2.5 py-1.5 flex items-center gap-2 shadow-2xl">
+    <div id="emojiBar" class="fixed bottom-3 left-3 z-20 hud-card rounded-2xl px-2.5 py-1.5 flex items-center gap-2 shadow-2xl">
         <button data-emoji="😀" class="emoji-btn w-9 h-9 md:w-10 md:h-10 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/80 flex items-center justify-center text-lg md:text-xl shadow" title="Senyum">
             😀
         </button>
@@ -277,7 +277,7 @@
     </div>
 
     <!-- Real-time Minimap -->
-    <div class="fixed bottom-3 right-3 z-20 w-44 md:w-52 rounded-2xl overflow-hidden border-2 border-slate-500/80 shadow-2xl bg-[#3c4453]">
+    <div id="minimapPanel" class="fixed bottom-3 right-3 z-20 w-44 md:w-52 rounded-2xl overflow-hidden border-2 border-slate-500/80 shadow-2xl bg-[#3c4453]">
         <div class="bg-[#b91c1c] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white flex items-center justify-between">
             <span>PETA LINTASAN</span>
             <span id="minimapLeadText" class="font-mono text-[9px] text-amber-200">1000M</span>
@@ -330,10 +330,24 @@
 
     <!-- Host Leaderboard Controls -->
     @include('game.partials.host-game-controls')
-    @if(!empty($isHostUser))
-        {{-- Statistik tim memenuhi bagian atas; bar kontrol guru turun ke bawah tombol kanan. --}}
-        <style>#hostGameHudBar { top: calc(152px + env(safe-area-inset-top, 0px)) !important; }</style>
-    @endif
+    @include('game.partials.hud', ['hud' => [
+        'name' => $pName,
+        'stats' => [
+            ['label' => 'Jarak tim', 'source' => '#hudDistanceText', 'value' => '0m'],
+            ['label' => 'Benar tim', 'source' => '#hudKnotsText', 'value' => '0'],
+            ['label' => 'Posisi', 'source' => '#hudComboText', 'value' => '#1'],
+            ['label' => 'Poin', 'source' => '#hudScoreText', 'value' => '0', 'number' => true],
+        ],
+        'buttons' => [
+            ['icon' => 'question', 'label' => 'Tampilkan / sembunyikan soal', 'target' => '#toggleQuizPanelBtn'],
+            ['icon' => 'trophy', 'label' => 'Klasemen', 'target' => '#openStandingsBtn'],
+            ['icon' => 'swap', 'label' => 'Ganti perahu / karakter', 'target' => '#openLobbyBtn'],
+        ],
+        // Kartu profil, statistik & tombol lama digantikan HUD; pilihan kamera guru tetap, tepat di bawah HUD.
+        'hide' => ['#legacyProfileCard', '#legacyStatsPill', '#legacyTopButtons'],
+        'belowHud' => ['#legacyTopHud'],
+        'more' => ['#emojiBar', '#minimapPanel'],
+    ]])
 
     <script>
         /* ================= 1. PURE WEB AUDIO SYNTHESIZER ================= */
@@ -1827,7 +1841,8 @@
 
         // Batas atas/bawah area yang tidak tertutup HUD & panel soal.
         function visibleBand() {
-            const top = 150;
+            const hudH = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--qm-hud-h'), 10) || 60;
+            const top = hudH + (document.getElementById('laneSwitcherContainer') ? 64 : 12);
             const panel = document.getElementById('quizConsoleWrapper');
             let bottom = canvas.height - 16;
             if (panel && !panel.classList.contains('hidden') && !panel.classList.contains('opacity-0')) {

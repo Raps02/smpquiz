@@ -37,10 +37,6 @@
     #progressInfo { font-size: 13px; font-weight: 700; color: #ffe98a; }
     #playerTag { font-size: 13px; opacity: .8; }
     .rules .quiz { color: #fcd34d; }
-    @if(!empty($isHost))
-    /* Layar guru: beri ruang agar tombol panel guru tidak menutupi judul. */
-    #app { padding-top: 60px; }
-    @endif
   </style>
 </head>
 <body>
@@ -148,6 +144,18 @@
 
   <!-- Panel guru: daftar murid & kontrol sesi -->
   @include('game.partials.host-game-controls')
+  @include('game.partials.hud', ['hud' => [
+      'name' => $playerName ?? 'Pemain',
+      'stats' => [
+          ['label' => 'Giliran', 'source' => '#turnName', 'value' => '–'],
+      ],
+      'buttons' => [
+          ['icon' => 'volume', 'label' => 'Suara', 'target' => '#soundBtn'],
+          ['icon' => 'refresh', 'label' => 'Ulang permainan', 'target' => '#restartBtn'],
+      ],
+      'hide' => ['#playerTag', '#tools'],
+      'css' => 'body.has-qm-hud #app{padding-top:calc(var(--qm-hud-h) + 4px) !important}',
+  ]])
     @include('game.partials.peek-client')
 </body>
 </html>

@@ -1537,6 +1537,21 @@
 
   <!-- Host Leaderboard & Controls -->
   @include('game.partials.host-game-controls')
+  @include('game.partials.hud', ['hud' => [
+      'name' => $playerName ?? 'Pemain',
+      'stats' => [
+          ['label' => 'Skor', 'source' => '#scoreDisplay', 'value' => '0'],
+          ['label' => 'Terbaik', 'source' => '#highScoreDisplay', 'value' => '0'],
+          ['label' => 'Kuis guru', 'source' => 'div:has(> #quizStreakCount)', 'value' => '0 / 10'],
+          ['label' => 'Soal berikut', 'source' => '#quizCountdownText', 'strip' => '^soal dalam', 'value' => '20s'],
+      ],
+      'buttons' => [
+          ['icon' => 'volume', 'label' => 'Suara', 'target' => '#soundBtn'],
+          ['icon' => 'refresh', 'label' => 'Ulang permainan', 'target' => '#restartBtn'],
+      ],
+      'hide' => ['body > header'],
+      'css' => 'body.has-qm-hud{padding-top:calc(var(--qm-hud-h) + 6px) !important}',
+  ]])
   @if(!empty($isHost))
   <style>
     /* Layar guru di HP: beri ruang di atas agar HUD guru tidak menutupi tombol header game. */

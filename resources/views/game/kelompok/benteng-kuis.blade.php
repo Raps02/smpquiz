@@ -67,21 +67,28 @@
 <body class="relative w-screen h-screen">
 
     <!-- Tombol Kembali Standar -->
-    @include('game.partials.game-back-button')
+    @include('game.partials.hud', ['hud' => [
+        'name' => $playerName ?? 'Pemain',
+        'stats' => [
+            ['label' => 'Benteng Merah', 'source' => '#redScore', 'value' => '0', 'number' => true],
+            ['label' => 'Benteng Biru', 'source' => '#blueScore', 'value' => '0', 'number' => true],
+            ['label' => 'Soal', 'source' => 'span:has(> #hudPosNum)', 'value' => '1', 'number' => true],
+            ['label' => 'Waktu', 'source' => '#hudTimer', 'strip' => '^\\W+', 'value' => '20s'],
+        ],
+        // Baris skor tim lama digantikan HUD; garis wilayah & pengumuman giliran tetap, tepat di bawah HUD.
+        'hide' => ['#legacyTopHud > div > div:first-child'],
+        'belowHud' => ['#legacyTopHud'],
+    ]])
 
     @if(!empty($isHost))
         @include('game.partials.host-game-controls')
-        {{-- HUD skor Benteng memenuhi bagian atas; tombol guru turun ke bawah HUD agar tidak menutupinya. --}}
-        <style>
-            #hostGameHudBar { top: calc(146px + env(safe-area-inset-top, 0px)) !important; }
-        </style>
     @endif
 
     <!-- Canvas Visual Medan Pertempuran Benteng 2D Pixel Art -->
     <canvas id="fortressCanvas"></canvas>
 
     <!-- Top HUD Bar: Status Markas Merah vs Biru & Garis Wilayah -->
-    <div class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 w-[95%] max-w-4xl xl:max-w-3xl z-30 pointer-events-auto">
+    <div id="legacyTopHud" class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 w-[95%] max-w-4xl xl:max-w-3xl z-30 pointer-events-auto">
         <div class="hud-glass rounded-2xl p-3 shadow-2xl flex flex-col gap-2">
             
             <div class="flex items-center justify-between">

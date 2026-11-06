@@ -104,7 +104,18 @@
 <body class="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between">
 
     <!-- Tombol Navigasi Standard -->
-    @include('game.partials.game-back-button')
+    @include('game.partials.hud', ['hud' => [
+        'name' => $pName ?? $playerName ?? 'Pemain',
+        'subSource' => '#hudGameMode',
+        'stats' => [
+            ['label' => 'Angka rahasiamu', 'source' => '#hudPlayerSecret', 'strip' => '^Rahasia:?', 'value' => '--'],
+            ['label' => 'Skormu', 'source' => '#myScoreText', 'value' => '0'],
+            ['label' => 'Lawan', 'source' => '#hudOpponentName', 'value' => '–'],
+            ['label' => 'Skor lawan', 'source' => '#hudOpponentScore', 'value' => '0', 'number' => true],
+        ],
+        'hide' => ['body > header'],
+        'css' => 'body.has-qm-hud{padding-top:calc(var(--qm-hud-h) + 4px) !important}',
+    ]])
 
     @if(!empty($isHost))
         @include('game.partials.host-game-controls')

@@ -329,6 +329,7 @@ function finish() {
 
 <!-- Host Leaderboard & Controls -->
 @include('game.partials.host-game-controls')
+@include('game.partials.hud-kelompok-engine')
 @include('partials.game.session-watch', ['roomCode' => $roomCode, 'isHost' => $isHost])
 </body>
 </html>

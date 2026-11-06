@@ -31,6 +31,7 @@
         ['key' => 'tarik_tambang', 'name' => 'Tarik Tambang', 'desc' => 'Jawaban benar menarik tali regumu.', 'img' => 'images/games/banner/tarik_tambang.jpg'],
         ['key' => 'balap_perahu', 'name' => 'Balap Perahu', 'desc' => 'Jawaban benar mendayung perahu regu.', 'img' => 'images/games/banner/balap_perahu.jpg'],
         ['key' => 'benteng_kuis', 'name' => 'Benteng Kuis', 'desc' => 'Rebut benteng lawan dengan menjawab.', 'img' => 'images/games/banner/benteng_kuis.jpg'],
+        ['key' => 'baseball_3d', 'name' => 'Baseball 3D', 'desc' => 'Adu jawab pemukul vs pitcher, lalu ayun.', 'img' => 'images/games/banner/baseball_3d.jpg'],
     ];
     $tamanThemes = [
         ['key' => 'taman_sekolah', 'name' => 'Sekolah', 'img' => 'images/games/banner/taman_bermain.jpg'],
@@ -273,7 +274,7 @@
         const themeCardsTamanBermain = document.getElementById('themeCardsTamanBermain');
         const themeCardsLabirin = document.getElementById('themeCardsLabirin');
 
-        const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang', 'balap_perahu', 'benteng_kuis'];
+        const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang', 'balap_perahu', 'benteng_kuis', 'baseball_3d'];
         const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'block_blast', 'rpg_sekolah', 'balap_lari', 'lantai_runtuh', 'tower_jump', 'ular_tangga', 'balapan_matematika', 'pc_3d_lab', 'tebak_angka'];
 
         function closeModalSesiDirectly() {

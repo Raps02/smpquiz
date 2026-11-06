@@ -95,6 +95,19 @@ const MY_ARENA = {{ max(1, (int) ($room->arena_id ?? 1)) }};
 
     <!-- Host Leaderboard & Controls -->
     @include('game.partials.host-game-controls')
+    @include('game.partials.hud', ['hud' => [
+        'name' => $playerName ?? 'Pemain',
+        'stats' => !empty($isHost) ? [] : [['label' => 'Bintang', 'source' => '#scoreDisplay', 'value' => '0']],
+        'buttons' => [
+            ['icon' => 'users', 'label' => 'Ganti avatar', 'target' => '#btnOpenAvatarModal'],
+            ['icon' => 'volume', 'label' => 'Suara', 'target' => '#btnToggleAudio'],
+            ['icon' => 'maximize', 'label' => 'Layar penuh', 'target' => '#btnToggleFullscreen'],
+        ],
+        'hide' => ['.top-hud-bar .player-profile-badge', '.top-hud-bar .stats-hud'],
+        'more' => ['.top-hud-bar .quest-tracker', '.bottom-hud-bar .emotes-toolbar', '.bottom-hud-bar .minimap-radar-box'],
+        // Pelacak "Pos Kuis" tetap di tengah, tepat di bawah HUD
+        'css' => 'body.has-qm-hud .hud-layer{padding-top:calc(var(--qm-hud-h) + 2px) !important} body.has-qm-hud .top-hud-bar{justify-content:center !important}',
+    ]])
 
     @if(!empty($isHost))
     <style>

@@ -347,10 +347,10 @@
                 </span>
                 {{-- Pilih tim & konfigurasi hanya untuk guru; murid memakai tim dari pembagian kelompok. --}}
                 @if(!empty($isHost))
-                <button class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="openLobbyModal()">
+                <button class="btn btn-sm btn-outline-light rounded-pill px-3" id="btnOpenTeamPicker" onclick="openLobbyModal()">
                     <i class="fa-solid fa-users me-1"></i>Pilih Tim
                 </button>
-                <button class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3" onclick="openConfigModal()">
+                <button class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3" id="btnOpenGameConfig" onclick="openConfigModal()">
                     <i class="fa-solid fa-sliders me-1"></i>Konfig
                 </button>
                 @endif
@@ -2141,5 +2141,33 @@
 
     <!-- Host Leaderboard & Controls -->
     @include('game.partials.host-game-controls')
+    @include('game.partials.hud', ['hud' => [
+        'name' => $pName ?? $playerName ?? 'Pemain',
+        'subSource' => '#playerIdentityBadge',
+        'stats' => [
+            ['label' => 'Tim Merah', 'source' => '#redScoreDisplay', 'value' => '0'],
+            ['label' => 'Tim Biru', 'source' => '#blueScoreDisplay', 'value' => '0'],
+            ['label' => 'Posisi pita', 'source' => '#ropePosText', 'strip' => '^Posisi Pita:?', 'value' => '0'],
+        ],
+        'buttons' => [
+            ['icon' => 'users', 'label' => 'Pilih tim', 'target' => '#btnOpenTeamPicker'],
+            ['icon' => 'settings', 'label' => 'Konfigurasi', 'target' => '#btnOpenGameConfig'],
+        ],
+        // Baris atas lama digantikan HUD; meteran tarikan tetap tampil tepat di bawah HUD.
+        'hide' => ['.hud-top > div:first-child'],
+        'belowHud' => ['.hud-top'],
+        // HP: nampan tenaga/emote jadi baris mendatar di atas panel soal (tidak menimpa pilihan jawaban)
+        'css' => '@media (max-width:640px){body.has-qm-hud .action-tray{flex-direction:row !important;top:auto !important;right:50% !important;transform:translateX(50%);bottom:calc(var(--tt-quiz-h, 270px) + 14px) !important;gap:8px} body.has-qm-hud .action-tray #staminaLabel{align-self:center} body.has-qm-hud #quizPanel #playerIdentityBadge{display:none}}',
+    ]])
+    <script>
+        // Tinggi panel soal → --tt-quiz-h, agar nampan tenaga di HP selalu tepat di atas panel soal.
+        (function () {
+            var panel = document.getElementById('quizPanel');
+            if (!panel || !window.ResizeObserver) return;
+            new ResizeObserver(function () {
+                document.documentElement.style.setProperty('--tt-quiz-h', Math.ceil(panel.getBoundingClientRect().height + 8) + 'px');
+            }).observe(panel);
+        })();
+    </script>
 </body>
 </html>

@@ -2063,5 +2063,27 @@ function loop(now){
 
 <!-- Host Leaderboard & Controls -->
 @include('game.partials.host-game-controls')
+@include('game.partials.hud', ['hud' => [
+    'name' => $playerName ?? 'Pemain',
+    'subSource' => '#hudLevel',
+    'stats' => [
+        ['label' => 'Bintang', 'source' => '#hudScore', 'value' => '0'],
+        ['label' => 'Waktu', 'source' => '#hudTime', 'value' => '0:00'],
+        ['label' => 'Petunjuk', 'source' => '#hintBadge', 'value' => '0'],
+    ],
+    'buttons' => [
+        ['icon' => 'lightbulb', 'label' => 'Petunjuk', 'target' => '#hintBtn'],
+        ['icon' => 'volume', 'label' => 'Suara', 'target' => '#soundBtn'],
+        ['icon' => 'maximize', 'label' => 'Layar penuh', 'target' => '#fsBtn'],
+        ['icon' => 'settings', 'label' => 'Jeda / menu', 'target' => '#pauseBtn'],
+    ],
+    'hide' => ['#hud .hud-tl', '#hud .hud-tr'],
+    'more' => ['#emoteBar', '#hud .hud-br'],
+    // Petunjuk keyboard (panjang) tidak menabrak bar emote: dibuka lewat "Lainnya"
+    'moreAlways' => ['#hud .hud-bl'],
+    'belowHud' => ['#hud .hud-tc'],
+    // Tombol sentuh (LARI/E) tidak tampil selama layar pilih karakter terbuka
+    'css' => 'body.has-qm-hud:has(#menu:not(.hidden)) #touch{display:none !important} body.has-qm-hud #menu{padding-top:calc(var(--qm-hud-h) + 8px) !important}',
+]])
 </body>
 </html>

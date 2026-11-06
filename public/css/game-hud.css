@@ -1,0 +1,267 @@
+/* =====================================================================
+ * HUD bersama semua game QuizMaster
+ * Zona tetap:  [Keluar][Pemain]      [statistik]      [ikon…][⋯]
+ * HP (<= 640px): statistik turun ke baris kedua; elemen tambahan dilipat ke "Lainnya".
+ * ===================================================================== */
+:root {
+    --qm-hud-h: 60px;               /* tinggi area HUD, diperbarui JS (dipakai game untuk jarak atas) */
+    --qm-hud-bg: rgba(12, 18, 32, 0.82);
+    --qm-hud-line: rgba(255, 255, 255, 0.14);
+    --qm-hud-text: #f8fafc;
+    --qm-hud-muted: #a8b3c7;
+    --qm-hud-accent: #34d399;
+    --qm-hud-radius: 12px;
+    --qm-hud-z: 9000;
+}
+
+.qm-hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: var(--qm-hud-z);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+    pointer-events: none;            /* area kosong tetap bisa diklik untuk game di bawahnya */
+    font-family: 'Figtree', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: var(--qm-hud-text);
+    line-height: 1.2;
+    -webkit-font-smoothing: antialiased;
+}
+.qm-hud * { box-sizing: border-box; }
+.qm-hud__group { display: flex; align-items: center; gap: 8px; pointer-events: auto; min-width: 0; }
+.qm-hud__group--left { flex: 0 1 auto; }
+.qm-hud__group--right { flex: 0 0 auto; justify-content: flex-end; }
+.qm-hud__stats {
+    position: absolute;
+    left: 50%;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    pointer-events: auto;
+    max-width: calc(100vw - 2 * 330px);
+}
+.qm-hud__stats:empty { display: none; }
+
+/* Kartu kaca dasar */
+.qm-hud__chip,
+.qm-hud__btn,
+.qm-hud__stat {
+    background: var(--qm-hud-bg);
+    border: 1px solid var(--qm-hud-line);
+    border-radius: var(--qm-hud-radius);
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+/* Tombol */
+.qm-hud__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 40px;
+    min-width: 40px;
+    padding: 0 12px;
+    color: var(--qm-hud-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 80ms ease-out;
+}
+.qm-hud__btn--icon { padding: 0; width: 40px; }
+.qm-hud__btn:hover { background: rgba(30, 41, 59, 0.92); border-color: rgba(255, 255, 255, 0.28); }
+.qm-hud__btn:active { transform: scale(0.96); }
+.qm-hud__btn:focus-visible { outline: 2px solid var(--qm-hud-accent); outline-offset: 2px; }
+.qm-hud__btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.qm-hud__btn.is-on { border-color: var(--qm-hud-accent); color: #bbf7d0; }
+.qm-hud__exit { color: #fecaca; }
+.qm-hud__exit:hover { border-color: rgba(248, 113, 113, 0.6); }
+.qm-hud__more { display: none; }
+
+/* Kartu pemain */
+.qm-hud__chip {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 40px;
+    padding: 0 12px 0 5px;
+    min-width: 0;
+}
+.qm-hud__avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #10b981, #0e7490);
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+}
+.qm-hud__who { display: flex; flex-direction: column; min-width: 0; }
+.qm-hud__name { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.qm-hud__sub { font-size: 11px; color: var(--qm-hud-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.qm-hud__sub:empty { display: none; }
+
+/* Statistik */
+.qm-hud__stat {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 64px;
+    height: 40px;
+    padding: 0 12px;
+    text-align: center;
+}
+.qm-hud__stat small { font-size: 10px; font-weight: 700; color: var(--qm-hud-muted); letter-spacing: 0; white-space: nowrap; }
+.qm-hud__stat b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+
+/* Lembar "Lainnya" */
+.qm-hud-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--qm-hud-z) + 2);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(2, 6, 14, 0.55);
+    font-family: 'Figtree', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+.qm-hud-sheet.is-open { display: flex; }
+.qm-hud-sheet__panel {
+    width: 100%;
+    max-width: 520px;
+    max-height: 78vh;
+    overflow-y: auto;
+    background: #0f172a;
+    border: 1px solid var(--qm-hud-line);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    color: var(--qm-hud-text);
+    box-shadow: 0 -18px 40px -12px rgba(0, 0, 0, 0.7);
+}
+.qm-hud-sheet__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.qm-hud-sheet__head h2 { margin: 0; font-size: 15px; font-weight: 800; }
+.qm-hud-sheet__actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.qm-hud-sheet__actions:empty { display: none; }
+.qm-hud-sheet__actions .qm-hud__btn { width: 100%; justify-content: flex-start; }
+.qm-hud-sheet__slot > * { margin: 0 auto 12px !important; }
+/* Elemen game yang dipindah ke lembar: lepas dari posisi melayangnya */
+.qm-hud-sheet [data-qm-hud-moved] {
+    position: static !important;
+    inset: auto !important;
+    top: auto !important; right: auto !important; bottom: auto !important; left: auto !important;
+    transform: none !important;
+    max-width: 100% !important;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* Elemen HUD lama milik game yang digantikan HUD bersama */
+[data-qm-hud-hidden] { display: none !important; }
+
+/* Tombol keluar lama (partial) disembunyikan; modal konfirmasinya tetap dipakai */
+body.has-qm-hud #qmGameExitHud { display: none !important; }
+
+/* Kontrol guru menyatu ke kanan HUD (layar lebar) */
+.qm-hud #hostGameHudBar[data-qm-hud-inline] {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    display: flex !important;
+    gap: 6px;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+.qm-hud #hostGameHudBar .host-badge-chip { display: none !important; }
+/* Bila belum menyatu (sesaat setelah dimuat): tetap di bawah HUD, kanan */
+body.has-qm-hud #hostGameHudBar:not([data-qm-hud-inline]):not([data-qm-hud-moved]) {
+    top: calc(var(--qm-hud-h) + 6px) !important;
+    right: 12px !important;
+    left: auto !important;
+    bottom: auto !important;
+}
+
+/* ---------- HP ---------- */
+@media (max-width: 640px) {
+    .qm-hud { flex-wrap: wrap; row-gap: 6px; padding: calc(8px + env(safe-area-inset-top, 0px)) 8px 8px; }
+    .qm-hud__btn { height: 38px; min-width: 38px; }
+    .qm-hud__btn--icon { width: 38px; }
+    .qm-hud__exit span { display: none; }
+    .qm-hud__exit { width: 38px; padding: 0; }
+    .qm-hud__chip { height: 38px; }
+    .qm-hud__name, .qm-hud__sub { max-width: 120px; }
+    /* Tombol ikon pindah ke "Lainnya"; hanya ⋯ yang tampil */
+    .qm-hud__group--right .qm-hud__btn:not(.qm-hud__more) { display: none; }
+    .qm-hud__more { display: inline-flex; }
+    .qm-hud__stats {
+        position: static;
+        transform: none;
+        order: 3;
+        width: 100%;
+        max-width: none;
+        justify-content: center;
+    }
+    .qm-hud__stat { flex: 1 1 0; min-width: 0; height: 36px; padding: 0 6px; }
+    .qm-hud__stat b { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .qm-hud__btn { transition: none; }
+}
+
+/* Tombol kontrol guru di dalam HUD memakai gaya tombol HUD */
+.qm-hud #hostGameHudBar .host-hud-btn {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: var(--qm-hud-radius) !important;
+    background: var(--qm-hud-bg) !important;
+    border: 1px solid var(--qm-hud-line) !important;
+    color: var(--qm-hud-text) !important;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.6) !important;
+    backdrop-filter: blur(8px);
+}
+.qm-hud #hostGameHudBar .host-hud-btn:hover { border-color: rgba(255, 255, 255, 0.28) !important; }
+.qm-hud #hostGameHudBar .host-hud-btn.start { border-color: rgba(52, 211, 153, 0.7) !important; color: #bbf7d0 !important; }
+.qm-hud #hostGameHudBar .host-hud-btn.primary { border-color: rgba(251, 191, 36, 0.7) !important; color: #fde68a !important; }
+/* Di lembar "Lainnya" (HP), tombol guru tampil bertumpuk penuh */
+.qm-hud-sheet #hostGameHudBar { flex-direction: column; gap: 8px; align-items: stretch !important; }
+.qm-hud-sheet #hostGameHudBar .host-hud-btn { justify-content: center; }
+
+/* Kebal terhadap gaya tombol umum milik game (mis. `button { padding: … }`) */
+.qm-hud :is(button, a),
+.qm-hud-sheet :is(button, a) {
+    margin: 0;
+    font-family: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+    line-height: 1.2;
+    width: auto;
+    min-height: 0;
+    box-sizing: border-box;
+}
+.qm-hud #hostGameHudBar .host-hud-btn {
+    width: auto !important;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap;
+}
+/* Kelompok kanan tidak boleh melewati tepi layar */
+.qm-hud__group--right { max-width: calc(100vw - 24px); flex-wrap: nowrap; }

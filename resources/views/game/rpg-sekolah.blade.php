@@ -1410,6 +1410,23 @@
 
     <!-- Host Leaderboard & Controls (Tetap di pojok kanan atas khusus guru tanpa bentrok tombol lain) -->
     @include('game.partials.host-game-controls')
+    @include('game.partials.hud', ['hud' => [
+        'name' => $playerName ?? 'Siswa',
+        'stats' => [
+            ['label' => 'XP', 'source' => '#hudScoreText', 'value' => '0', 'number' => true],
+            ['label' => 'Peringkat', 'source' => '#hudRankBadge', 'value' => '#1'],
+            ['label' => 'Pos', 'source' => '#hudQuestProgress', 'value' => '0 / 6', 'number' => true],
+            ['label' => 'Lokasi', 'source' => '#currentRoomName'],
+        ],
+        'buttons' => [
+            ['icon' => 'users', 'label' => 'Ganti karakter', 'target' => '#btnOpenAvatarModal'],
+            ['icon' => 'map', 'label' => 'Daftar pos kuis', 'target' => '#btnQuestOverview'],
+            ['icon' => 'trophy', 'label' => 'Peringkat kelas', 'target' => '#btnOpenLeaderboard'],
+            ['icon' => 'volume', 'label' => 'Suara', 'target' => '#btnToggleSound'],
+        ],
+        'hide' => ['#gameHud > div:first-child'],
+        'css' => 'body.has-qm-hud #gameHud{padding-top:calc(var(--qm-hud-h) + 4px) !important}',
+    ]])
     @include('game.partials.peek-client')
     @include('partials.game.session-watch', ['roomCode' => $room->code ?? $room->room_code ?? null, 'isHost' => $isHost ?? false])
 </body>

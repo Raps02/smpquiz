@@ -28,6 +28,7 @@
         ['game_kelompok', 'pvp_kelompok', 'game', 'tarik_tambang', '', 'Battle Tarik Tambang', 'images/games/banner/tarik_tambang.jpg', route('game.preview', 'tarik_tambang'), 'Dua kelompok adu cepat menjawab untuk menarik tambang melewati garis.'],
         ['game_kelompok', 'pvp_kelompok', 'game', 'balap_perahu', '', 'Balap Perahu Beregu', 'images/games/banner/balap_perahu.jpg', route('game.preview', 'balap_perahu'), 'Setiap kelompok punya perahu naga; tiap jawaban benar anggota memajukan perahunya.'],
         ['game_kelompok', 'pvp_kelompok', 'game', 'benteng_kuis', '', 'Benteng Kuis Kelompok', 'images/games/banner/benteng_kuis.jpg', route('game.preview', 'benteng_kuis'), 'Benteng Merah melawan Biru; jawaban benar setiap anggota merusak benteng lawan.'],
+        ['game_kelompok', 'pvp_kelompok', 'game', 'baseball_3d', '', 'Baseball Kuis 3D', 'images/games/banner/baseball_3d.jpg', route('game.preview', 'baseball_3d'), 'Dua kelompok bertanding bisbol 3D; pemukul dan pitcher adu cepat menjawab, lalu ayun tepat waktu untuk home run.'],
     ];
     $badgeText = ['kuis' => 'Format Kuis', 'game_individu' => 'Individu', 'game_kelompok' => 'Kelompok'];
     $filters = ['all' => ['Semua', 'Semua'], 'kuis' => ['Kuis', 'Kuis'], 'game_individu' => ['Individu', 'Game individu'], 'game_kelompok' => ['Kelompok', 'Game kelompok']];

@@ -40,6 +40,7 @@ class StudentGameController extends Controller
         'tarik_tambang' => 'Tarik Tambang', 'tarik-tambang' => 'Tarik Tambang',
         'balap_perahu' => 'Balap Perahu Naga', 'balap-perahu' => 'Balap Perahu Naga', 'regatta' => 'Balap Perahu Naga',
         'benteng_kuis' => 'Benteng Kuis', 'benteng-kuis' => 'Benteng Kuis', 'benteng' => 'Benteng Kuis',
+        'baseball_3d' => 'Baseball Kuis 3D', 'baseball-3d' => 'Baseball Kuis 3D', 'baseball3d' => 'Baseball Kuis 3D',
     ];
 
     /** Game Balapan Matematika: guru melihat lintasan di proyektor (bukan monitor solo). */
@@ -922,6 +923,10 @@ class StudentGameController extends Controller
                     'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'isHost' => $isHost,
+                    // Balapan serentak per sub-room: aba-aba GO = guru menekan Mulai + jeda (sama seperti Balapan Matematika).
+                    'raceStartAt' => $this->raceStartMs($session),
+                    'serverNowMs' => now()->getTimestampMs(),
+                    'participantId' => $participant?->id,
                 ]);
             }
 
@@ -949,6 +954,17 @@ class StudentGameController extends Controller
                     'questions' => $questionsForView,
                     'playerName' => $playerName,
                     'player' => (object) ['team' => $playerTeam],
+                    'isHost' => $isHost,
+                ]);
+            }
+
+            if ($gameKey === 'baseball_3d' || $gameKey === 'baseball-3d' || $gameKey === 'baseball3d') {
+                // Layar guru = wasit (memegang kunci & menilai); murid tidak menerima daftar soal sama sekali.
+                return view('game.kelompok.baseball-3d', [
+                    'room' => $room,
+                    'questions' => $isHost ? $questionsForView : [],
+                    'playerName' => $playerName,
+                    'participantId' => $participant?->id,
                     'isHost' => $isHost,
                 ]);
             }
@@ -1239,6 +1255,18 @@ class StudentGameController extends Controller
                     'questions' => $sampleQuestions,
                     'playerName' => $playerName,
                     'player' => (object) ['team' => 1],
+                    'isHost' => true,
+                    'isDemo' => true,
+                ]);
+
+            case 'baseball_3d':
+            case 'baseball-3d':
+            case 'baseball3d':
+                // Pratinjau: mode individu melawan tim komputer (mode kelompok butuh murid sungguhan).
+                return view('game.kelompok.baseball-3d', [
+                    'room' => $dummyRoom,
+                    'questions' => $sampleQuestions,
+                    'playerName' => $playerName,
                     'isHost' => true,
                     'isDemo' => true,
                 ]);

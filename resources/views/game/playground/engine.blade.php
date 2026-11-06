@@ -298,6 +298,10 @@
 
             if (joystickBase && joystickKnob) {
                 let activeTouchId = null;
+                // Titik tengah & jangkauan analog (sebelumnya tidak dideklarasikan sehingga analog error di HP).
+                let startX = 0;
+                let startY = 0;
+                let maxDist = 40;
 
                 joystickBase.addEventListener('touchstart', (e) => {
                     e.preventDefault();
@@ -307,6 +311,7 @@
                     const rect = joystickBase.getBoundingClientRect();
                     startX = rect.left + rect.width / 2;
                     startY = rect.top + rect.height / 2;
+                    maxDist = Math.max(24, (rect.width - joystickKnob.offsetWidth) / 2);
                     this.touchInput.active = true;
                     this.updateJoystick(touch.clientX, touch.clientY, startX, startY, maxDist, joystickKnob);
                 }, { passive: false });

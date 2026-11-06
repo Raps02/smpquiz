@@ -183,6 +183,21 @@
   </div>
   <div class="conn hidden" id="conn">Menyambung ulang…</div>
 
+  @include('game.partials.hud', ['hud' => [
+      'name' => $playerName ?? 'Pemain',
+      'sub' => $mode === 'host' ? 'Guru · PIN '.$roomCode : ($mode === 'demo' ? 'Pratinjau guru' : 'PIN '.$roomCode),
+      'stats' => [
+          ['label' => 'Waktu', 'source' => '#watch', 'value' => '00:00.0'],
+          ['label' => 'Soal', 'source' => '#qCounter', 'value' => '–', 'number' => true],
+          ['label' => 'Poin', 'source' => '#myPoints', 'value' => '0', 'number' => true],
+      ],
+      'buttons' => [
+          ['icon' => 'volume', 'label' => 'Suara', 'target' => '#mute'],
+      ],
+      'hide' => ['.wrap > .topbar'],
+      'css' => 'body.has-qm-hud .wrap{padding-top:calc(var(--qm-hud-h) + 4px) !important}',
+  ]])
+
   <script>
     window.MR_CONFIG = {
       mode: @json($mode),

@@ -19,6 +19,8 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     
     @include('partials.broadcasting-config')
+    {{-- Echo (Reverb): posisi pelari lain di sub-room yang sama --}}
+    @vite(['resources/js/app.js'])
     {{-- Dimuat di head: skrip game di body langsung memakainya. --}}
     @include('partials.game.answer-sync', ['roomCode' => $roomCode, 'isHost' => $isHost])
     {{-- Tailwind CDN (seperti Block Blast): halaman game tidak bergantung pada hasil npm run build. --}}
@@ -57,7 +59,16 @@
 <body class="relative w-screen h-screen bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
 
     <!-- Tombol Kembali Standar -->
-    @include('game.partials.game-back-button')
+    @include('game.partials.hud', ['hud' => [
+        'name' => $pName ?? $playerName ?? 'Pemain',
+        'stats' => [
+            ['label' => 'Poin', 'source' => '#hudScoreText', 'value' => '0 Poin', 'number' => true],
+            ['label' => 'Jarak', 'source' => '#hudDistanceText', 'value' => '0m'],
+            ['label' => 'Pos kuis', 'source' => '#hudStationCounter', 'value' => '0 / 10', 'number' => true],
+            ['label' => 'Posisi', 'source' => '#hudRankText', 'value' => '#1'],
+        ],
+        'hide' => ['#legacyTopHud'],
+    ]])
 
     @if(!empty($isHost))
         @include('game.partials.host-game-controls')
@@ -67,7 +78,7 @@
     <canvas id="runnerCanvas"></canvas>
 
     <!-- Top HUD Bar -->
-    <div class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex items-center justify-between gap-2">
+    <div id="legacyTopHud" class="fixed top-14 sm:top-16 xl:top-3 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-4xl xl:max-w-3xl pointer-events-none flex items-center justify-between gap-2">
         <!-- Runner Identity & Score -->
         <div class="hud-glass px-4 py-2 rounded-2xl flex items-center gap-3 shadow-lg pointer-events-auto">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-600 flex items-center justify-center font-black text-slate-950 text-base shadow">
@@ -83,7 +94,8 @@
                 </div>
                 <div class="text-sm font-black text-amber-300 flex items-center gap-2">
                     <span id="hudScoreText">0 Poin</span>
-                    <span class="text-xs text-slate-400 font-semibold" id="hudDistanceText">0m / 1000m</span>
+                    <span class="text-xs text-slate-400 font-semibold" id="hudDistanceText">0/1050m</span>
+                    <span class="hidden" id="hudRankText">#1</span>
                 </div>
             </div>
         </div>
@@ -113,6 +125,14 @@
         <div class="hud-glass px-3.5 py-2 rounded-xl text-slate-300 text-xs font-semibold flex items-center gap-2 shadow">
             <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-mono font-bold text-[11px] border border-slate-700">[SPASI] / [W] / [↑]</span>
             <span>Lompat Lewati Rintangan Gawang</span>
+        </div>
+    </div>
+
+    <!-- Aba-aba mulai serentak (3-2-1-GO) -->
+    <div id="raceCountdown" class="fixed inset-0 z-30 hidden items-center justify-center pointer-events-none" aria-live="assertive">
+        <div class="hud-glass rounded-3xl px-10 py-6 text-center shadow-2xl">
+            <div id="raceCountdownNum" class="font-black text-6xl sm:text-7xl text-amber-300 leading-none">3</div>
+            <div id="raceCountdownSub" class="mt-2 text-sm font-bold text-slate-300">Bersiap di garis start…</div>
         </div>
     </div>
 
@@ -180,6 +200,15 @@
                     <div class="text-[10px] text-slate-400 font-bold uppercase">Waktu</div>
                     <div class="text-xl font-black text-teal-300" id="victoryTime">0s</div>
                 </div>
+            </div>
+
+            <!-- Klasemen sub-room: jawaban benar terbanyak, lalu waktu finis tercepat -->
+            <div class="w-full text-left space-y-2">
+                <div class="flex items-center justify-between border-b border-white/10 pb-2">
+                    <span class="text-xs font-black text-amber-300 uppercase tracking-wider">🏁 Klasemen Arena</span>
+                    <span class="text-[10px] font-bold text-slate-400">Benar terbanyak, lalu tercepat</span>
+                </div>
+                <ol id="victoryRanking" class="space-y-1.5 text-xs"></ol>
             </div>
 
             <!-- Tinjau Pembahasan & Kunci Jawaban Lengkap (Di Garis Finish) -->
@@ -303,6 +332,124 @@
         }
 
         const GAME_QUESTIONS = getGameQuestions();
+
+        /* ================= Balapan Multipemain per Sub-Room ================= */
+        const IS_DEMO = ROOM_CODE === 'DEMO99';
+        const IS_HOST = @json((bool) $isHost);
+        const MY_ID = @json(isset($participantId) ? (string) $participantId : null) || 'me';
+        const ARENA_SUFFIX = @json($arenaChannelSuffix ?? '');
+        const SERVER_NOW_AT_LOAD = @json($serverNowMs ?? null);
+        const SERVER_OFFSET = SERVER_NOW_AT_LOAD ? (SERVER_NOW_AT_LOAD - Date.now()) : 0;
+        const serverNow = () => Date.now() + SERVER_OFFSET;
+        // Aba-aba GO (jam server). Pratinjau: 3,5 detik setelah dibuka. Sesi lama tanpa jam mulai: langsung jalan.
+        const RACE_START_AT = IS_DEMO ? serverNow() + 3500 : (@json($raceStartAt ?? null) || serverNow());
+        const MAX_LANES = 8;
+
+        // Pelari lain di arena yang sama: id -> {name, dist, shownDist, correct, finished, finishMs, stopped, seen}
+        const peers = new Map();
+        let raceChannel = null;
+
+        function peerName(v) { return String(v || 'Murid').slice(0, 24); }
+
+        function upsertPeer(id, data) {
+            id = String(id);
+            if (!id || id === MY_ID) return;
+            const p = peers.get(id) || { id, name: 'Murid', dist: 0, shownDist: 0, correct: 0, finished: false, finishMs: null, stopped: false, seen: Date.now() };
+            Object.assign(p, data);
+            peers.set(id, p);
+        }
+
+        function connectRace() {
+            if (IS_DEMO) { startDemoBots(); return; }
+            if (IS_HOST || !window.Echo) return;
+            try {
+                raceChannel = window.Echo.join('game.' + ROOM_CODE + ARENA_SUFFIX)
+                    .here((members) => members.forEach((m) => { if (m && m.role === 'student') upsertPeer(m.id, { name: peerName(m.name) }); }))
+                    .joining((m) => { if (m && m.role === 'student') upsertPeer(m.id, { name: peerName(m.name), seen: Date.now() }); })
+                    .leaving((m) => { if (m) peers.delete(String(m.id)); })
+                    .listenForWhisper('runner', (d) => {
+                        if (!d || d.id === undefined) return;
+                        upsertPeer(d.id, {
+                            name: peerName(d.name),
+                            dist: Math.max(0, Math.min(TOTAL_DISTANCE, Number(d.dist) || 0)),
+                            correct: Math.max(0, Number(d.correct) || 0),
+                            finished: !!d.finished,
+                            finishMs: d.finishMs == null ? null : Number(d.finishMs),
+                            stopped: !!d.stopped,
+                            seen: Date.now(),
+                        });
+                    });
+            } catch (e) { raceChannel = null; }
+
+            // Kirim posisi sendiri 2x per detik (hanya diteruskan Reverb, tidak menyentuh database).
+            setInterval(() => {
+                if (!raceChannel || state.waitingStart) return;
+                try {
+                    raceChannel.whisper('runner', {
+                        id: MY_ID, name: PLAYER_NAME, dist: Math.round(state.dist * 10) / 10,
+                        correct: state.correctCount, finished: state.isFinished, finishMs: state.finishMs, stopped: state.isPaused,
+                    });
+                } catch (e) {}
+            }, 500);
+
+            // Jumlah jawaban benar resmi (dinilai server) untuk klasemen, tiap 6 detik.
+            const syncOfficial = async () => {
+                try {
+                    const res = await fetch(`/game/${encodeURIComponent(ROOM_CODE)}/sync-progress`, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const myArena = Number(data.my_arena || 1);
+                    (data.participants || []).forEach((p) => {
+                        if (data.sub_rooms_enabled && Number(p.arena_id || 1) !== myArena) return;
+                        if (String(p.id) === MY_ID) return;
+                        const known = peers.get(String(p.id));
+                        upsertPeer(p.id, { name: peerName(p.name), correct: Math.max(Number(p.tasks_done) || 0, known ? known.correct : 0) });
+                    });
+                } catch (e) {}
+            };
+            syncOfficial();
+            setInterval(syncOfficial, 6000);
+        }
+
+        // Pratinjau guru: 3 pelari bot agar mode multipemain terlihat.
+        function startDemoBots() {
+            ['Siti', 'Budi', 'Rani'].forEach((name, i) => {
+                const bot = { name, dist: 0, shownDist: 0, correct: 0, finished: false, finishMs: null, stopped: false, seen: Date.now(),
+                              speed: 13.5 + i * 1.3, pauseUntil: 0, nextStation: 100 };
+                peers.set('bot-' + i, bot);
+            });
+            setInterval(() => {
+                const now = serverNow();
+                if (now < RACE_START_AT) return;
+                peers.forEach((b) => {
+                    if (b.finished) return;
+                    b.seen = Date.now();
+                    if (now < b.pauseUntil) { b.stopped = true; return; }
+                    b.stopped = false;
+                    b.dist = Math.min(TOTAL_DISTANCE, b.dist + b.speed * 0.2);
+                    if (b.nextStation <= STATIONS_COUNT * 100 && b.dist >= b.nextStation) {
+                        b.dist = b.nextStation; b.nextStation += 100;
+                        b.pauseUntil = now + 2500 + Math.random() * 4000;
+                        if (Math.random() < 0.7) b.correct++;
+                    }
+                    if (b.dist >= TOTAL_DISTANCE) { b.finished = true; b.finishMs = now - RACE_START_AT; }
+                });
+            }, 200);
+        }
+
+        /** Klasemen: jawaban benar terbanyak, lalu waktu finis tercepat, lalu yang terjauh. */
+        function standings() {
+            const me = { id: MY_ID, isMe: true, name: PLAYER_NAME, dist: state.dist, correct: state.correctCount, finished: state.isFinished, finishMs: state.finishMs };
+            const all = [me, ...peers.values()];
+            const t = (r) => (r.finished && r.finishMs != null ? r.finishMs : Infinity);
+            return all.sort((a, b) => (b.correct - a.correct) || (t(a) - t(b)) || (b.dist - a.dist));
+        }
+
+        function fmtTime(ms) {
+            if (ms == null) return '-';
+            const sec = Math.max(0, Math.round(ms / 1000));
+            return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+        }
 
         /* ================= Web Audio API Synthesizer ================= */
         class AudioSynth {
@@ -440,6 +587,8 @@
             startTime: Date.now(),
             isPaused: false,
             isFinished: false,
+            waitingStart: true,     // menunggu aba-aba GO
+            finishMs: null,         // waktu finis sejak GO (ms)
             floatingTexts: [],
             player: {
                 x: 180,
@@ -501,14 +650,60 @@
         let lastTime = performance.now();
 
         function gameLoop(now) {
-            const dt = (now - lastTime) / 1000;
+            const dt = Math.min(0.1, (now - lastTime) / 1000);
             lastTime = now;
 
-            if (!state.isPaused && !state.isFinished) {
+            updateCountdown();
+            if (!state.waitingStart && !state.isPaused && !state.isFinished) {
                 updateGame(dt);
             }
+            updatePeers(dt);
             drawGame();
             requestAnimationFrame(gameLoop);
+        }
+
+        /** Aba-aba mulai serentak mengikuti jam server: "mulai dalam N detik" lalu 3-2-1-GO. */
+        let goShownUntil = 0;
+        function updateCountdown() {
+            const box = document.getElementById('raceCountdown');
+            const remain = RACE_START_AT - serverNow();
+            if (state.waitingStart) {
+                if (remain > 0) {
+                    const sec = Math.ceil(remain / 1000);
+                    box.classList.remove('hidden'); box.classList.add('flex');
+                    document.getElementById('raceCountdownNum').textContent = sec <= 3 ? String(sec) : `${sec}`;
+                    document.getElementById('raceCountdownSub').textContent = sec <= 3 ? 'Bersiap…' : 'Menunggu semua pelari di garis start…';
+                    return;
+                }
+                state.waitingStart = false;
+                // Waktu dihitung sejak GO (bukan sejak halaman dibuka), agar adil untuk semua pelari.
+                state.startTime = Date.now() - Math.max(0, -remain);
+                if (remain > -2000) {
+                    goShownUntil = Date.now() + 800;
+                    document.getElementById('raceCountdownNum').textContent = 'GO!';
+                    document.getElementById('raceCountdownSub').textContent = 'Lari!';
+                    sound.correct();
+                }
+            }
+            if (goShownUntil && Date.now() > goShownUntil) {
+                goShownUntil = 0;
+                box.classList.add('hidden'); box.classList.remove('flex');
+            } else if (!goShownUntil && !box.classList.contains('hidden')) {
+                box.classList.add('hidden'); box.classList.remove('flex');
+            }
+        }
+
+        /** Haluskan posisi pelari lain (data datang tiap 0,5 detik). */
+        function updatePeers(dt) {
+            const now = Date.now();
+            peers.forEach((p) => {
+                const ageSec = Math.min(0.6, (now - (p.seen || now)) / 1000);
+                const target = p.dist + ((p.stopped || p.finished || state.waitingStart) ? 0 : 15 * ageSec);
+                p.shownDist += (Math.min(TOTAL_DISTANCE, target) - p.shownDist) * Math.min(1, dt * 6);
+            });
+            const order = standings();
+            const rankEl = document.getElementById('hudRankText');
+            if (rankEl) rankEl.textContent = `#${order.findIndex((r) => r.isMe) + 1} dari ${order.length}`;
         }
 
         function updateGame(dt) {
@@ -587,217 +782,245 @@
 
             // Update HUD
             document.getElementById('hudScoreText').textContent = `${state.score} Poin`;
-            document.getElementById('hudDistanceText').textContent = `${Math.floor(state.dist)}m / ${TOTAL_DISTANCE}m`;
+            document.getElementById('hudDistanceText').textContent = `${Math.floor(state.dist)}/${TOTAL_DISTANCE}m`;
             document.getElementById('hudStationCounter').textContent = `${state.solvedCount} / ${STATIONS_COUNT} Selesai`;
             const pct = Math.min(100, (state.dist / TOTAL_DISTANCE) * 100);
             document.getElementById('hudProgressBar').style.width = `${pct}%`;
         }
 
+        /** Urutan jalur tetap (berdasarkan id), maksimal 8 pelari per sub-room. */
+        function laneRunners() {
+            const others = [...peers.entries()].map(([id, p]) => Object.assign({ id }, p))
+                .sort((a, b) => Math.abs(a.shownDist - state.dist) - Math.abs(b.shownDist - state.dist))
+                .slice(0, MAX_LANES - 1);
+            const list = [{ id: MY_ID, isMe: true }, ...others];
+            return list.sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+        }
+
+        function drawRunnerSprite(px, baseY, scale, frame, alpha) {
+            const charImg = IMAGES.char;
+            const w = 48 * scale, hgt = 72 * scale;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            if (charImg && charImg.complete && charImg.naturalWidth > 0) {
+                ctx.drawImage(charImg, frame * 16, 2 * 24, 16, 24, px - w / 2, baseY - hgt, w, hgt);
+            } else {
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(px - 14 * scale, baseY - 48 * scale, 28 * scale, 48 * scale);
+            }
+            ctx.restore();
+        }
+
+        function drawNameTag(text, x, y, isMe) {
+            ctx.save();
+            ctx.font = `bold ${isMe ? 12 : 11}px Plus Jakarta Sans`;
+            const tw = ctx.measureText(text).width + 12;
+            ctx.fillStyle = isMe ? 'rgba(245, 158, 11, 0.95)' : 'rgba(15, 23, 42, 0.85)';
+            ctx.beginPath();
+            ctx.roundRect(x - tw / 2, y - 16, tw, 18, 9);
+            ctx.fill();
+            ctx.fillStyle = isMe ? '#1c1917' : '#f8fafc';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, x, y - 6.5);
+            ctx.restore();
+        }
+
+        let peerAnim = 0;
+
         function drawGame() {
             ctx.imageSmoothingEnabled = false;
             const w = canvas.width;
             const h = canvas.height;
-            const groundY = h * 0.68;
+            const SCALE_X = 16; // piksel per meter
 
-            // 1. Langit Sekolah (Twilight Sky Gradient)
-            const skyGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+            // Tata letak jalur: tiap pelari satu jalur, area lintasan di bagian bawah layar
+            const runners = laneRunners();
+            const n = runners.length;
+            const bottomPad = Math.max(16, h * 0.04);
+            const trackAreaH = Math.min(h * 0.46, Math.max(110, n * 74));
+            const laneH = trackAreaH / n;
+            const trackTop = h - bottomPad - trackAreaH;
+            const spriteScale = Math.min(1, (laneH * 0.95) / 72);
+
+            // 1. Langit
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, trackTop);
             skyGrad.addColorStop(0, '#0f172a');
             skyGrad.addColorStop(0.6, '#1e293b');
             skyGrad.addColorStop(1, '#334155');
             ctx.fillStyle = skyGrad;
-            ctx.fillRect(0, 0, w, groundY);
+            ctx.fillRect(0, 0, w, trackTop);
 
-            // 2. Latar Belakang Lapangan Hijau & Pohon (Parallax 0.3x)
-            const grassY = groundY - 70;
-            const grassTileH = 70;
+            // 2. Lapangan rumput & pepohonan (parallax)
+            const grassY = trackTop - 70;
             ctx.fillStyle = '#166534';
-            ctx.fillRect(0, grassY, w, grassTileH);
-
-            // Ubin rumput taman
+            ctx.fillRect(0, grassY, w, 70);
             const grassImg = IMAGES.grass;
             if (grassImg && grassImg.complete && grassImg.naturalWidth > 0) {
                 const tileW = 32;
                 const offsetG = Math.floor((state.dist * 4) % tileW);
-                for (let x = -tileW; x < w + tileW; x += tileW) {
-                    ctx.drawImage(grassImg, x - offsetG, grassY, tileW, tileW);
-                }
+                for (let x = -tileW; x < w + tileW; x += tileW) ctx.drawImage(grassImg, x - offsetG, grassY, tileW, tileW);
             }
-
-            // Pohon-pohon rindang di taman sekolah (Parallax)
-            const treeImg = IMAGES.tree;
-            const pineImg = IMAGES.pine;
-            const benchImg = IMAGES.bench;
-            const lampImg = IMAGES.lamp;
-
             for (let i = 0; i < 15; i++) {
-                const worldX = i * 220;
-                const screenX = Math.floor(worldX - (state.dist * 6) % (15 * 220));
-                
-                if (screenX > -100 && screenX < w + 100) {
-                    if (i % 3 === 0 && treeImg && treeImg.complete) {
-                        ctx.drawImage(treeImg, screenX, grassY - 55, 64, 64);
-                    } else if (i % 3 === 1 && pineImg && pineImg.complete) {
-                        ctx.drawImage(pineImg, screenX, grassY - 60, 48, 64);
-                    } else if (benchImg && benchImg.complete) {
-                        ctx.drawImage(benchImg, screenX, grassY + 10, 48, 24);
-                    }
-                    if (i % 2 === 0 && lampImg && lampImg.complete) {
-                        ctx.drawImage(lampImg, screenX + 110, grassY - 20, 24, 48);
-                    }
-                }
+                const screenX = Math.floor(i * 220 - (state.dist * 6) % (15 * 220));
+                if (screenX < -100 || screenX > w + 100) continue;
+                if (i % 3 === 0 && IMAGES.tree.complete) ctx.drawImage(IMAGES.tree, screenX, grassY - 55, 64, 64);
+                else if (i % 3 === 1 && IMAGES.pine.complete) ctx.drawImage(IMAGES.pine, screenX, grassY - 60, 48, 64);
+                else if (IMAGES.bench.complete) ctx.drawImage(IMAGES.bench, screenX, grassY + 10, 48, 24);
+                if (i % 2 === 0 && IMAGES.lamp.complete) ctx.drawImage(IMAGES.lamp, screenX + 110, grassY - 20, 24, 48);
             }
 
-            // 3. Lintasan Tartan Atletik Sekolah (Merah Bata Asli)
-            const trackTileH = h - groundY;
-            ctx.fillStyle = '#991b1b'; // Dasar tartan
-            ctx.fillRect(0, groundY, w, trackTileH);
-
+            // 3. Lintasan tartan: satu jalur per pelari
+            const camX = (dist) => Math.floor(state.player.x + (dist - state.dist) * SCALE_X);
+            ctx.fillStyle = '#7f1d1d';
+            ctx.fillRect(0, trackTop, w, h - trackTop);
             const trackImg = IMAGES.track;
-            if (trackImg && trackImg.complete && trackImg.naturalWidth > 0) {
-                const tW = 48; // Scaled track tile
-                const offsetT = Math.floor((state.dist * 16) % tW);
-                for (let x = -tW; x < w + tW; x += tW) {
-                    ctx.drawImage(trackImg, x - offsetT, groundY, tW, 72);
+            runners.forEach((r, i) => {
+                const top = trackTop + i * laneH;
+                ctx.fillStyle = r.isMe ? '#b91c1c' : (i % 2 ? '#991b1b' : '#8f1a1a');
+                ctx.fillRect(0, top, w, laneH);
+                if (trackImg && trackImg.complete && trackImg.naturalWidth > 0) {
+                    const tW = 48;
+                    const offsetT = Math.floor((state.dist * SCALE_X) % tW);
+                    ctx.globalAlpha = 0.55;
+                    for (let x = -tW; x < w + tW; x += tW) ctx.drawImage(trackImg, x - offsetT, top, tW, laneH);
+                    ctx.globalAlpha = 1;
                 }
-            }
-
-            // Garis putih pembatas lintasan tartan
+                if (r.isMe) {   // sorot jalur sendiri
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+                    ctx.fillRect(0, top, w, laneH);
+                }
+            });
+            // Garis putih antarjalur
             ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.moveTo(0, groundY);
-            ctx.lineTo(w, groundY);
-            ctx.moveTo(0, groundY + 74);
-            ctx.lineTo(w, groundY + 74);
-            ctx.stroke();
-
-            // Garis putus-putus pembatas jalur pelari
-            ctx.setLineDash([24, 20]);
-            ctx.lineDashOffset = -Math.floor((state.dist * 16) % 44);
-            ctx.beginPath();
-            ctx.moveTo(0, groundY + 36);
-            ctx.lineTo(w, groundY + 36);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            // Garis Finish di ujung 1000m
-            const finishDistFromPlayer = TOTAL_DISTANCE - state.dist;
-            const finishScreenX = state.player.x + finishDistFromPlayer * 16;
-            if (finishScreenX > -100 && finishScreenX < w + 100) {
-                const finImg = IMAGES.finish;
-                if (finImg && finImg.complete) {
-                    ctx.drawImage(finImg, finishScreenX, groundY, 32, 74);
-                }
+            ctx.lineWidth = 3;
+            for (let i = 0; i <= n; i++) {
+                const y = Math.round(trackTop + i * laneH);
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
             }
 
-            // 4. Rintangan Pagar Gawang (Hurdles) Menggunakan Aset
-            const hurdleImg = IMAGES.hurdle;
-            state.obstacles.forEach(obs => {
-                const ox = Math.floor(state.player.x + (obs.dist - state.dist) * 16);
-                if (ox > -60 && ox < w + 60) {
-                    ctx.save();
-                    if (obs.hit) {
-                        ctx.translate(ox, groundY);
-                        ctx.rotate(0.35);
-                        ctx.translate(-ox, -groundY);
-                        ctx.globalAlpha = 0.55;
-                    }
-                    if (hurdleImg && hurdleImg.complete && hurdleImg.naturalWidth > 0) {
-                        ctx.drawImage(hurdleImg, ox - 24, groundY - 14, 48, 24);
-                    } else {
-                        ctx.fillStyle = '#f59e0b';
-                        ctx.fillRect(ox - 3, groundY - 24, 6, 24);
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillRect(ox - 20, groundY - 28, 40, 8);
-                    }
-                    ctx.restore();
-                }
-            });
-
-            // 5. Pos Gerbang Kuis (10 Pos) Menggunakan Aset Pos Kuis Taman
-            const gatePad = IMAGES.gatePad;
-            const gateActive = IMAGES.gateActive;
-            const gateDone = IMAGES.gateDone;
-
-            state.stations.forEach(st => {
-                const gx = Math.floor(state.player.x + (st.dist - state.dist) * 16);
-                if (gx > -120 && gx < w + 120) {
-                    // Penanda podium lantai
-                    if (gatePad && gatePad.complete) {
-                        ctx.drawImage(gatePad, gx - 32, groundY + 8, 64, 32);
-                    }
-
-                    // Tiang Kios Pos Kuis
-                    const kImg = st.solved ? gateDone : gateActive;
-                    if (kImg && kImg.complete && kImg.naturalWidth > 0) {
-                        ctx.drawImage(kImg, gx - 28, groundY - 60, 56, 68);
-                    }
-
-                    // Papan Nomor Pos
-                    ctx.fillStyle = st.solved ? 'rgba(16, 185, 129, 0.95)' : 'rgba(245, 158, 11, 0.95)';
-                    ctx.fillRect(gx - 35, groundY - 80, 70, 20);
-                    ctx.fillStyle = '#0f172a';
-                    ctx.font = 'bold 11px Plus Jakarta Sans';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(`POS #${st.index + 1}`, gx, groundY - 66);
-                }
-            });
-
-            // 6. Karakter Murid Pelari (Spritesheet 2D Asli: olahraga_putra.png)
-            const charImg = IMAGES.char;
-            const shadowImg = IMAGES.shadow;
-            const px = state.player.x;
-            const py = groundY + 16 + state.player.y;
-
-            // Gambar bayangan karakter di lantai
-            if (shadowImg && shadowImg.complete) {
-                const shadowScale = Math.max(0.4, 1 - Math.abs(state.player.y) / 80);
-                const swW = 48 * shadowScale;
-                const swH = 20 * shadowScale;
-                ctx.drawImage(shadowImg, px - swW / 2, groundY + 28 - swH / 2, swW, swH);
-            }
-
-            // Nitro Trail saat mode turbo aktif
-            if (state.turboTimer > 0) {
-                ctx.globalAlpha = 0.35;
-                if (charImg && charImg.complete) {
-                    const col = state.player.frame;
-                    ctx.drawImage(charImg, col * 16, 2 * 24, 16, 24, px - 28 - 25, py - 56, 48, 72);
-                    ctx.drawImage(charImg, col * 16, 2 * 24, 16, 24, px - 28 - 50, py - 56, 48, 72);
-                }
-                ctx.globalAlpha = 1.0;
-            }
-
-            // Gambar Sprite Karakter Utama (Row 2 = Hadap Kanan Berlari)
-            if (charImg && charImg.complete && charImg.naturalWidth > 0) {
-                const col = state.player.isGrounded ? state.player.frame : 1; // frame lompat = 1
-                const row = 2; // Row 2 = Running Right
-                ctx.drawImage(charImg, col * 16, row * 24, 16, 24, px - 24, py - 56, 48, 72);
-            } else {
-                // Fallback
-                ctx.fillStyle = '#f59e0b';
-                ctx.fillRect(px - 14, py - 48, 28, 48);
-            }
-
-            // Indikator Nitro Badge
-            if (state.turboTimer > 0) {
-                ctx.fillStyle = '#f59e0b';
-                ctx.font = 'black 12px Plus Jakarta Sans';
-                ctx.textAlign = 'center';
-                ctx.fillText('🔥 NITRO SPRINT!', px, py - 68);
-            }
-
-            // Efek Teks Melayang (Lompatan Mulus +10 XP, Tersandung, dll)
-            state.floatingTexts.forEach(ft => {
+            // Garis pos kuis (melintang semua jalur) & garis finis
+            state.stations.forEach((st) => {
+                const gx = camX(st.dist);
+                if (gx < -60 || gx > w + 60) return;
                 ctx.save();
-                ctx.globalAlpha = Math.max(0, ft.alpha);
-                ctx.fillStyle = ft.color;
-                ctx.font = 'bold 12px Plus Jakarta Sans';
-                ctx.textAlign = 'center';
-                ctx.shadowColor = 'rgba(0,0,0,0.85)';
-                ctx.shadowBlur = 4;
-                ctx.fillText(ft.text, px, py - 60 + ft.offsetY);
+                ctx.setLineDash([6, 6]);
+                ctx.strokeStyle = st.solved ? 'rgba(16,185,129,0.9)' : 'rgba(245,158,11,0.9)';
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(gx, trackTop); ctx.lineTo(gx, trackTop + trackAreaH); ctx.stroke();
                 ctx.restore();
+                ctx.fillStyle = st.solved ? 'rgba(16, 185, 129, 0.95)' : 'rgba(245, 158, 11, 0.95)';
+                ctx.fillRect(gx - 32, trackTop - 22, 64, 18);
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 11px Plus Jakarta Sans';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'alphabetic';
+                ctx.fillText(`POS #${st.index + 1}`, gx, trackTop - 9);
+            });
+            const finishX = camX(TOTAL_DISTANCE);
+            if (finishX > -60 && finishX < w + 60) {
+                for (let y = trackTop; y < trackTop + trackAreaH; y += 12) {
+                    ctx.fillStyle = ((y - trackTop) / 12) % 2 ? '#ffffff' : '#0f172a';
+                    ctx.fillRect(finishX - 6, y, 6, 12);
+                    ctx.fillStyle = ((y - trackTop) / 12) % 2 ? '#0f172a' : '#ffffff';
+                    ctx.fillRect(finishX, y, 6, 12);
+                }
+            }
+
+            // 4. Rintangan gawang di setiap jalur (jalur sendiri: rintangan yang ditabrak tampak roboh)
+            const hurdleImg = IMAGES.hurdle;
+            runners.forEach((r, i) => {
+                const base = trackTop + (i + 1) * laneH - laneH * 0.18;
+                state.obstacles.forEach((obs) => {
+                    const ox = camX(obs.dist);
+                    if (ox < -60 || ox > w + 60) return;
+                    const hw = 48 * spriteScale, hh = 24 * spriteScale;
+                    ctx.save();
+                    if (r.isMe && obs.hit) {
+                        ctx.translate(ox, base); ctx.rotate(0.35); ctx.translate(-ox, -base);
+                        ctx.globalAlpha = 0.55;
+                    } else if (!r.isMe) {
+                        ctx.globalAlpha = 0.85;
+                    }
+                    if (hurdleImg && hurdleImg.complete && hurdleImg.naturalWidth > 0) ctx.drawImage(hurdleImg, ox - hw / 2, base - hh, hw, hh);
+                    else { ctx.fillStyle = '#f59e0b'; ctx.fillRect(ox - hw / 2, base - hh, hw, 6); }
+                    ctx.restore();
+                });
+            });
+
+            // 5. Pelari
+            peerAnim += 0.016;
+            runners.forEach((r, i) => {
+                const base = trackTop + (i + 1) * laneH - laneH * 0.12;
+                const nameY = base - 72 * spriteScale - 4;
+                if (r.isMe) {
+                    const px = state.player.x;
+                    const py = base + state.player.y * spriteScale;
+                    if (IMAGES.shadow.complete) {
+                        const sh = Math.max(0.4, 1 - Math.abs(state.player.y) / 80);
+                        ctx.drawImage(IMAGES.shadow, px - 24 * sh * spriteScale, base - 6, 48 * sh * spriteScale, 14 * sh * spriteScale);
+                    }
+                    if (state.turboTimer > 0) {
+                        drawRunnerSprite(px - 25, py, spriteScale, state.player.frame, 0.35);
+                        drawRunnerSprite(px - 50, py, spriteScale, state.player.frame, 0.2);
+                    }
+                    drawRunnerSprite(px, py, spriteScale, state.player.isGrounded ? state.player.frame : 1, 1);
+                    drawNameTag(n > 1 ? 'Kamu' : PLAYER_NAME, px, nameY + state.player.y * spriteScale, true);
+                    if (state.turboTimer > 0) {
+                        ctx.fillStyle = '#f59e0b';
+                        ctx.font = 'bold 12px Plus Jakarta Sans';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('🔥 NITRO!', px, nameY - 18);
+                    }
+                    state.floatingTexts.forEach((ft) => {
+                        ctx.save();
+                        ctx.globalAlpha = Math.max(0, ft.alpha);
+                        ctx.fillStyle = ft.color;
+                        ctx.font = 'bold 12px Plus Jakarta Sans';
+                        ctx.textAlign = 'center';
+                        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                        ctx.shadowBlur = 4;
+                        ctx.fillText(ft.text, px, nameY - 20 + ft.offsetY);
+                        ctx.restore();
+                    });
+                    return;
+                }
+                const px = camX(r.shownDist);
+                const moving = !(r.stopped || r.finished || state.waitingStart);
+                const frame = moving ? Math.floor(peerAnim * 10 + i) % 4 : 0;
+                const offline = Date.now() - (r.seen || 0) > 15000;
+                const label = `${r.name}${r.finished ? ' 🏁' : (r.stopped ? ' 📝' : '')}`;
+                if (px < 10 || px > w - 10) {
+                    // Pelari di luar layar: penanda di tepi jalur
+                    const gap = Math.round(r.shownDist - state.dist);
+                    const txt = px < 10 ? `◀ ${r.name} ${gap}m` : `${r.name} +${gap}m ▶`;
+                    ctx.save();
+                    ctx.font = 'bold 11px Plus Jakarta Sans';
+                    const tw = ctx.measureText(txt).width + 14;
+                    const tx = px < 10 ? 8 : w - 8 - tw;
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                    ctx.beginPath(); ctx.roundRect(tx, base - laneH * 0.5 - 9, tw, 18, 9); ctx.fill();
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(txt, tx + 7, base - laneH * 0.5);
+                    ctx.restore();
+                    return;
+                }
+                drawRunnerSprite(px, base, spriteScale, frame, offline ? 0.35 : 0.95);
+                drawNameTag(label, px, nameY, false);
+            });
+
+            // 6. Pos kuis milik sendiri (kios) di samping jalur sendiri
+            const myLane = runners.findIndex((r) => r.isMe);
+            const myBase = trackTop + (myLane + 1) * laneH;
+            state.stations.forEach((st) => {
+                const gx = camX(st.dist);
+                if (gx < -80 || gx > w + 80) return;
+                const kImg = st.solved ? IMAGES.gateDone : IMAGES.gateActive;
+                if (kImg && kImg.complete && kImg.naturalWidth > 0) {
+                    const kw = 40 * spriteScale + 16, kh = 48 * spriteScale + 20;
+                    ctx.drawImage(kImg, gx + 6, myBase - kh - laneH * 0.1, kw, kh);
+                }
             });
         }
 
@@ -937,14 +1160,20 @@
 
         function triggerFinish() {
             state.isFinished = true;
+            state.finishMs = Math.max(0, serverNow() - RACE_START_AT);
             sound.correct();
+            // Beri tahu pelari lain seketika (tidak menunggu siklus 0,5 detik).
+            if (raceChannel) {
+                try { raceChannel.whisper('runner', { id: MY_ID, name: PLAYER_NAME, dist: TOTAL_DISTANCE, correct: state.correctCount, finished: true, finishMs: state.finishMs, stopped: false }); } catch (e) {}
+            }
 
-            const elapsedSec = Math.floor((Date.now() - state.startTime) / 1000);
             const accuracy = Math.round((state.correctCount / STATIONS_COUNT) * 100);
 
             document.getElementById('victoryScore').textContent = `${state.score} Pts`;
             document.getElementById('victoryAccuracy').textContent = `${accuracy}%`;
-            document.getElementById('victoryTime').textContent = `${elapsedSec}s`;
+            document.getElementById('victoryTime').textContent = fmtTime(state.finishMs);
+            renderRanking();
+            setInterval(renderRanking, 1000);
 
             // Render Review & Pembahasan Jawaban Lengkap di Garis Finish
             const reviewList = document.getElementById('victoryReviewList');
@@ -966,6 +1195,22 @@
 
             document.getElementById('victoryModal').classList.remove('hidden');
             document.getElementById('victoryModal').classList.add('flex');
+        }
+
+        /** Klasemen arena di layar finis (diperbarui tiap detik selama teman masih berlari). */
+        function renderRanking() {
+            const box = document.getElementById('victoryRanking');
+            if (!box) return;
+            box.innerHTML = standings().map((r, i) => {
+                const medal = ['🥇', '🥈', '🥉'][i] || `${i + 1}.`;
+                const status = r.finished ? fmtTime(r.finishMs) : 'masih berlari';
+                return `<li class="flex items-center gap-2 px-3 py-2 rounded-xl border ${r.isMe ? 'bg-amber-400/15 border-amber-300/60' : 'bg-white/5 border-white/10'}">
+                    <span class="w-7 shrink-0 text-center font-black">${medal}</span>
+                    <span class="flex-1 min-w-0 truncate font-bold ${r.isMe ? 'text-amber-200' : 'text-white'}">${escapeHtml(r.isMe ? 'Kamu' : r.name)}</span>
+                    <span class="shrink-0 font-black text-emerald-300">${r.correct} benar</span>
+                    <span class="w-[5.5rem] shrink-0 text-right font-mono ${r.finished ? 'text-teal-200' : 'text-slate-400 italic'}">${status}</span>
+                </li>`;
+            }).join('');
         }
 
         async function resumeFromServer() {
@@ -993,8 +1238,9 @@
         }
 
         // Start Loop (setelah progres dari server dimuat)
+        // Waktu mulai diatur oleh aba-aba (updateCountdown), bukan saat halaman dibuka.
         resumeFromServer().finally(() => {
-            state.startTime = Date.now();
+            connectRace();
             requestAnimationFrame(gameLoop);
         });
     </script>
