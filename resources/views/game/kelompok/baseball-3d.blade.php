@@ -26,7 +26,7 @@
         @include('partials.broadcasting-config')
         @vite(['resources/js/app.js'])
     @endunless
-    <link rel="stylesheet" href="{{ asset('games/baseball3d/baseball3d.css') }}?v={{ @filemtime(public_path('games/baseball3d/baseball3d.css')) }}">
+    <link rel="stylesheet" href="{{ asset('assets/baseball3d/baseball3d.css') }}?v={{ @filemtime(public_path('assets/baseball3d/baseball3d.css')) }}">
     <style>
         html, body { margin: 0; height: 100%; background: #0b1530; overflow: hidden; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
         /* Game memenuhi layar di bawah HUD bersama (bukan kotak 16:9 kecil) */
@@ -60,7 +60,7 @@
         const ME = IS_HOST
             ? { id: 'host-' + @json(Auth::id()), name: @json($playerName ?? 'Guru') }
             : { id: String(@json($participantId ?? null) ?? ''), name: @json($playerName ?? 'Siswa') };
-        const VER = @json((string) @filemtime(public_path('games/baseball3d/src/pvp/host.js')));
+        const VER = @json((string) @filemtime(public_path('assets/baseball3d/src/pvp/host.js')));
 
         const root = document.getElementById('bbRoot');
         const boot = document.getElementById('bbBoot');
@@ -102,7 +102,7 @@
         try {
             if (IS_DEMO) {
                 // Pratinjau guru: mode individu melawan tim komputer, memakai soal paket.
-                const { mountBaseball3D } = await import(`/games/baseball3d/baseball3d.js?v=${VER}`);
+                const { mountBaseball3D } = await import(`/assets/baseball3d/baseball3d.js?v=${VER}`);
                 await mountBaseball3D(root, {
                     questions: QUESTIONS.length ? QUESTIONS : undefined,
                     title: 'Baseball Kuis 3D',
@@ -112,7 +112,7 @@
             } else {
                 if (!(await waitForEcho())) throw new Error('Koneksi realtime belum siap. Muat ulang halaman.');
                 if (IS_HOST && !QUESTIONS.length) throw new Error('Paket kuis ini belum punya soal.');
-                const { mountBaseball3DPvp } = await import(`/games/baseball3d/baseball3d-pvp.js?v=${VER}`);
+                const { mountBaseball3DPvp } = await import(`/assets/baseball3d/baseball3d-pvp.js?v=${VER}`);
                 const api = await mountBaseball3DPvp(root, {
                     role: IS_HOST ? 'host' : 'player',
                     room: ROOM,

@@ -78,6 +78,6 @@ class Baseball3DTest extends TestCase
         $this->actingAs($this->teacher)
             ->get('/game/preview/baseball_3d')
             ->assertOk()
-            ->assertSee('/games/baseball3d/baseball3d.js', false);
+            ->assertSee('/assets/baseball3d/baseball3d.js', false);
     }
 }
