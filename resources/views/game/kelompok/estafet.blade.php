@@ -57,7 +57,8 @@
 </script>
 </head>
 <body class="{{ !empty($isHost) ? 'has-host-hud' : '' }}" style="background-color: #0b1220; color: #f8fafc;">
-<script src="{{ asset('asset-kelompok-games/shared/engine.js') }}"></script>
+<script src="{{ asset('js/net-smooth.js') }}?v={{ @filemtime(public_path('js/net-smooth.js')) }}"></script>
+<script src="{{ asset('asset-kelompok-games/shared/engine.js') }}?v={{ @filemtime(public_path('asset-kelompok-games/shared/engine.js')) }}"></script>
 <script>
 /* =========================================================
    ESTAFET KUIS

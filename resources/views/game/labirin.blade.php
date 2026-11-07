@@ -7,6 +7,7 @@
 <title>🧩 Labirin Kuis - {{ $room->title ?? $room->quiz_title ?? 'Labirin SMP' }} | QuizMaster</title>
 @include('partials.prevent-back-cache')
 @include('partials.broadcasting-config')
+<script src="{{ asset('js/net-smooth.js') }}?v={{ @filemtime(public_path('js/net-smooth.js')) }}"></script>
 @vite(['resources/js/app.js'])
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
@@ -735,6 +736,18 @@ function nextQ(){ if(!QPOOL.length) QPOOL = shuffle([...QALL]); return QPOOL.pop
 
 /* ================= PROGRESS REPORTING & REAL-TIME MULTIPLAYER SYNC (REVERB) ================= */
 let otherPlayers = {};
+let lastFullBroadcast = 0;
+const netSmooth = window.NetSmooth ? window.NetSmooth.create() : null;
+
+/** Posisi tampilan pemain lain = hasil interpolasi berbuffer (dipanggil tiap frame). */
+function smoothOtherPlayers(){
+  if(!netSmooth) return;
+  for(const id in otherPlayers){
+    const op = otherPlayers[id];
+    const sp = netSmooth.sample(id);
+    if(op && sp){ op.x = sp.x; op.y = sp.y; op.moving = sp.moving; }
+  }
+}
 let gameChannel = null;
 let lastMoveBroadcast = 0;
 
@@ -787,11 +800,36 @@ function initRealtimeSync() {
         }
 
         try {
-            gameChannel = window.Echo.join('game.' + ROOM_DATA.code);
+            // Sub-Room aktif: tiap arena punya channel sendiri; guru (penonton) bergabung ke semua arena.
+            const base = 'game.' + ROOM_DATA.code;
+            const channelNames = !SUB_ROOMS_ON ? [base]
+                : (IS_SPECTATOR ? Array.from({ length: SUB_ROOMS_COUNT }, (_, k) => base + '.a' + (k + 1)) : [base + '.a' + MY_ARENA]);
+            channelNames.forEach((channelName, idx) => {
+                const ch = window.Echo.join(channelName);
+                if (idx === 0) gameChannel = ch;
 
-            gameChannel.here((members) => {
-                members.forEach(m => {
-                    if (m.role === 'host') return; // guru = penonton, tidak punya karakter
+                ch.here((members) => {
+                    members.forEach(m => {
+                        if (m.role === 'host') return; // guru = penonton, tidak punya karakter
+                        if (String(m.id) !== String(MY_PLAYER_ID)) {
+                            otherPlayers[m.id] = {
+                                id: m.id,
+                                arena: m.arena,
+                                name: m.name || 'Teman',
+                                char: m.avatar || 'siswa_putra_1',
+                                x: 24,
+                                y: 24,
+                                dir: 'down',
+                                moving: false,
+                                isHost: m.role === 'host',
+                                score: m.score || 0
+                            };
+                        }
+                    });
+                });
+
+                ch.joining((m) => {
+                    if (m.role === 'host') return;
                     if (String(m.id) !== String(MY_PLAYER_ID)) {
                         otherPlayers[m.id] = {
                             id: m.id,
@@ -807,57 +845,47 @@ function initRealtimeSync() {
                         };
                     }
                 });
-            });
 
-            gameChannel.joining((m) => {
-                if (m.role === 'host') return;
-                if (String(m.id) !== String(MY_PLAYER_ID)) {
-                    otherPlayers[m.id] = {
-                        id: m.id,
-                        arena: m.arena,
-                        name: m.name || 'Teman',
-                        char: m.avatar || 'siswa_putra_1',
-                        x: 24,
-                        y: 24,
-                        dir: 'down',
-                        moving: false,
-                        isHost: m.role === 'host',
-                        score: m.score || 0
-                    };
-                }
-            });
+                ch.leaving((m) => {
+                    delete otherPlayers[m.id];
+                    if (netSmooth) netSmooth.remove(m.id);
+                });
 
-            gameChannel.leaving((m) => {
-                delete otherPlayers[m.id];
-            });
+                ch.listenForWhisper('player-move', (data) => {
+                    if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID) || data.isHost) return;
+                    const prev = otherPlayers[data.id];
+                    // Pindah level = peta lain → jangan diinterpolasi dari posisi lama.
+                    if (prev && data.level !== undefined && prev.level !== undefined && data.level !== prev.level) netSmooth && netSmooth.remove(data.id);
+                    const { x, y, ...rest } = data;
+                    const op = Object.assign(prev || {}, rest, { seenAt: Date.now() });
+                    if (!netSmooth || typeof op.x !== 'number' || !netSmooth.has(data.id)) { op.x = x; op.y = y; }
+                    if (netSmooth) netSmooth.push(data.id, x, y, data.t);
+                    otherPlayers[data.id] = op;
+                });
 
-            gameChannel.listenForWhisper('player-move', (data) => {
-                if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID) || data.isHost) return;
-                otherPlayers[data.id] = Object.assign(otherPlayers[data.id] || {}, data, { seenAt: Date.now() });
-            });
-
-            gameChannel.listenForWhisper('gate-opened', (data) => {
-                if (!data || IS_SPECTATOR) return;
-                if (data.level !== undefined && data.level !== selLevel) return;
-                if (SUB_ROOMS_ON && data.arena !== undefined && Number(data.arena) !== MY_ARENA) return;
-                if (G && Array.isArray(G.gates) && data.gateIndex !== undefined && G.gates[data.gateIndex]) {
-                    G.gates[data.gateIndex].state = 'open';
-                }
-            });
-
-            const onSessionEnd = () => {
-                if (!IS_HOST) {
-                    running = false;
-                    if (typeof window.showSessionClosedModal === 'function') {
-                        window.showSessionClosedModal(3);
-                    } else {
-                        window.location.href = "{{ url('/') }}";
+                ch.listenForWhisper('gate-opened', (data) => {
+                    if (!data || IS_SPECTATOR) return;
+                    if (data.level !== undefined && data.level !== selLevel) return;
+                    if (SUB_ROOMS_ON && data.arena !== undefined && Number(data.arena) !== MY_ARENA) return;
+                    if (G && Array.isArray(G.gates) && data.gateIndex !== undefined && G.gates[data.gateIndex]) {
+                        G.gates[data.gateIndex].state = 'open';
                     }
-                }
-            };
+                });
 
-            gameChannel.listenForWhisper('game-ended', onSessionEnd);
-            gameChannel.listen('.GameSessionFinished', onSessionEnd);
+                const onSessionEnd = () => {
+                    if (!IS_HOST) {
+                        running = false;
+                        if (typeof window.showSessionClosedModal === 'function') {
+                            window.showSessionClosedModal(3);
+                        } else {
+                            window.location.href = "{{ url('/') }}";
+                        }
+                    }
+                };
+
+                ch.listenForWhisper('game-ended', onSessionEnd);
+                ch.listen('.GameSessionFinished', onSessionEnd);
+            });
         } catch (err) {
             console.warn('Realtime join error:', err);
         }
@@ -872,20 +900,28 @@ function broadcastMyPosition(force = false) {
     if (!force && now - lastMoveBroadcast < 80) return; // ~12 fps untuk koordinat mulus
     lastMoveBroadcast = now;
 
-    gameChannel.whisper('player-move', {
+    const msg = {
         id: MY_PLAYER_ID,
         x: Math.round(player.x),
         y: Math.round(player.y),
         dir: player.dir,
         moving: player.moving,
-        char: player.char,
-        isHost: IS_HOST,
-        name: player.name,
         level: selLevel,
         arena: MY_ARENA,
-        stage: G ? G.gates.filter(g => g.state === 'open').length : 0,
-        score: G ? G.score : 0
-    });
+        t: Date.now()
+    };
+    if (IS_HOST) msg.isHost = true;   // pratinjau guru: avatar guru tidak ditampilkan di layar lain
+    // Data yang jarang berubah cukup tiap 2 detik (penerima menyimpan nilai terakhir).
+    if (force || Date.now() - lastFullBroadcast > 2000) {
+        lastFullBroadcast = Date.now();
+        Object.assign(msg, {
+            char: player.char,
+            name: player.name,
+            stage: G ? G.gates.filter(g => g.state === 'open').length : 0,
+            score: G ? G.score : 0
+        });
+    }
+    gameChannel.whisper('player-move', msg);
 }
 
 function broadcastGateOpened(gateIndex) {
@@ -1471,7 +1507,9 @@ function update(dt){
   }
 
   const mag = Math.hypot(mx, my);
+  const wasMoving = player.moving;
   player.moving = mag > 0.05;
+  if (wasMoving && !player.moving) broadcastMyPosition(true);   // posisi akhir saat berhenti
   if(player.moving){
     if(Math.abs(mx) > Math.abs(my)) player.dir = mx > 0 ? 'right' : 'left';
     else player.dir = my > 0 ? 'down' : 'up';
@@ -2031,6 +2069,7 @@ let last = performance.now(), mmT = 0, hudT = 0;
 function loop(now){
   const dt = Math.min(0.05, (now-last)/1000); last = now;
   update(dt);
+  smoothOtherPlayers();
   render();
   mmT += dt; hudT += dt;
   if(running && mmT>0.15){ mmT=0; drawMinimap(); }

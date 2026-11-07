@@ -729,6 +729,8 @@
         initRealtimeWebSocket() {
             if (!ROOM_DATA.code) return;
             this.lastMoveBroadcast = 0;
+            this.lastFullBroadcast = 0;
+            this.netSmooth = window.NetSmooth ? window.NetSmooth.create() : null;
             if (IS_SPECTATOR) this.setupSpectatorPanel();
 
             const connectChannel = () => {
@@ -738,19 +740,50 @@
                 }
 
                 try {
-                    this.gameChannel = window.Echo.join('game.' + ROOM_DATA.code);
+                    // Sub-Room aktif: tiap arena punya channel sendiri (pesan gerak tidak dikirim ke arena lain).
+                    // Guru (penonton) bergabung ke semua arena agar tetap bisa memantau "Semua".
+                    const base = 'game.' + ROOM_DATA.code;
+                    const channelNames = !SUB_ROOMS_ON ? [base]
+                        : (IS_SPECTATOR ? Array.from({ length: SUB_ROOMS_COUNT }, (_, k) => base + '.a' + (k + 1)) : [base + '.a' + MY_ARENA]);
+                    channelNames.forEach((channelName, idx) => {
+                        const ch = window.Echo.join(channelName);
+                        if (idx === 0) this.gameChannel = ch;
 
-                    this.gameChannel.here((members) => {
-                        members.forEach(m => {
-                            if (m.role === 'host') return; // guru = penonton, tidak punya karakter
+                        ch.here((members) => {
+                            members.forEach(m => {
+                                if (m.role === 'host') return; // guru = penonton, tidak punya karakter
+                                if (String(m.id) !== String(MY_PLAYER_ID)) {
+                                    this.classmatesMap.set(String(m.id), {
+                                        id: m.id,
+                                        arena: m.arena,
+                                        name: m.name || 'Teman',
+                                        character: m.avatar || 'siswa_putra_1',
+                                        x: 1056 + (Math.random() - 0.5) * 60,
+                                        y: 840 + (Math.random() - 0.5) * 60,
+                                        targetX: 1056,
+                                        targetY: 840,
+                                        dir: 'down',
+                                        isMoving: false,
+                                        animFrame: 0,
+                                        speed: 2.8,
+                                        emote: null,
+                                        score: m.score || 0
+                                    });
+                                }
+                            });
+                            this.classmates = Array.from(this.classmatesMap.values());
+                        });
+
+                        ch.joining((m) => {
+                            if (m.role === 'host') return;
                             if (String(m.id) !== String(MY_PLAYER_ID)) {
                                 this.classmatesMap.set(String(m.id), {
                                     id: m.id,
                                     arena: m.arena,
                                     name: m.name || 'Teman',
                                     character: m.avatar || 'siswa_putra_1',
-                                    x: 1056 + (Math.random() - 0.5) * 60,
-                                    y: 840 + (Math.random() - 0.5) * 60,
+                                    x: 1056,
+                                    y: 840,
                                     targetX: 1056,
                                     targetY: 840,
                                     dir: 'down',
@@ -760,79 +793,59 @@
                                     emote: null,
                                     score: m.score || 0
                                 });
+                                this.classmates = Array.from(this.classmatesMap.values());
                             }
                         });
-                        this.classmates = Array.from(this.classmatesMap.values());
-                    });
 
-                    this.gameChannel.joining((m) => {
-                        if (m.role === 'host') return;
-                        if (String(m.id) !== String(MY_PLAYER_ID)) {
-                            this.classmatesMap.set(String(m.id), {
-                                id: m.id,
-                                arena: m.arena,
-                                name: m.name || 'Teman',
-                                character: m.avatar || 'siswa_putra_1',
-                                x: 1056,
-                                y: 840,
-                                targetX: 1056,
-                                targetY: 840,
-                                dir: 'down',
-                                isMoving: false,
-                                animFrame: 0,
-                                speed: 2.8,
-                                emote: null,
-                                score: m.score || 0
-                            });
+                        ch.leaving((m) => {
+                            this.classmatesMap.delete(String(m.id));
+                            if (this.netSmooth) this.netSmooth.remove(String(m.id));
                             this.classmates = Array.from(this.classmatesMap.values());
-                        }
-                    });
+                        });
 
-                    this.gameChannel.leaving((m) => {
-                        this.classmatesMap.delete(String(m.id));
-                        this.classmates = Array.from(this.classmatesMap.values());
-                    });
+                        ch.listenForWhisper('player-move', (data) => {
+                            if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID)) return;
+                            const key = String(data.id);
+                            if (this.netSmooth) this.netSmooth.push(key, data.x, data.y, data.t);
+                            let c = this.classmatesMap.get(key);
+                            if (!c) {
+                                c = {
+                                    id: data.id,
+                                    name: data.name || 'Teman',
+                                    character: data.character || 'siswa_putra_1',
+                                    x: data.x,
+                                    y: data.y,
+                                    targetX: data.x,
+                                    targetY: data.y,
+                                    dir: data.dir || 'down',
+                                    isMoving: !!data.isMoving,
+                                    animFrame: 0,
+                                    speed: 2.8,
+                                    emote: data.emote || null,
+                                    score: data.score || 0,
+                                    arena: data.arena
+                                };
+                                this.classmatesMap.set(key, c);
+                            } else {
+                                c.targetX = data.x;
+                                c.targetY = data.y;
+                                c.dir = data.dir || c.dir;
+                                c.isMoving = !!data.isMoving;
+                                c.character = data.character || c.character;
+                                if (data.name) c.name = data.name;
+                                if (data.emote) c.emote = data.emote;
+                                if (data.score !== undefined) c.score = data.score;
+                                if (data.arena !== undefined) c.arena = data.arena;
+                            }
+                            this.classmates = Array.from(this.classmatesMap.values());
+                        });
 
-                    this.gameChannel.listenForWhisper('player-move', (data) => {
-                        if (!data || !data.id || String(data.id) === String(MY_PLAYER_ID)) return;
-                        const key = String(data.id);
-                        let c = this.classmatesMap.get(key);
-                        if (!c) {
-                            c = {
-                                id: data.id,
-                                name: data.name || 'Teman',
-                                character: data.character || 'siswa_putra_1',
-                                x: data.x,
-                                y: data.y,
-                                targetX: data.x,
-                                targetY: data.y,
-                                dir: data.dir || 'down',
-                                isMoving: !!data.isMoving,
-                                animFrame: 0,
-                                speed: 2.8,
-                                emote: data.emote || null,
-                                score: data.score || 0,
-                                arena: data.arena
-                            };
-                            this.classmatesMap.set(key, c);
-                        } else {
-                            c.targetX = data.x;
-                            c.targetY = data.y;
-                            c.dir = data.dir || c.dir;
-                            c.isMoving = !!data.isMoving;
-                            c.character = data.character || c.character;
-                            if (data.emote) c.emote = data.emote;
-                            if (data.score !== undefined) c.score = data.score;
-                            if (data.arena !== undefined) c.arena = data.arena;
-                        }
-                        this.classmates = Array.from(this.classmatesMap.values());
-                    });
-
-                    this.gameChannel.listenForWhisper('game-ended', () => {
-                        this.onGameEndedByTeacher();
-                    });
-                    this.gameChannel.listen('.GameSessionFinished', () => {
-                        this.onGameEndedByTeacher();
+                        ch.listenForWhisper('game-ended', () => {
+                            this.onGameEndedByTeacher();
+                        });
+                        ch.listen('.GameSessionFinished', () => {
+                            this.onGameEndedByTeacher();
+                        });
                     });
                 } catch (e) {
                     console.warn('Realtime playground join error:', e);
@@ -848,18 +861,24 @@
             if (!force && now - this.lastMoveBroadcast < 80) return;
             this.lastMoveBroadcast = now;
 
-            this.gameChannel.whisper('player-move', {
+            const msg = {
                 id: MY_PLAYER_ID,
-                name: this.player.name,
-                character: this.player.character,
                 x: Math.round(this.player.x),
                 y: Math.round(this.player.y),
                 dir: this.player.dir,
                 isMoving: this.player.isMoving,
-                emote: this.player.emote,
-                score: this.player.score,
-                arena: MY_ARENA
-            });
+                arena: MY_ARENA,
+                t: Date.now()
+            };
+            if (this.player.emote) msg.emote = this.player.emote;
+            // Data yang jarang berubah cukup tiap 2 detik (penerima menyimpan nilai terakhir).
+            if (force || Date.now() - this.lastFullBroadcast > 2000) {
+                this.lastFullBroadcast = Date.now();
+                msg.name = this.player.name;
+                msg.character = this.player.character;
+                msg.score = this.player.score;
+            }
+            this.gameChannel.whisper('player-move', msg);
         }
 
         setupUIHandlers() {
@@ -1516,8 +1535,10 @@
                     }
                 }
             } else {
+                const wasMoving = this.player.isMoving;
                 this.player.isMoving = false;
                 this.player.animFrame = 0;
+                if (wasMoving) this.broadcastMyPosition(true);   // posisi akhir saat berhenti
             }
 
             // Clamping bounds
@@ -1568,6 +1589,12 @@
 
         updateClassmates(dt) {
             this.classmates.forEach(npc => {
+                const sp = this.netSmooth && this.netSmooth.sample(npc.id);
+                if (sp) {
+                    npc.x = sp.x; npc.y = sp.y;
+                    if (sp.moving) npc.animFrame += dt * 8; else npc.animFrame = 0;
+                    return;
+                }
                 if (npc.targetX !== undefined) {
                     const dx = npc.targetX - npc.x;
                     const dy = npc.targetY - npc.y;

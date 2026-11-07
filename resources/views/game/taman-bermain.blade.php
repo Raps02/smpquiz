@@ -20,6 +20,7 @@
     <title>🎪 Taman Petualangan ({{ $themeTitle }}) - {{ $room->title ?? $room->quiz_title ?? 'SMP' }} | QuizMaster</title>
     @include('partials.prevent-back-cache')
     @include('partials.broadcasting-config')
+    <script src="{{ asset('js/net-smooth.js') }}?v={{ @filemtime(public_path('js/net-smooth.js')) }}"></script>
     @vite(['resources/js/app.js'])
 
     <!-- Bootstrap 5 & Icons -->

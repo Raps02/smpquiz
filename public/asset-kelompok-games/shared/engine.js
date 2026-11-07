@@ -417,10 +417,10 @@ function makeNet() {
     const attach = t => { if (!ch || attached.has(t)) return; attached.add(t); ch.listenForWhisper(t, p => { if (p && p.from !== MV.meId) dispatch(t, p.d, p.from); }); };
     const init = () => {
       if (!window.Echo) { if (++tries === 30) MV.toast('⚠️ Laravel Echo belum dimuat. Lihat README bagian Mode Online.'); return setTimeout(init, 200); }
-      ch = window.Echo.join('mv.' + room);
+      ch = window.Echo.join('mv.' + room + (MV.cfg.arenaSuffix || ''));
       Object.keys(handlers).forEach(t => want.add(t));
       want.forEach(attach);
-      ch.leaving(u => dispatch('bye', {}, 'u-' + u.id));
+      ch.leaving(u => { if (NET_SMOOTH) NET_SMOOTH.remove('u-' + u.id); dispatch('bye', {}, 'u-' + u.id); });
     };
     init();
     return {send: (t, d) => { if (ch) ch.whisper(t, {d, from: MV.meId}); }, listen: t => { want.add(t); attach(t); }};
@@ -843,6 +843,8 @@ function beginPlay() {
 
 /* ---------------- LOOP ---------------- */
 let last = performance.now(), sendT = 0, stateT = 0, hudT = 0, mmT = 0, rosterT = 0;
+let lastPosKey = '', lastPosSend = 0, lastFullSend = 0;
+const NET_SMOOTH = window.NetSmooth ? window.NetSmooth.create() : null;
 function update(dt) {
   const G = MV.G; const paused = !G || G.paused || G.phase === 'end' || G.phase === 'countdown';
   const me = MV.me();
@@ -862,7 +864,12 @@ function update(dt) {
   for (const av of MV.avatars.values()) {
     if (av.id === MV.meId) continue;
     if (av.bot && MV.isHost) { if (!paused) { stepBot(av, dt); } else av.moving = false; continue; }
-    if (av.netX !== undefined) {
+    const sp = NET_SMOOTH && NET_SMOOTH.sample(av.id);
+    if (sp) {
+      // Posisi diputar sedikit di belakang waktu nyata, di antara dua pesan → halus walau pesan bergumpal.
+      av.x = sp.x; av.y = sp.y;
+      av.moving = sp.moving; if (av.moving) av.anim += dt * 8; else av.anim = 0;
+    } else if (av.netX !== undefined) {
       const dx = av.netX - av.x, dy = av.netY - av.y, d = Math.hypot(dx, dy);
       if (d > 48) { av.x = av.netX; av.y = av.netY; }
       else { const k = Math.min(1, dt * 12); av.x += dx * k; av.y += dy * k; }
@@ -888,9 +895,21 @@ function update(dt) {
   sendT += dt; stateT += dt; rosterT += dt;
   if (sendT > .1) {
     sendT = 0;
-    if (me) MV.send('pos', [me.id, Math.round(me.x), Math.round(me.y), me.dir[0], me.moving ? 1 : 0, me.name, me.team, me.char]);
+    const nowMs = Date.now();
+    if (me) {
+      const x = Math.round(me.x), y = Math.round(me.y), d = me.dir[0], m = me.moving ? 1 : 0;
+      const key = x + ',' + y + d + m;
+      const full = nowMs - lastFullSend > 2000;
+      // Diam = cukup detak 1x/detik (agar tidak dianggap keluar); bergerak = 10x/detik.
+      if (key !== lastPosKey || full || nowMs - lastPosSend > 1000) {
+        lastPosKey = key; lastPosSend = nowMs;
+        if (full) lastFullSend = nowMs;
+        // Nama/kelompok/karakter hanya dikirim tiap 2 detik (penerima memakai nilai terakhir).
+        MV.send('pos', [me.id, x, y, d, m, full ? me.name : null, full ? me.team : null, full ? me.char : null, nowMs]);
+      }
+    }
     if (MV.isHost) {
-      const bots = [...MV.avatars.values()].filter(a => a.bot).map(a => [a.id, Math.round(a.x), Math.round(a.y), a.dir[0], a.moving ? 1 : 0, a.name, a.team, a.char]);
+      const bots = [...MV.avatars.values()].filter(a => a.bot).map(a => [a.id, Math.round(a.x), Math.round(a.y), a.dir[0], a.moving ? 1 : 0, a.name, a.team, a.char, nowMs]);
       if (bots.length) MV.send('bpos', bots);
     }
   }
@@ -940,12 +959,19 @@ MV.start = async (game) => {
   // jaringan
   MV.net = makeNet();
   const upd = (p, isBot) => {
-    const [id, x, y, d, m, name, team, char] = p;
+    const [id, x, y, d, m, name, team, char, t] = p;
     if (id === MV.meId) return;
     let av = MV.avatars.get(id);
-    if (!av) { av = MV.addAvatar({id, name, team, char, x, y}); if (isBot) av.remoteBot = true; }
+    if (!av) {
+      if (name == null || team == null) return;   // tunggu pesan lengkap (maks. 2 detik)
+      av = MV.addAvatar({id, name, team, char, x, y}); if (isBot) av.remoteBot = true;
+    }
     if (av.bot && MV.isHost) return;
-    av.netX = x; av.netY = y; av.netM = !!m; av.dir = {d: 'down', u: 'up', l: 'left', r: 'right'}[d] || 'down'; av.name = name; av.team = team; av.char = char; av.seen = performance.now();
+    av.netX = x; av.netY = y; av.netM = !!m; av.dir = {d: 'down', u: 'up', l: 'left', r: 'right'}[d] || 'down'; av.seen = performance.now();
+    if (name != null) av.name = name;
+    if (team != null) av.team = team;
+    if (char != null) av.char = char;
+    if (NET_SMOOTH) NET_SMOOTH.push(id, x, y, t);
   };
   MV.on('pos', p => upd(p, false));
   MV.on('bpos', list => { if (!MV.isHost) list.forEach(p => upd(p, true)); });
