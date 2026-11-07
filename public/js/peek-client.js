@@ -100,6 +100,15 @@
   };
 
   PeekClient.prototype.capture = function () {
+    // Game yang papannya dari elemen HTML (bukan kanvas) bisa menyediakan penggambar sendiri:
+    // window.qmPeekCapture(canvasTujuan, lebarMaks) → true bila berhasil menggambar.
+    if (typeof global.qmPeekCapture === 'function') {
+      try {
+        if (global.qmPeekCapture(this.buffer, MAX_WIDTH)) {
+          return { image: this.buffer.toDataURL('image/jpeg', JPEG_QUALITY), width: this.buffer.width, height: this.buffer.height, note: null };
+        }
+      } catch (err) { /* lanjut ke kanvas biasa */ }
+    }
     const src = this.findGameCanvas();
     if (!src) return { image: null, note: 'Game ini tidak menampilkan kanvas yang bisa ditangkap.' };
     const scale = Math.min(1, MAX_WIDTH / src.width);
@@ -122,7 +131,14 @@
   PeekClient.prototype.sendFrame = function () {
     if (!this.streaming || this.uploading || document.hidden) return;
     this.uploading = true;
-    const shot = this.capture();
+    // Tangkap di dalam frame animasi (setelah game menggambar): kanvas WebGL masih berisi gambar.
+    let done = false;
+    const go = () => { if (done) return; done = true; this.upload(this.capture()); };
+    requestAnimationFrame(go);
+    setTimeout(go, 400); // cadangan bila frame animasi tertahan
+  };
+
+  PeekClient.prototype.upload = function (shot) {
     fetch('/game/' + encodeURIComponent(this.roomCode) + '/peek-frame', {
       method: 'POST',
       headers: {

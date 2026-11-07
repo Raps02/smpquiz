@@ -175,7 +175,7 @@
             </div>
             <div>
                 <label for="addUserEmail" class="ui-label">Email</label>
-                <input type="email" id="addUserEmail" name="email" required placeholder="nama@sekolah.sch.id" class="ui-input">
+                <input type="email" id="addUserEmail" name="email" required placeholder="nama@gmail.com" class="ui-input">
             </div>
             <div>
                 <label for="addUserRole" class="ui-label">Peran</label>

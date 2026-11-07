@@ -235,15 +235,11 @@ class EducationalDataSeeder extends Seeder
         );
 
         // 6B. Seed Data Kelas SMP Islam Parung
+        // Satu kelas per jenjang (sekolah tidak memakai rombel unggulan/reguler 7A, 7B, ...).
         $defaultClasses = [
-            ['name' => '7A', 'level' => 7, 'description' => 'Kelas VII Unggulan A'],
-            ['name' => '7B', 'level' => 7, 'description' => 'Kelas VII Reguler B'],
-            ['name' => '7C', 'level' => 7, 'description' => 'Kelas VII Reguler C'],
-            ['name' => '8A', 'level' => 8, 'description' => 'Kelas VIII Unggulan A'],
-            ['name' => '8B', 'level' => 8, 'description' => 'Kelas VIII Reguler B'],
-            ['name' => '8C', 'level' => 8, 'description' => 'Kelas VIII Reguler C'],
-            ['name' => '9A', 'level' => 9, 'description' => 'Kelas IX Persiapan Ujian A'],
-            ['name' => '9B', 'level' => 9, 'description' => 'Kelas IX Persiapan Ujian B'],
+            ['name' => '7', 'level' => 7, 'description' => 'Kelas VII'],
+            ['name' => '8', 'level' => 8, 'description' => 'Kelas VIII'],
+            ['name' => '9', 'level' => 9, 'description' => 'Kelas IX'],
         ];
 
         foreach ($defaultClasses as $c) {
@@ -263,7 +259,7 @@ class EducationalDataSeeder extends Seeder
             [
                 'user_id' => $teacher->id,
                 'quiz_title' => 'Matematika Dasar Kelas 7 - Bilangan Bulat',
-                'class_name' => '7A',
+                'class_name' => '7',
                 'session_type' => 'kuis',
                 'game_key' => 'kuis',
                 'mode' => 'individu',
@@ -272,7 +268,7 @@ class EducationalDataSeeder extends Seeder
             ]
         );
         if (! $liveSession->class_name) {
-            $liveSession->update(['class_name' => '7A']);
+            $liveSession->update(['class_name' => '7']);
         }
 
         $session2 = GameSession::firstOrCreate(
@@ -280,7 +276,7 @@ class EducationalDataSeeder extends Seeder
             [
                 'user_id' => $teacher->id,
                 'quiz_title' => 'IPA Terpadu - Sistem Peredaran Darah',
-                'class_name' => '7B',
+                'class_name' => '7',
                 'session_type' => 'game',
                 'game_key' => 'taman_bermain',
                 'game_theme' => 'taman_sekolah',
@@ -290,7 +286,7 @@ class EducationalDataSeeder extends Seeder
             ]
         );
         if (! $session2->class_name) {
-            $session2->update(['class_name' => '7B']);
+            $session2->update(['class_name' => '7']);
         }
 
         $session3 = GameSession::firstOrCreate(
@@ -298,7 +294,7 @@ class EducationalDataSeeder extends Seeder
             [
                 'user_id' => $teacher->id,
                 'quiz_title' => 'IPA Fisika - Hukum Newton tentang Gerak',
-                'class_name' => '8A',
+                'class_name' => '8',
                 'session_type' => 'game',
                 'game_key' => 'arena',
                 'mode' => 'pvp_kelompok',
@@ -307,7 +303,7 @@ class EducationalDataSeeder extends Seeder
             ]
         );
         if (! $session3->class_name) {
-            $session3->update(['class_name' => '8A']);
+            $session3->update(['class_name' => '8']);
         }
 
         // 8. Seed Participants

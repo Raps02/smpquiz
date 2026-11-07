@@ -17,7 +17,7 @@
         @csrf
         <div>
             <label for="email" class="ui-label">Email</label>
-            <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="nama@sekolah.sch.id" autocomplete="email" required autofocus class="ui-input">
+            <input type="email" id="email" name="email" value="{{ old('email') }}" placeholder="nama@gmail.com" autocomplete="email" required autofocus class="ui-input">
         </div>
         <div>
             <label for="password" class="ui-label">Kata sandi</label>

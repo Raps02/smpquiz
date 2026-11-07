@@ -177,18 +177,12 @@
                     </div>
                     <select id="modal_class_name" name="class_name" class="ui-select" required>
                         <option value="" disabled selected>Pilih kelas</option>
-                        @forelse($classroomsByLevel as $level => $classes)
-                            <optgroup label="Kelas {{ $level }}">
-                                @foreach($classes as $c)
-                                    <option value="{{ $c->name }}">{{ $c->name }}{{ $c->description ? ' ('.$c->description.')' : '' }}</option>
-                                @endforeach
-                            </optgroup>
+                        @forelse($availableClassrooms as $c)
+                            <option value="{{ $c->name }}">Kelas {{ $c->name }}</option>
                         @empty
-                            <option value="7A">7A</option>
-                            <option value="7B">7B</option>
-                            <option value="8A">8A</option>
-                            <option value="8B">8B</option>
-                            <option value="9A">9A</option>
+                            <option value="7">Kelas 7</option>
+                            <option value="8">Kelas 8</option>
+                            <option value="9">Kelas 9</option>
                         @endforelse
                         <option value="custom">Kelas lain (ketik sendiri)</option>
                     </select>

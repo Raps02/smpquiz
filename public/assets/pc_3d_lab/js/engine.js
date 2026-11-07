@@ -136,7 +136,7 @@ class Node {
 class Renderer {
     constructor(canvas) {
         this.canvas = canvas;
-        const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false });
+        const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
         if (!gl) throw new Error('WebGL tidak didukung browser ini.');
         this.gl = gl;
         this.geoCache = {};

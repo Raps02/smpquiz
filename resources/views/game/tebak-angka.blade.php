@@ -284,7 +284,7 @@
     </div>
 
     <!-- Scripts -->
-    <script src="{{ asset('js/guess-quiz-3d.js') }}"></script>
+    <script src="{{ asset('js/guess-quiz-3d.js') }}?v={{ @filemtime(public_path('js/guess-quiz-3d.js')) }}"></script>
     <script>
         (function() {
             // Web Audio API Sound Synthesizer

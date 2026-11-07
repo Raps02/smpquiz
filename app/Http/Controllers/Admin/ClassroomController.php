@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Classroom;
+use App\Models\GameSession;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -67,7 +69,7 @@ class ClassroomController extends Controller
         Classroom::create([
             'name' => trim($validated['name']),
             'level' => (int) $validated['level'],
-            'description' => $validated['description'] ? trim($validated['description']) : null,
+            'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'is_active' => $request->boolean('is_active', true),
         ]);
 
@@ -91,12 +93,23 @@ class ClassroomController extends Controller
             'level.required' => 'Tingkat jenjang kelas wajib dipilih.',
         ]);
 
-        $classroom->update([
-            'name' => trim($validated['name']),
-            'level' => (int) $validated['level'],
-            'description' => $validated['description'] ? trim($validated['description']) : null,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        $oldName = $classroom->name;
+        $newName = trim($validated['name']);
+
+        // Sesi menyimpan NAMA kelas (bukan id). Saat nama kelas diganti, riwayat sesinya ikut
+        // dipindah agar Laporan Nilai & filter kelas tidak terpecah (mis. "7A" lama vs "7" baru).
+        DB::transaction(function () use ($classroom, $validated, $request, $oldName, $newName) {
+            $classroom->update([
+                'name' => $newName,
+                'level' => (int) $validated['level'],
+                'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
+                'is_active' => $request->boolean('is_active', true),
+            ]);
+
+            if ($oldName !== $newName) {
+                GameSession::where('class_name', $oldName)->update(['class_name' => $newName]);
+            }
+        });
 
         return redirect()->route('admin.classrooms.index')
             ->with('success', 'Data kelas "'.$classroom->name.'" berhasil diperbarui!');

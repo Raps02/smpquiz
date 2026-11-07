@@ -738,6 +738,25 @@
       }
     }
 
+    // "Intip 1 Siswa": papan Block Blast berupa elemen HTML, jadi digambar ulang ke kanvas untuk monitor guru.
+    const PEEK_COLORS = { 'block-cyan': '#0284c7', 'block-orange': '#ea580c', 'block-purple': '#9333ea', 'block-yellow': '#eab308',
+      'block-green': '#16a34a', 'block-pink': '#db2777', 'block-red': '#dc2626', 'block-blue': '#2563eb' };
+    window.qmPeekCapture = (cv, maxW) => {
+      const size = Math.min(maxW, 360), pad = 12, head = 34, cell = (size - pad * 2) / GRID_SIZE;
+      cv.width = size; cv.height = size + head;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#1c130d'; x.fillRect(0, 0, cv.width, cv.height);
+      x.fillStyle = '#fcd34d'; x.font = 'bold 16px system-ui, sans-serif'; x.textBaseline = 'middle';
+      x.fillText('Skor ' + (scoreDisplay.textContent || '0'), pad, head / 2 + 2);
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          x.fillStyle = PEEK_COLORS[board[r][c]] || '#3a2a1e';
+          x.fillRect(pad + c * cell + 1, head + pad + r * cell + 1, cell - 2, cell - 2);
+        }
+      }
+      return true;
+    };
+
     function updateQuizHud() {
       const totalEl = document.getElementById('quizTotalCount');
       const countdownEl = document.getElementById('quizCountdownText');

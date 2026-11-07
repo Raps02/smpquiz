@@ -140,7 +140,7 @@
     canvas.className = 'gq3d-canvas';
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'Adegan kelas: dua murid bermain tebak angka');
-    var gl = canvas.getContext('webgl', { antialias: true, alpha: false }) ||
+    var gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true }) ||
       canvas.getContext('experimental-webgl');
     if (!gl) throw new Error('no webgl');
     this.canvas = canvas;
