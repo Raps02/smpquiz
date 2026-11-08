@@ -1065,7 +1065,7 @@ class SessionController extends Controller
     /**
      * Frame layar terakhir dari murid yang sedang diintip (dipanggil berkala oleh monitor guru).
      */
-    public function peekFrame(string $roomCode): JsonResponse
+    public function peekFrame(Request $request, string $roomCode): JsonResponse
     {
         $session = GameSession::where('room_code', $roomCode)->firstOrFail();
         $this->authorizeSessionHost($session);
@@ -1078,13 +1078,17 @@ class SessionController extends Controller
         }
 
         $frame = PeekService::frame($session, $target);
+        $seq = (int) ($frame['seq'] ?? 0);
+        $unchanged = $frame && $request->filled('since') && (int) $request->query('since') === $seq;
 
         return response()->json([
             'success' => true,
             'peek_target' => $target,
             'online' => PeekService::isOnline($session, $target),
             'frame' => $frame ? [
-                'image' => $frame['image'],
+                'seq' => $seq,
+                'unchanged' => $unchanged,
+                'image' => $unchanged ? null : $frame['image'],
                 'meta' => $frame['meta'],
                 'age_seconds' => max(0, time() - (int) $frame['at']),
             ] : null,

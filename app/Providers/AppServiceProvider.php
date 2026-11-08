@@ -53,7 +53,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('peek', function (Request $request) {
             $key = session('participant_id') ? 'peek_participant_'.session('participant_id') : $request->ip();
 
-            return Limit::perMinute(150)->by($key);
+            // Intip layar: murid yang diintip mengirim hingga ±5 frame/detik (+ cek status tiap 4 detik).
+            return Limit::perMinute(420)->by($key);
         });
 
         RateLimiter::for('game-actions', function (Request $request) {

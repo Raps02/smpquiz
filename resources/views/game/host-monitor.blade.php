@@ -115,6 +115,9 @@
             let totalQuestions = {{ (int) $totalQuestions }};
             let peekTarget = null;
             let peekTimer = null;
+            let peekSeq = 0;        // nomor frame terakhir yang sudah tampil
+            let peekLoopId = 0;     // mencegah dua rantai polling berjalan bersamaan
+            const PEEK_POLL_MS = 180;
 
             const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             const $ = (id) => document.getElementById(id);
@@ -220,14 +223,23 @@
                 renderPeekStats();
                 renderGrid();
                 await postPeek(id);
-                clearInterval(peekTimer);
-                peekTimer = setInterval(pullFrame, 800);
-                pullFrame();
+                peekSeq = 0;
+                clearTimeout(peekTimer);
+                const loop = ++peekLoopId;
+                // Rantai polling: minta frame berikutnya setelah jawaban sebelumnya diproses
+                // (tidak menumpuk seperti setInterval saat koneksi lambat).
+                const tick = async () => {
+                    if (loop !== peekLoopId || !peekTarget) return;
+                    const delay = await pullFrame();
+                    if (loop === peekLoopId && peekTarget) peekTimer = setTimeout(tick, delay ?? PEEK_POLL_MS);
+                };
+                tick();
             }
 
             async function stopPeek() {
                 peekTarget = null;
-                clearInterval(peekTimer);
+                peekLoopId++;
+                clearTimeout(peekTimer);
                 $('peekPanel').classList.add('hidden');
                 $('peekEmpty').classList.remove('hidden');
                 $('btnStopPeek').classList.add('hidden');
@@ -235,23 +247,36 @@
                 await postPeek(null);
             }
 
+            /** Mengembalikan jeda (ms) sebelum polling berikutnya. */
             async function pullFrame() {
-                if (!peekTarget) return;
+                if (!peekTarget) return PEEK_POLL_MS;
                 try {
-                    const res = await fetch(peekFrameUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
-                    if (!res.ok) return;
+                    const url = peekFrameUrl + (peekSeq ? `?since=${peekSeq}` : '');
+                    const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+                    if (!res.ok) return res.status === 429 ? 2000 : 1000;
                     const data = await res.json();
-                    if (!data.success) return;
+                    if (!data.success) return 1000;
                     // Target hilang (mis. kedaluwarsa): minta ulang
-                    if (data.peek_target !== peekTarget) { postPeek(peekTarget); return; }
+                    if (data.peek_target !== peekTarget) { postPeek(peekTarget); return 800; }
                     const frame = data.frame;
                     if (!data.online && !frame) {
                         $('peekStatus').textContent = 'murid offline';
                         $('peekPlaceholder').textContent = 'Murid sedang tidak membuka game.';
-                        return;
+                        return 1000;
+                    }
+                    if (frame && frame.unchanged) {
+                        // Belum ada frame baru: gambar lama tetap tampil
+                        $('peekStatus').textContent = frame.age_seconds <= 2 ? 'langsung' : `${frame.age_seconds} dtk lalu`;
+                        return PEEK_POLL_MS;
                     }
                     if (frame && frame.image) {
-                        $('peekImg').src = frame.image;
+                        // Dekode dulu di latar, baru ditukar → tanpa kedip saat berganti frame
+                        const next = new Image();
+                        next.src = frame.image;
+                        try { await next.decode(); } catch (e) { /* tetap tampilkan */ }
+                        if (!peekTarget) return PEEK_POLL_MS;
+                        $('peekImg').src = next.src;
+                        peekSeq = frame.seq || 0;
                         $('peekImg').classList.remove('hidden');
                         $('peekPlaceholder').classList.add('hidden');
                         $('peekStatus').textContent = frame.age_seconds <= 2 ? 'langsung' : `${frame.age_seconds} dtk lalu`;
@@ -260,8 +285,10 @@
                         $('peekPlaceholder').classList.remove('hidden');
                         $('peekPlaceholder').textContent = (frame.meta && frame.meta.note) || 'Layar game tidak dapat ditangkap.';
                         $('peekStatus').textContent = 'tanpa gambar';
+                        peekSeq = frame.seq || 0;
                     }
-                } catch (e) { /* abaikan, coba lagi */ }
+                } catch (e) { return 1000; /* abaikan, coba lagi */ }
+                return PEEK_POLL_MS;
             }
 
             $('btnStopPeek').onclick = stopPeek;

@@ -112,6 +112,20 @@ class HostMonitorAndPeekTest extends TestCase
         $this->actingAs($this->owner)->getJson(route('session.peek_frame', ['room_code' => $code]))
             ->assertOk()
             ->assertJsonPath('peek_target', $target->id)
+            ->assertJsonPath('frame.image', self::FRAME)
+            ->assertJsonPath('frame.seq', 1);
+
+        // Monitor menanyakan "ada frame setelah nomor 1?": belum ada → tanpa gambar (hemat data)
+        $this->actingAs($this->owner)->getJson(route('session.peek_frame', ['room_code' => $code]).'?since=1')
+            ->assertJsonPath('frame.unchanged', true)
+            ->assertJsonPath('frame.image', null);
+
+        // Frame baru → nomor naik dan gambar dikirim lagi
+        $this->asStudent($target)->postJson("/game/{$code}/peek-frame", ['image' => self::FRAME])->assertOk();
+        $this->app['session']->flush();
+        $this->actingAs($this->owner)->getJson(route('session.peek_frame', ['room_code' => $code]).'?since=1')
+            ->assertJsonPath('frame.seq', 2)
+            ->assertJsonPath('frame.unchanged', false)
             ->assertJsonPath('frame.image', self::FRAME);
 
         // Data bukan gambar ditolak (disimpan tanpa gambar)

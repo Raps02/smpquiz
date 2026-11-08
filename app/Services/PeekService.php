@@ -82,15 +82,19 @@ class PeekService
      */
     public static function storeFrame(GameSession $session, int $participantId, ?string $image, array $meta): void
     {
+        // Nomor urut: monitor guru cukup menanyakan "ada frame setelah nomor N?" sehingga
+        // frame yang sama tidak dikirim ulang (tayangan lebih lancar, data lebih hemat).
+        $previous = self::frame($session, $participantId);
         Cache::put(self::key($session, 'frame:'.$participantId), [
             'image' => $image,
             'meta' => $meta,
             'at' => time(),
+            'seq' => (int) ($previous['seq'] ?? 0) + 1,
         ], self::FRAME_TTL_SECONDS);
     }
 
     /**
-     * @return array{image: ?string, meta: array<string, mixed>, at: int}|null
+     * @return array{image: ?string, meta: array<string, mixed>, at: int, seq?: int}|null
      */
     public static function frame(GameSession $session, int $participantId): ?array
     {

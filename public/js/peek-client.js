@@ -3,7 +3,8 @@
  *
  * - Heartbeat setiap 4 detik ke /game/{room}/peek-status (status online di monitor guru).
  * - Bila guru memilih "Intip" murid ini, layar game (elemen <canvas> terbesar) ditangkap
- *   sebagai JPEG kecil (lebar maks 480px) ±1,3 fps dan dikirim ke server, hanya selama
+ *   sebagai JPEG kecil (lebar maks 400px) hingga ±5 fps (frame berikutnya dikirim begitu frame
+ *   sebelumnya selesai terkirim, jadi otomatis melambat di koneksi lemah) dan dikirim ke server, hanya selama
  *   guru masih mengintip. Murid diberi tanda "Guru sedang melihat layarmu".
  * - Event QuizControlEvent 'peek_request' (Reverb) mempercepat mulai/berhenti; polling tetap
  *   menjadi cadangan bila WebSocket tidak tersedia.
@@ -12,9 +13,9 @@
   'use strict';
 
   const STATUS_INTERVAL_MS = 4000;
-  const FRAME_INTERVAL_MS = 750;
-  const MAX_WIDTH = 480;
-  const JPEG_QUALITY = 0.55;
+  const FRAME_INTERVAL_MS = 200;   // jeda minimum antar frame (≈5 fps)
+  const MAX_WIDTH = 400;
+  const JPEG_QUALITY = 0.5;
 
   function PeekClient(opts) {
     this.roomCode = opts.roomCode;
@@ -67,11 +68,8 @@
     if (on === this.streaming) return;
     this.streaming = on;
     this.showBadge(on);
-    clearInterval(this.frameTimer);
-    if (on) {
-      this.sendFrame();
-      this.frameTimer = setInterval(() => this.sendFrame(), FRAME_INTERVAL_MS);
-    }
+    clearTimeout(this.frameTimer);
+    if (on) this.sendFrame();
   };
 
   PeekClient.prototype.showBadge = function (on) {
@@ -129,8 +127,10 @@
   };
 
   PeekClient.prototype.sendFrame = function () {
-    if (!this.streaming || this.uploading || document.hidden) return;
+    if (!this.streaming || this.uploading) return;
+    if (document.hidden) { this.scheduleNext(1000); return; }   // tab tidak aktif: cek lagi nanti
     this.uploading = true;
+    this.frameStartedAt = Date.now();
     // Tangkap di dalam frame animasi (setelah game menggambar): kanvas WebGL masih berisi gambar.
     let done = false;
     const go = () => { if (done) return; done = true; this.upload(this.capture()); };
@@ -150,10 +150,26 @@
       credentials: 'same-origin',
       body: JSON.stringify(shot)
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        // Server sibuk / dibatasi: mundur sebentar agar tidak membanjiri server.
+        if (!res.ok) { this.backoffMs = res.status === 429 ? 3000 : 1500; return null; }
+        this.backoffMs = 0;
+        return res.json();
+      })
       .then((data) => { if (data && data.peek === false) this.setStreaming(false); })
-      .catch(() => {})
-      .finally(() => { this.uploading = false; });
+      .catch(() => { this.backoffMs = 1500; })
+      .finally(() => {
+        this.uploading = false;
+        // Rantai frame: kirim berikutnya segera setelah yang ini selesai (min. FRAME_INTERVAL_MS).
+        const wait = this.backoffMs || Math.max(0, FRAME_INTERVAL_MS - (Date.now() - this.frameStartedAt));
+        this.scheduleNext(wait);
+      });
+  };
+
+  PeekClient.prototype.scheduleNext = function (delay) {
+    clearTimeout(this.frameTimer);
+    if (!this.streaming) return;
+    this.frameTimer = setTimeout(() => this.sendFrame(), delay);
   };
 
   global.PeekClient = PeekClient;
