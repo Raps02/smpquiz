@@ -128,6 +128,13 @@ class SessionController extends Controller
         // Keamanan (IDOR): tidak ada fallback ke paket soal milik guru lain. Sebelumnya quiz_id / judul
         // milik guru mana pun diterima sehingga soal, kunci, dan pembahasannya tersalin ke sesi ini.
 
+        // Sesi sekolah wajib memakai paket soal guru yang berisi soal (tidak ada soal bawaan/demo).
+        if (! $quiz || $quiz->questions->isEmpty()) {
+            return back()->withInput()->with('error', $quiz
+                ? 'Paket soal "'.$quiz->title.'" belum berisi soal. Tambahkan soal dulu di Bank Soal.'
+                : 'Pilih paket soal Anda sendiri. Kalau belum punya, buat dulu di Bank Soal.');
+        }
+
         $quizId = $quiz?->id;
         $questionsData = null;
 

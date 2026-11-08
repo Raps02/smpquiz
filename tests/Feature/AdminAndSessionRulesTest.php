@@ -13,6 +13,18 @@ class AdminAndSessionRulesTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Sesi wajib memakai paket soal milik guru yang berisi soal. */
+    private function makeQuiz(User $owner, string $title): Quiz
+    {
+        $quiz = Quiz::create(['user_id' => $owner->id, 'title' => $title, 'subject' => 'matematika']);
+        \App\Models\Question::create([
+            'quiz_id' => $quiz->id, 'question' => '2 + 2 = ?', 'correct_answer' => 'A',
+            'options' => [['kode' => 'A', 'teks' => '4'], ['kode' => 'B', 'teks' => '5']],
+        ]);
+
+        return $quiz;
+    }
+
     public function test_teacher_can_only_have_one_active_session(): void
     {
         $teacher = User::factory()->create([
@@ -20,6 +32,8 @@ class AdminAndSessionRulesTest extends TestCase
         ]);
 
         $this->actingAs($teacher);
+        $this->makeQuiz($teacher, 'Kuis Matematika Sesi 1');
+        $this->makeQuiz($teacher, 'Kuis Matematika Sesi 2');
 
         // 1. Sesi pertama berhasil dibuat
         $response1 = $this->post(route('session.store'), [
@@ -54,6 +68,8 @@ class AdminAndSessionRulesTest extends TestCase
         ]);
 
         $this->actingAs($admin);
+        $this->makeQuiz($admin, 'Admin Sesi 1');
+        $this->makeQuiz($admin, 'Admin Sesi 2');
 
         $this->post(route('session.store'), [
             'quiz_title' => 'Admin Sesi 1',
@@ -211,5 +227,33 @@ class AdminAndSessionRulesTest extends TestCase
         $responseB = $this->get(route('sessions.index'));
         $responseB->assertSee('Sesi Guru B');
         $responseB->assertDontSee('Sesi Guru A');
+    }
+
+    public function test_session_without_own_quiz_is_rejected_and_never_uses_demo_questions(): void
+    {
+        $teacher = User::factory()->create(['role' => 'guru']);
+
+        // Tanpa paket soal → ditolak (dulu: diam-diam memakai soal contoh bawaan)
+        $this->actingAs($teacher)->post(route('session.store'), [
+            'quiz_title' => 'Matematika Dasar Kelas 7 - Bilangan Bulat', 'session_type' => 'kuis', 'mode' => 'individu',
+        ])->assertSessionHas('error');
+        $this->assertSame(0, GameSession::count());
+
+        // Paket kosong → ditolak
+        Quiz::create(['user_id' => $teacher->id, 'title' => 'Paket kosong', 'subject' => 'ipa']);
+        $this->actingAs($teacher)->post(route('session.store'), [
+            'quiz_title' => 'Paket kosong', 'session_type' => 'kuis', 'mode' => 'individu',
+        ])->assertSessionHas('error');
+        $this->assertSame(0, GameSession::count());
+
+        // Form tidak lagi menawarkan paket contoh
+        $this->actingAs($teacher)->get('/dashboard')->assertOk()->assertDontSee('Contoh: Matematika Kelas 7', false);
+
+        // Sesi asli lama tanpa soal tidak diisi soal demo
+        $session = GameSession::create([
+            'user_id' => $teacher->id, 'quiz_title' => 'Lama', 'room_code' => '555111',
+            'session_type' => 'game', 'game_key' => 'block_blast', 'mode' => 'individu', 'status' => 'playing', 'settings' => [],
+        ]);
+        $this->assertSame([], app(\App\Http\Controllers\StudentGameController::class)->resolveQuestions($session));
     }
 }

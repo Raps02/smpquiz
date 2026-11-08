@@ -130,7 +130,7 @@
 
                 <div>
                     <label for="modalStudentName" class="ui-label">Nama</label>
-                    <input type="text" id="modalStudentName" name="student_name" placeholder="Contoh: Aisyah 7B" maxlength="30" autocomplete="off" required class="ui-input">
+                    <input type="text" id="modalStudentName" name="student_name" placeholder="Contoh: Aisyah Putri" maxlength="30" autocomplete="off" required class="ui-input">
                     <p class="ui-hint mt-1.5">Pakai nama yang dikenali gurumu.</p>
                 </div>
 

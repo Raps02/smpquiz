@@ -47,10 +47,30 @@
                     if (!input) return;
                     const show = input.type === 'password';
                     input.type = show ? 'text' : 'password';
-                    btn.textContent = show ? 'Sembunyikan' : 'Lihat';
+                    const label = show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi';
                     btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+                    btn.setAttribute('aria-label', label);
+                    btn.title = label;
+                    btn.querySelector('[data-eye="show"]')?.classList.toggle('hidden', show);
+                    btn.querySelector('[data-eye="hide"]')?.classList.toggle('hidden', !show);
+                    input.focus();
                 });
             });
+
+            // Atur sandi: beri tahu langsung apakah kedua kata sandi sudah sama (cegah salah ketik)
+            const pass1 = document.getElementById('password');
+            const pass2 = document.getElementById('password_confirmation');
+            const match = document.getElementById('passwordMatch');
+            if (pass1 && pass2 && match) {
+                const check = () => {
+                    if (!pass2.value) { match.classList.add('hidden'); return; }
+                    const same = pass1.value === pass2.value;
+                    match.textContent = same ? '✓ Kata sandi sudah sama' : 'Kata sandi belum sama';
+                    match.className = 'mt-1 text-[13px] font-semibold ' + (same ? 'text-school' : 'text-danger');
+                };
+                pass1.addEventListener('input', check);
+                pass2.addEventListener('input', check);
+            }
 
             // Status kirim
             document.querySelectorAll('form[data-busy-text]').forEach(form => {

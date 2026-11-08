@@ -1605,7 +1605,12 @@ class StudentGameController extends Controller
             })->toArray();
         }
 
-        return $this->defaultSampleQuestions();
+        // Soal bawaan hanya untuk pratinjau guru. Sesi asli tanpa soal tidak boleh diisi soal demo.
+        if (! $session->exists || $session->room_code === 'DEMO99') {
+            return $this->defaultSampleQuestions();
+        }
+
+        return [];
     }
 
     /**

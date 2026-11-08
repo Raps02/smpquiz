@@ -26,8 +26,9 @@ class DashboardController extends Controller
         $activeSessions = GameSession::where('user_id', $userId)->whereIn('status', ['waiting', 'playing'])->count();
 
         $totalStudents = SessionParticipant::whereIn('game_session_id', $userSessionIds)->count();
-        $avgScore = SessionParticipant::whereIn('game_session_id', $userSessionIds)->avg('score');
-        $averageScore = $avgScore !== null ? (int) round($avgScore) : 0;
+        // Rata-rata nilai skala 0-100 (sama seperti Laporan Nilai): poin murid dibagi poin maksimal
+        // sesinya (100 per soal). Sebelumnya poin mentah dirata-rata → muncul "338 dari 100".
+        $averageScore = $this->averageNormalizedScore($userSessionIds);
 
         $totalQuizzes = Quiz::where('user_id', $userId)->count();
 
@@ -62,5 +63,35 @@ class DashboardController extends Controller
             'quizzes',
             'topStudents'
         ));
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, int>  $sessionIds
+     */
+    private function averageNormalizedScore($sessionIds): int
+    {
+        $sessions = GameSession::whereIn('id', $sessionIds)->get(['id', 'quiz_id', 'questions_data']);
+        $sum = 0.0;
+        $count = 0;
+        foreach ($sessions as $session) {
+            $scores = SessionParticipant::where('game_session_id', $session->id)->pluck('score');
+            if ($scores->isEmpty()) {
+                continue;
+            }
+            $total = is_array($session->questions_data) ? count($session->questions_data) : 0;
+            if ($total === 0 && $session->quiz_id) {
+                $total = (int) \App\Models\Question::where('quiz_id', $session->quiz_id)->count();
+            }
+            if ($total === 0) {
+                $total = max(1, (int) ceil(((int) $scores->max()) / 100));
+            }
+            $max = max(100, $total * 100);
+            foreach ($scores as $score) {
+                $sum += min(100, max(0, ($score / $max) * 100));
+                $count++;
+            }
+        }
+
+        return $count ? (int) round($sum / $count) : 0;
     }
 }

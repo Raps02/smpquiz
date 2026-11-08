@@ -201,7 +201,7 @@
                 </div>
                 <div>
                     <label for="requestSubjectNotes" class="ui-label">Kelas yang diajar <span class="font-normal text-ink-3">(opsional)</span></label>
-                    <textarea name="notes" id="requestSubjectNotes" rows="2" placeholder="Contoh: 7A, 7B, dan 8A" class="ui-textarea"></textarea>
+                    <textarea name="notes" id="requestSubjectNotes" rows="2" placeholder="Contoh: Kelas 7 dan 8" class="ui-textarea"></textarea>
                 </div>
                 <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
                     <button type="button" id="btnCancelRequestSubject" class="ui-btn ui-btn-ghost">Batal</button>

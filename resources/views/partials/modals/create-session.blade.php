@@ -200,16 +200,13 @@
                     </div>
                     <select id="modal_quiz_title" name="quiz_title" class="ui-select" required onchange="const opt = this.options[this.selectedIndex]; document.getElementById('modal_hidden_quiz_id').value = opt ? (opt.getAttribute('data-quiz-id') || '') : '';">
                         <option value="" disabled selected>Pilih paket soal</option>
-                        @forelse($availableQuizzes as $qItem)
+                        @foreach($availableQuizzes as $qItem)
                             <option value="{{ $qItem->title }}" data-quiz-id="{{ $qItem->id }}">{{ $qItem->title }} ({{ $qItem->questions_count }} soal)</option>
-                        @empty
-                            <option value="Matematika Dasar Kelas 7 - Bilangan Bulat">Contoh: Matematika Kelas 7, Bilangan Bulat</option>
-                            <option value="IPA Terpadu - Sistem Peredaran Darah">Contoh: IPA, Sistem Peredaran Darah</option>
-                        @endforelse
+                        @endforeach
                     </select>
                     <input type="hidden" name="quiz_id" id="modal_hidden_quiz_id" value="">
                     @if($availableQuizzes->isEmpty())
-                        <p class="ui-hint">Anda belum punya paket soal. Paket contoh di atas memakai soal bawaan.</p>
+                        <p class="ui-hint">Anda belum punya paket soal. <a href="{{ route('quiz.create') }}" class="font-semibold text-school hover:underline">Buat paket soal</a> dulu sebelum membuat sesi.</p>
                     @endif
                 </div>
 

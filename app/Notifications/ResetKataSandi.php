@@ -23,11 +23,17 @@ class ResetKataSandi extends Notification
 
         return (new MailMessage)
             ->subject('Atur ulang kata sandi QuizMaster')
-            ->greeting('Halo, '.$notifiable->name.'!')
-            ->line('Kami menerima permintaan untuk mengatur ulang kata sandi akun QuizMaster SMP Islam Parung Anda.')
-            ->action('Atur ulang kata sandi', $url)
-            ->line('Tautan ini berlaku 60 menit dan hanya bisa dipakai sekali.')
-            ->line('Jika Anda tidak meminta ini, abaikan email ini. Kata sandi Anda tidak berubah.')
-            ->salutation('Salam, Tim QuizMaster SMP Islam Parung');
+            ->view(['emails.aksi', 'emails.aksi-teks'], [
+                'judul' => 'Atur ulang kata sandi',
+                'preheader' => 'Tautan untuk membuat kata sandi baru, berlaku 60 menit.',
+                'sapaan' => 'Halo, '.rtrim($notifiable->name, '.').'.',
+                'paragraf' => ['Kami menerima permintaan untuk mengatur ulang kata sandi akun QuizMaster SMP Islam Parung Anda. Tekan tombol di bawah untuk membuat kata sandi baru.'],
+                'info' => ['Akun' => $notifiable->email],
+                'tombol' => ['label' => 'Atur ulang kata sandi', 'url' => $url],
+                'catatan' => [
+                    'Tautan ini berlaku 60 menit dan hanya bisa dipakai sekali.',
+                    'Jika Anda tidak meminta ini, abaikan email ini. Kata sandi Anda tidak berubah.',
+                ],
+            ]);
     }
 }

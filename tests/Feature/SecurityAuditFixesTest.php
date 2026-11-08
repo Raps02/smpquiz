@@ -68,15 +68,8 @@ class SecurityAuditFixesTest extends TestCase
             'mode' => 'individu',
         ]);
 
-        $session = GameSession::where('user_id', $this->teacherA->id)->latest('id')->first();
-        $this->assertNotNull($session);
-        $this->assertNotSame($this->secretQuiz->id, $session->quiz_id);
-        $this->assertStringNotContainsString('PembahasanRahasiaGuruB', json_encode($session->questions_data ?? []));
-
-        // Saat dimainkan, judul yang sama juga tidak boleh meresolusi ke paket soal guru B
-        $html = $this->actingAs($this->teacherA)->get("/game/{$session->room_code}/play")->getContent();
-        $this->assertStringNotContainsString('PembahasanRahasiaGuruB', $html);
-        $this->assertStringNotContainsString('Soal rahasia guru B', $html);
+        // Paket soal guru lain tidak bisa dipakai sama sekali: sesi tidak dibuat.
+        $this->assertNull(GameSession::where('user_id', $this->teacherA->id)->first());
     }
 
     /** H2 (sumber daftar) */

@@ -24,12 +24,17 @@ class AkunGuruDibuat extends Notification
 
         return (new MailMessage)
             ->subject('Akun QuizMaster Anda sudah dibuat')
-            ->greeting('Assalamu\'alaikum, '.$notifiable->name.'!')
-            ->line('Admin sekolah telah membuatkan akun QuizMaster SMP Islam Parung untuk Anda, hasil kolaborasi SMP Islam Parung & Universitas Pamulang.')
-            ->line('Email untuk masuk: '.$notifiable->email)
-            ->action('Buat kata sandi', $url)
-            ->line('Tautan ini berlaku 7 hari. Setelah kata sandi dibuat, Anda bisa langsung masuk.')
-            ->line('Jika tautan kedaluwarsa, pakai menu "Lupa kata sandi?" di halaman masuk atau minta admin mengirim ulang.')
-            ->salutation('Salam, Tim QuizMaster SMP Islam Parung');
+            ->view(['emails.aksi', 'emails.aksi-teks'], [
+                'judul' => 'Akun Anda sudah siap',
+                'preheader' => 'Buat kata sandi untuk mulai memakai QuizMaster SMP Islam Parung.',
+                'sapaan' => 'Assalamu\'alaikum, '.rtrim($notifiable->name, '.').'.',
+                'paragraf' => ['Admin sekolah telah membuatkan akun QuizMaster SMP Islam Parung untuk Anda. Buat kata sandi terlebih dahulu, lalu Anda bisa langsung masuk dan membuat kuis.'],
+                'info' => ['Email masuk' => $notifiable->email],
+                'tombol' => ['label' => 'Buat kata sandi', 'url' => $url],
+                'catatan' => [
+                    'Tautan ini berlaku 7 hari dan hanya bisa dipakai sekali.',
+                    'Jika tautan kedaluwarsa, pakai menu "Lupa kata sandi?" di halaman masuk atau minta admin mengirim ulang.',
+                ],
+            ]);
     }
 }

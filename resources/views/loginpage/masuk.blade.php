@@ -22,8 +22,8 @@
         <div>
             <label for="password" class="ui-label">Kata sandi</label>
             <div class="relative">
-                <input type="password" id="password" name="password" autocomplete="current-password" required class="ui-input pr-24">
-                <button type="button" id="togglePasswordBtn" data-toggle-pass="password" aria-pressed="false" aria-label="Tampilkan kata sandi" class="absolute inset-y-0 right-0 min-w-[44px] px-3 text-sm font-semibold text-ink-2 hover:text-ink">Lihat</button>
+                <input type="password" id="password" name="password" autocomplete="current-password" required class="ui-input pr-12">
+                @include('partials.password-toggle', ['target' => 'password'])
             </div>
         </div>
         <label for="remember" class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm text-ink-2">

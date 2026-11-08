@@ -20,12 +20,19 @@
         </div>
         <div>
             <label for="password" class="ui-label">Kata sandi baru</label>
-            <input type="password" id="password" name="password" minlength="8" autocomplete="new-password" required autofocus class="ui-input">
+            <div class="relative">
+                <input type="password" id="password" name="password" minlength="8" autocomplete="new-password" required autofocus class="ui-input pr-12">
+                @include('partials.password-toggle', ['target' => 'password'])
+            </div>
             <p class="ui-hint mt-1">Minimal 8 karakter.</p>
         </div>
         <div>
             <label for="password_confirmation" class="ui-label">Ulangi kata sandi</label>
-            <input type="password" id="password_confirmation" name="password_confirmation" minlength="8" autocomplete="new-password" required class="ui-input">
+            <div class="relative">
+                <input type="password" id="password_confirmation" name="password_confirmation" minlength="8" autocomplete="new-password" required class="ui-input pr-12">
+                @include('partials.password-toggle', ['target' => 'password_confirmation'])
+            </div>
+            <p id="passwordMatch" class="mt-1 hidden text-[13px] font-semibold" aria-live="polite"></p>
         </div>
         <button type="submit" class="ui-btn ui-btn-primary w-full">Simpan kata sandi</button>
     </form>
