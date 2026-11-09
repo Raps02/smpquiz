@@ -66,7 +66,7 @@ class TeacherImportTest extends TestCase
             ['row' => 2, 'name' => 'Guru Benar', 'email' => 'benar@sekolah.test', 'password' => '', 'subjects' => ''],
             ['row' => 3, 'name' => 'Email Dipakai', 'email' => 'sudah.ada@sekolah.test', 'password' => '', 'subjects' => ''],
             ['row' => 4, 'name' => '', 'email' => 'bukan-email', 'password' => 'pendek', 'subjects' => ''],
-            ['row' => 5, 'name' => 'Mapel Salah', 'email' => 'mapel@sekolah.test', 'password' => '', 'subjects' => 'Astronomi'],
+            ['row' => 5, 'name' => 'Mapel Kepanjangan', 'email' => 'mapel@sekolah.test', 'password' => '', 'subjects' => str_repeat('Astronomi ', 8)],
             ['row' => 6, 'name' => 'Duplikat', 'email' => 'BENAR@sekolah.test', 'password' => '', 'subjects' => ''],
         ])->assertOk();
 
@@ -77,7 +77,7 @@ class TeacherImportTest extends TestCase
         $this->assertStringContainsString('sudah terdaftar', implode(' ', $failed[3]['reasons']));
         $this->assertStringContainsString('Nama kosong', implode(' ', $failed[4]['reasons']));
         $this->assertStringContainsString('kurang dari 8', implode(' ', $failed[4]['reasons']));
-        $this->assertStringContainsString('Astronomi', implode(' ', $failed[5]['reasons']));
+        $this->assertStringContainsString('terlalu panjang', implode(' ', $failed[5]['reasons']));
         $this->assertStringContainsString('lebih dari sekali', implode(' ', $failed[6]['reasons']));
 
         $this->assertDatabaseMissing('users', ['email' => 'mapel@sekolah.test']);
@@ -120,5 +120,29 @@ class TeacherImportTest extends TestCase
             ->assertSee('btnOpenImportTeachers', false)
             ->assertSee('Impor dari Excel')
             ->assertSee('admin\\/users\\/import', false);
+    }
+
+    public function test_unknown_subjects_are_created_automatically_and_approved(): void
+    {
+        $mtk = Subject::create(['name' => 'Matematika', 'code' => 'MTK']);
+
+        $response = $this->import([
+            ['row' => 2, 'name' => 'Guru Satu', 'email' => 'satu@sekolah.test', 'password' => '', 'subjects' => 'MTK, Bahasa  Sunda'],
+            ['row' => 3, 'name' => 'Guru Dua', 'email' => 'dua@sekolah.test', 'password' => '', 'subjects' => 'bahasa sunda; Seni Budaya'],
+            // Baris gagal (email salah) tidak boleh membuat mapel baru
+            ['row' => 4, 'name' => 'Guru Gagal', 'email' => 'bukan-email', 'password' => '', 'subjects' => 'Astronomi'],
+        ])->assertOk();
+
+        $this->assertSame(['Bahasa Sunda', 'Seni Budaya'], $response->json('created_subjects'));
+        $this->assertStringContainsString('Mata pelajaran baru ditambahkan: Bahasa Sunda, Seni Budaya', $response->json('message'));
+        $this->assertSame(1, Subject::where('name', 'Bahasa Sunda')->count());
+        $this->assertDatabaseMissing('subjects', ['name' => 'Astronomi']);
+
+        $sunda = Subject::where('name', 'Bahasa Sunda')->value('id');
+        $satu = User::where('email', 'satu@sekolah.test')->first();
+        $dua = User::where('email', 'dua@sekolah.test')->first();
+        $this->assertEqualsCanonicalizing([$mtk->id, $sunda], $satu->approvedSubjects()->pluck('subjects.id')->all());
+        $this->assertContains($sunda, $dua->approvedSubjects()->pluck('subjects.id')->all());
+        $this->assertSame(0, $satu->subjects()->wherePivot('status', 'pending')->count());
     }
 }

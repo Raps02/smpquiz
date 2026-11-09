@@ -8,6 +8,7 @@ use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\Subject;
 use App\Models\User;
+use App\Notifications\AppNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -137,6 +138,9 @@ class UserController extends Controller
     /** Batas baris per sekali impor agar permintaan tetap ringan. */
     private const IMPORT_MAX_ROWS = 200;
 
+    /** Panjang maksimal nama mapel baru yang dibuat otomatis lewat impor. */
+    private const IMPORT_SUBJECT_MAX_LENGTH = 60;
+
     /**
      * Impor banyak akun guru sekaligus dari Excel/CSV.
      *
@@ -167,6 +171,7 @@ class UserController extends Controller
         $created = [];
         $failed = [];
         $seenEmails = [];
+        $createdSubjects = [];
 
         foreach (array_values($request->input('rows')) as $index => $raw) {
             $rowNumber = (int) ($raw['row'] ?? ($index + 2)); // baris di file (baris 1 = judul kolom)
@@ -198,22 +203,24 @@ class UserController extends Controller
                 $reasons[] = 'Email muncul lebih dari sekali di file (baris '.$seenEmails[$email].').';
             }
 
+            // Mapel yang sudah ada dicocokkan lewat nama/kode; yang belum ada dibuat otomatis
+            // (setelah barisnya lolos validasi) agar guru bisa langsung memakai web tanpa mengajukan.
             $subjectIds = [];
+            $newSubjectNames = [];
             if ($subjectsRaw !== '') {
-                $unknown = [];
                 foreach (preg_split('/[,;]+/', $subjectsRaw) as $part) {
-                    $key = Str::lower(trim($part));
+                    $label = trim(preg_replace('/\s+/u', ' ', $part));
+                    $key = Str::lower($label);
                     if ($key === '') {
                         continue;
                     }
                     if (isset($subjectMap[$key])) {
                         $subjectIds[$subjectMap[$key]] = ['status' => 'approved'];
+                    } elseif (mb_strlen($label) > self::IMPORT_SUBJECT_MAX_LENGTH) {
+                        $reasons[] = 'Nama mata pelajaran terlalu panjang (maks. '.self::IMPORT_SUBJECT_MAX_LENGTH." karakter): {$label}.";
                     } else {
-                        $unknown[] = trim($part);
+                        $newSubjectNames[$key] = $label;
                     }
-                }
-                if ($unknown) {
-                    $reasons[] = 'Mata pelajaran tidak ditemukan: '.implode(', ', $unknown).'.';
                 }
             }
 
@@ -228,7 +235,16 @@ class UserController extends Controller
             $plainPassword = $generated ? Str::password(10, symbols: false) : $password;
 
             $newUser = null;
-            DB::transaction(function () use ($name, $email, $plainPassword, $subjectIds, &$newUser) {
+            DB::transaction(function () use ($name, $email, $plainPassword, &$subjectIds, $newSubjectNames, &$subjectMap, &$createdSubjects, &$newUser) {
+                foreach ($newSubjectNames as $key => $label) {
+                    $subject = Subject::firstOrCreate(['name' => $label]);
+                    if ($subject->wasRecentlyCreated) {
+                        $createdSubjects[] = $subject->name;
+                    }
+                    $subjectMap[$key] = $subject->id;
+                    $subjectIds[$subject->id] = ['status' => 'approved'];
+                }
+
                 $user = $newUser = User::create([
                     'name' => $name,
                     'email' => $email,
@@ -255,13 +271,15 @@ class UserController extends Controller
 
         $emailedCount = count(array_filter(array_column($created, 'emailed')));
         $message = count($created).' akun guru dibuat'.(count($failed) ? ', '.count($failed).' baris dilewati' : '')
-            .($created ? ". Email akun terkirim ke {$emailedCount} dari ".count($created).' guru.' : '.');
+            .($created ? ". Email akun terkirim ke {$emailedCount} dari ".count($created).' guru.' : '.')
+            .($createdSubjects ? ' Mata pelajaran baru ditambahkan: '.implode(', ', $createdSubjects).'.' : '');
 
         return response()->json([
             'success' => true,
             'message' => $message,
             'created' => $created,
             'failed' => $failed,
+            'created_subjects' => $createdSubjects,
         ]);
     }
 
@@ -327,9 +345,19 @@ class UserController extends Controller
      */
     public function approveSubjectRequest(User $user, Subject $subject): RedirectResponse
     {
-        $user->subjects()->updateExistingPivot($subject->id, [
+        $updated = $user->subjects()->updateExistingPivot($subject->id, [
             'status' => 'approved',
         ]);
+
+        if ($updated) {
+            $this->notifySubjectDecision($user, new AppNotification(
+                title: 'Pengajuan Mata Pelajaran Disetujui',
+                message: "Pengajuan mata pelajaran \"{$subject->name}\" Anda telah disetujui Administrator.",
+                url: route('settings.index'),
+                type: 'success',
+                icon: 'check-circle'
+            ));
+        }
 
         return redirect()->route('admin.users.index')
             ->with('success', "Pengajuan mata pelajaran \"{$subject->name}\" untuk {$user->name} berhasil disetujui!");
@@ -340,12 +368,32 @@ class UserController extends Controller
      */
     public function rejectSubjectRequest(User $user, Subject $subject): RedirectResponse
     {
-        $user->subjects()->updateExistingPivot($subject->id, [
+        $updated = $user->subjects()->updateExistingPivot($subject->id, [
             'status' => 'rejected',
         ]);
 
+        if ($updated) {
+            $this->notifySubjectDecision($user, new AppNotification(
+                title: 'Pengajuan Mata Pelajaran Ditolak',
+                message: "Pengajuan mata pelajaran \"{$subject->name}\" Anda ditolak Administrator. Anda dapat mengajukannya kembali dari halaman Pengaturan.",
+                url: route('settings.index'),
+                type: 'error',
+                icon: 'x-circle'
+            ));
+        }
+
         return redirect()->route('admin.users.index')
             ->with('info', "Pengajuan mata pelajaran \"{$subject->name}\" untuk {$user->name} telah ditolak.");
+    }
+
+    /** Kirim notifikasi keputusan pengajuan ke guru; kegagalan notifikasi tidak menggagalkan aksi admin. */
+    private function notifySubjectDecision(User $teacher, AppNotification $notification): void
+    {
+        try {
+            $teacher->notify($notification);
+        } catch (\Throwable $e) {
+            // Abaikan jika notifikasi/broadcasting bermasalah
+        }
     }
 
     /**

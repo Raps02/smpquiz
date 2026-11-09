@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Subject;
 use App\Models\User;
+use App\Notifications\AppNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -182,6 +183,20 @@ class SettingController extends Controller
                 'status' => 'pending',
                 'notes' => $validated['notes'] ?? null,
             ]);
+        }
+
+        // Beri tahu semua admin bahwa ada pengajuan baru yang menunggu persetujuan.
+        try {
+            User::where('role', 'admin')->whereKeyNot($user->id)->get()
+                ->each(fn (User $admin) => $admin->notify(new AppNotification(
+                    title: 'Pengajuan Mata Pelajaran',
+                    message: "{$user->name} mengajukan mata pelajaran \"{$subject->name}\". Tinjau di halaman Kelola Pengguna.",
+                    url: route('admin.users.index'),
+                    type: 'warning',
+                    icon: 'inbox'
+                )));
+        } catch (\Throwable $e) {
+            // Jangan gagalkan pengajuan jika notifikasi/broadcasting bermasalah
         }
 
         return redirect()->route('settings.index')

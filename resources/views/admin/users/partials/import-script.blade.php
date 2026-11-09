@@ -50,7 +50,7 @@
                 ['2. Nama_Lengkap dan Email wajib diisi. Email dipakai guru untuk masuk dan tidak boleh sama dengan akun lain.'],
                 ['3. Kata_Sandi_Sementara boleh dikosongkan. Jika kosong, sistem membuatkannya dan Anda bisa mengunduh daftarnya setelah impor.'],
                 ['   Jika diisi, minimal 8 karakter. Guru wajib menggantinya saat pertama masuk.'],
-                ['4. Mata_Pelajaran boleh dikosongkan. Untuk lebih dari satu, pisahkan dengan koma. Tulis nama atau kode persis seperti di sheet "Daftar mapel".'],
+                ['4. Mata_Pelajaran boleh dikosongkan. Untuk lebih dari satu, pisahkan dengan koma. Pakai nama atau kode dari sheet "Daftar mapel"; mapel yang belum terdaftar akan dibuat otomatis, jadi periksa ejaannya.'],
                 ['5. Simpan sebagai .xlsx (atau .csv), lalu unggah di menu Kelola akun > Impor dari Excel. Maksimal ' + MAX_ROWS + ' guru per file.'],
                 [],
                 ['Contoh pengisian (jangan disalin ke sheet Data guru)'],
@@ -221,7 +221,7 @@
 
                 // Gabungkan baris yang sudah ditolak di browser dengan yang ditolak server
                 const clientFailed = parsedRows.filter(r => r.problems.length).map(r => ({ row: r.row, name: r.name, email: r.email, reasons: r.problems }));
-                lastResult = { created: data.created || [], failed: [...clientFailed, ...(data.failed || [])].sort((a, b) => a.row - b.row) };
+                lastResult = { created: data.created || [], createdSubjects: data.created_subjects || [], failed: [...clientFailed, ...(data.failed || [])].sort((a, b) => a.row - b.row) };
                 renderResult();
             } catch (e) {
                 showError(e.message);
@@ -231,10 +231,11 @@
         });
 
         function renderResult() {
-            const { created, failed } = lastResult;
+            const { created, failed, createdSubjects = [] } = lastResult;
             const emailed = created.filter(c => c.emailed).length;
             $('teacherImportResultSummary').textContent = `${created.length} akun guru dibuat` + (failed.length ? `, ${failed.length} baris dilewati` : '')
-                + (created.length ? `. Tautan buat kata sandi terkirim ke email ${emailed} dari ${created.length} guru.` : '.');
+                + (created.length ? `. Tautan buat kata sandi terkirim ke email ${emailed} dari ${created.length} guru.` : '.')
+                + (createdSubjects.length ? ` Mata pelajaran baru ditambahkan: ${createdSubjects.join(', ')}.` : '');
             $('teacherImportPasswordNotice').classList.toggle('hidden', !created.some(c => c.password));
             $('teacherImportFailedWrap').classList.toggle('hidden', failed.length === 0);
             $('teacherImportFailed').innerHTML = failed.map(f => `
