@@ -45,41 +45,95 @@
             if (!menu.contains(e.target) || (e.target.closest && e.target.closest('.ui-menu-item'))) menu.removeAttribute('open');
         });
     });
-    // Menu di dalam wadah yang memotong isi (tabel dengan overflow hidden/auto) tampil terpotong
-    // sehingga harus digulir. Untuk menu seperti itu, panel dipasang "fixed" mengikuti posisi tombol
-    // dan otomatis membuka ke atas bila ruang di bawah tidak cukup.
-    function qmClippingAncestor(el) {
-        for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    // Menu di dalam wadah yang memotong isi (mis. tabel dengan overflow hidden/auto) akan terpotong
+    // dan memunculkan scrollbar. Menu seperti itu ditandai .ui-menu-float: panelnya "fixed" sejak awal
+    // (tidak memengaruhi ukuran wadah) lalu diletakkan tepat di samping tombolnya saat dibuka.
+    // Area konten utama (<main>) yang memang bisa digulir tidak dihitung sebagai pemotong.
+    function qmMenuIsClipped(menu) {
+        for (var p = menu.parentElement; p && p !== document.body && p.tagName !== 'MAIN'; p = p.parentElement) {
             var cs = getComputedStyle(p);
-            if (/(hidden|auto|scroll|clip)/.test(cs.overflow + cs.overflowX + cs.overflowY)) return p;
+            if (/(hidden|auto|scroll|clip)/.test(cs.overflowX + cs.overflowY)) return true;
         }
-        return null;
+        return false;
     }
-    function qmResetMenuPanel(panel) {
-        ['position', 'top', 'right', 'bottom', 'left'].forEach(function (k) { panel.style[k] = ''; });
+    function qmMarkFloatingMenus() {
+        document.querySelectorAll('details.ui-menu:not(.ui-menu-float)').forEach(function (menu) {
+            if (qmMenuIsClipped(menu)) menu.classList.add('ui-menu-float');
+        });
+    }
+    document.addEventListener('DOMContentLoaded', qmMarkFloatingMenus);
+    // Dropdown <select class="ui-select">: ganti panah bawaan dengan ikon yang berputar ke atas saat daftar terbuka.
+    // Kelas tata letak (lebar, flex, margin) dipindah ke pembungkus agar tampilan tidak bergeser.
+    var QM_CHEV = '<svg class="ui-select-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    var QM_LAYOUT_CLASS = /^(?:[a-z0-9]+:)*(?:w-|min-w-|max-w-|flex-|shrink|grow|basis-|col-|row-|self-|justify-self-|order-|m[trblxy]?-|-m[trblxy]?-)/;
+    var QM_HAS_OPEN = (function () { try { return CSS.supports('selector(:open)'); } catch (e) { return false; } })();
+    function qmEnhanceSelect(sel) {
+        if (sel.dataset.qmSelect || sel.multiple || sel.size > 1 || !sel.parentNode) return;
+        sel.dataset.qmSelect = '1';
+        var wrap = document.createElement('span');
+        wrap.className = 'ui-select-wrap';
+        Array.from(sel.classList).forEach(function (c) {
+            if (QM_LAYOUT_CLASS.test(c)) { wrap.classList.add(c); sel.classList.remove(c); }
+        });
+        sel.parentNode.insertBefore(wrap, sel);
+        wrap.appendChild(sel);
+        wrap.insertAdjacentHTML('beforeend', QM_CHEV);
+        if (QM_HAS_OPEN) return;   // browser modern: arah panah langsung mengikuti :open
+        // Cadangan untuk browser tanpa :open — perkirakan status buka/tutup dari interaksi
+        var setOpen = function (v) { wrap.classList.toggle('is-open', v); };
+        sel.addEventListener('mousedown', function (e) { if (e.button === 0 && !sel.disabled) setOpen(!wrap.classList.contains('is-open')); });
+        sel.addEventListener('click', function (e) { if (e.target && e.target.tagName === 'OPTION') setOpen(false); });
+        sel.addEventListener('change', function () { setOpen(false); });
+        sel.addEventListener('blur', function () { setOpen(false); });
+        sel.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'Tab') setOpen(false);
+            else if (e.key === ' ' || e.key === 'F4' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) setOpen(true);
+        });
+    }
+    function qmEnhanceSelects(root) {
+        (root || document).querySelectorAll('select.ui-select').forEach(qmEnhanceSelect);
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        qmEnhanceSelects();
+        // Dropdown yang ditambahkan belakangan (mis. lewat JS) ikut diperbaiki
+        new MutationObserver(function (list) {
+            list.forEach(function (m) {
+                m.addedNodes.forEach(function (n) {
+                    if (n.nodeType !== 1) return;
+                    if (n.matches && n.matches('select.ui-select')) qmEnhanceSelect(n); else if (n.querySelectorAll) qmEnhanceSelects(n);
+                });
+            });
+        }).observe(document.body, {childList: true, subtree: true});
+    });
+    function qmPlaceFloatingMenu(menu) {
+        var panel = menu.querySelector(':scope > .ui-menu-panel');
+        var summary = menu.querySelector(':scope > summary');
+        if (!panel || !summary) return;
+        var r = summary.getBoundingClientRect();
+        var h = panel.offsetHeight, gap = 6;
+        var fitsBelow = r.bottom + gap + h <= window.innerHeight - 8;
+        var fitsAbove = r.top - gap - h >= 8;
+        // Hormati arah bawaan menu (.up = membuka ke atas) selama ruangnya cukup
+        var openUp = panel.classList.contains('up') ? (fitsAbove || !fitsBelow) : (!fitsBelow && fitsAbove);
+        panel.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+        panel.style.top = Math.max(8, openUp ? r.top - gap - h : r.bottom + gap) + 'px';
+        panel.style.transformOrigin = openUp ? 'bottom right' : 'top right';
+        panel.classList.add('is-placed');
     }
     document.addEventListener('toggle', function (e) {
         var menu = e.target;
         if (!(menu instanceof HTMLDetailsElement) || !menu.classList.contains('ui-menu')) return;
+        if (!menu.classList.contains('ui-menu-float') && qmMenuIsClipped(menu)) menu.classList.add('ui-menu-float');
+        if (!menu.classList.contains('ui-menu-float')) return;
         var panel = menu.querySelector(':scope > .ui-menu-panel');
-        var summary = menu.querySelector(':scope > summary');
-        if (!panel || !summary) return;
-        qmResetMenuPanel(panel);
-        if (!menu.open || !qmClippingAncestor(menu)) return;
-        var r = summary.getBoundingClientRect();
-        var h = panel.offsetHeight, gap = 6;
-        var openUp = r.bottom + gap + h > window.innerHeight && r.top - gap - h > 0;
-        panel.style.position = 'fixed';
-        panel.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
-        panel.style.left = 'auto';
-        panel.style.bottom = 'auto';
-        panel.style.top = (openUp ? r.top - gap - h : r.bottom + gap) + 'px';
+        if (!panel) return;
+        if (menu.open) qmPlaceFloatingMenu(menu); else panel.classList.remove('is-placed');
     }, true);
-    // Panel "fixed" tidak ikut bergulir: tutup menu yang terbuka saat halaman/tabel digulir atau layar berubah ukuran
+    // Panel mengambang tidak ikut bergulir: tutup saat halaman/wadah digulir atau ukuran layar berubah
     function qmCloseFloatingMenus(e) {
-        document.querySelectorAll('details.ui-menu[open]').forEach(function (menu) {
+        document.querySelectorAll('details.ui-menu-float[open]').forEach(function (menu) {
             var panel = menu.querySelector(':scope > .ui-menu-panel');
-            if (panel && panel.style.position === 'fixed' && !(e && e.target instanceof Node && panel.contains(e.target))) menu.removeAttribute('open');
+            if (!(e && e.target instanceof Node && panel && panel.contains(e.target))) menu.removeAttribute('open');
         });
     }
     window.addEventListener('scroll', qmCloseFloatingMenus, true);
@@ -248,6 +302,28 @@
     .ui-input:focus, .ui-select:focus, .ui-textarea:focus { outline: none; border-color: rgb(var(--c-green)); box-shadow: 0 0 0 3px rgb(var(--c-green-tint)); }
     .ui-select:invalid { color: rgb(var(--c-ink-3)); }
     .ui-select option { color: rgb(var(--c-ink)); background: rgb(var(--c-sheet)); }
+    /* Panah dropdown sendiri (panah bawaan browser tidak bisa berputar). Tanpa JS: panah statis di latar;
+       dengan JS: <select> dibungkus .ui-select-wrap + ikon .ui-select-chev yang berputar ke atas saat terbuka. */
+    .ui-select:not([multiple]):not([size]) {
+        -webkit-appearance: none; appearance: none; padding-right: 2.5rem;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a919c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat; background-position: right .75rem center; background-size: 1rem 1rem;
+    }
+    .ui-select-wrap { position: relative; display: block; }
+    .ui-select-wrap:has(> select.hidden) { display: none; }
+    .ui-select-wrap > .ui-select:not([multiple]):not([size]) { background-image: none; }
+    .ui-select-chev {
+        position: absolute; right: .75rem; top: 50%; width: 1rem; height: 1rem; margin-top: -.5rem;
+        pointer-events: none; color: rgb(var(--c-ink-3)); transform-box: fill-box; transform-origin: center;
+        transition: transform 200ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .ui-select-wrap:focus-within .ui-select-chev { color: rgb(var(--c-green)); }
+    .ui-select-wrap.is-open .ui-select-chev { transform: rotate(180deg); }
+    @supports selector(:open) {
+        .ui-select-wrap:has(> select:open) .ui-select-chev { transform: rotate(180deg); }
+    }
+    .ui-select-wrap > select:disabled ~ .ui-select-chev { opacity: .5; }
+    @media (prefers-reduced-motion: reduce) { .ui-select-chev { transition: none; } }
 
     /* ---------- Permukaan ---------- */
     .ui-card { background: rgb(var(--c-sheet)); border: 1px solid rgb(var(--c-line)); border-radius: var(--radius-lg); }
@@ -267,6 +343,9 @@
         box-shadow: 0 12px 32px rgb(var(--c-shadow) / .14); transform-origin: top right;
     }
     .ui-menu-panel.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom right; }
+    /* Menu di dalam wadah yang memotong isi: panel diletakkan JS di atas semua elemen */
+    .ui-menu-float > .ui-menu-panel { position: fixed; top: 0; right: 0; bottom: auto; left: auto; visibility: hidden; z-index: 70; }
+    .ui-menu-float > .ui-menu-panel.is-placed { visibility: visible; }
     .ui-menu-item {
         display: flex; width: 100%; align-items: center; min-height: 40px; padding: .5rem .75rem;
         font: 500 .875rem/1.25rem 'Figtree', system-ui, sans-serif; color: rgb(var(--c-ink)); text-align: left;
