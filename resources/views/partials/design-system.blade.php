@@ -45,6 +45,45 @@
             if (!menu.contains(e.target) || (e.target.closest && e.target.closest('.ui-menu-item'))) menu.removeAttribute('open');
         });
     });
+    // Menu di dalam wadah yang memotong isi (tabel dengan overflow hidden/auto) tampil terpotong
+    // sehingga harus digulir. Untuk menu seperti itu, panel dipasang "fixed" mengikuti posisi tombol
+    // dan otomatis membuka ke atas bila ruang di bawah tidak cukup.
+    function qmClippingAncestor(el) {
+        for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            var cs = getComputedStyle(p);
+            if (/(hidden|auto|scroll|clip)/.test(cs.overflow + cs.overflowX + cs.overflowY)) return p;
+        }
+        return null;
+    }
+    function qmResetMenuPanel(panel) {
+        ['position', 'top', 'right', 'bottom', 'left'].forEach(function (k) { panel.style[k] = ''; });
+    }
+    document.addEventListener('toggle', function (e) {
+        var menu = e.target;
+        if (!(menu instanceof HTMLDetailsElement) || !menu.classList.contains('ui-menu')) return;
+        var panel = menu.querySelector(':scope > .ui-menu-panel');
+        var summary = menu.querySelector(':scope > summary');
+        if (!panel || !summary) return;
+        qmResetMenuPanel(panel);
+        if (!menu.open || !qmClippingAncestor(menu)) return;
+        var r = summary.getBoundingClientRect();
+        var h = panel.offsetHeight, gap = 6;
+        var openUp = r.bottom + gap + h > window.innerHeight && r.top - gap - h > 0;
+        panel.style.position = 'fixed';
+        panel.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+        panel.style.left = 'auto';
+        panel.style.bottom = 'auto';
+        panel.style.top = (openUp ? r.top - gap - h : r.bottom + gap) + 'px';
+    }, true);
+    // Panel "fixed" tidak ikut bergulir: tutup menu yang terbuka saat halaman/tabel digulir atau layar berubah ukuran
+    function qmCloseFloatingMenus(e) {
+        document.querySelectorAll('details.ui-menu[open]').forEach(function (menu) {
+            var panel = menu.querySelector(':scope > .ui-menu-panel');
+            if (panel && panel.style.position === 'fixed' && !(e && e.target instanceof Node && panel.contains(e.target))) menu.removeAttribute('open');
+        });
+    }
+    window.addEventListener('scroll', qmCloseFloatingMenus, true);
+    window.addEventListener('resize', qmCloseFloatingMenus);
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
         document.querySelectorAll('details.ui-menu[open]').forEach(function (menu) {
