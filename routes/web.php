@@ -143,6 +143,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings/profile', [SettingController::class, 'updateProfile'])->name('settings.profile.update');
     Route::delete('/settings/avatar', [SettingController::class, 'destroyAvatar'])->name('settings.avatar.destroy');
     Route::post('/settings/password', [SettingController::class, 'updatePassword'])->name('settings.password.update');
+    Route::post('/settings/email', [SettingController::class, 'updateEmail'])->middleware('throttle:6,1')->name('settings.email.update');
     Route::post('/settings/request-subject', [SettingController::class, 'requestSubject'])->name('settings.subject.request');
     Route::delete('/settings/cancel-subject/{subject}', [SettingController::class, 'cancelSubjectRequest'])->name('settings.subject.cancel');
 
@@ -153,6 +154,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/session/{room_code}/participants', [SessionController::class, 'getParticipants'])->name('session.participants');
     Route::match(['delete', 'post'], '/session/{room_code}/kick-participant', [SessionController::class, 'removeParticipant'])->name('session.participants.kick');
     Route::post('/session/{room_code}/toggle-lock', [SessionController::class, 'toggleLock'])->name('session.toggle_lock');
+    Route::post('/session/{room_code}/auto-advance', [SessionController::class, 'setAutoAdvance'])->name('session.auto_advance');
     Route::post('/session/{room_code}/start', [SessionController::class, 'start'])->name('session.start');
     Route::post('/session/{room_code}/close', [SessionController::class, 'close'])->name('session.close');
     Route::post('/session/{room_code}/groups/divide-random', [SessionController::class, 'divideGroupsRandom'])->name('session.groups.random');

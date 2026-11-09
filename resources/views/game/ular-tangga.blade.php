@@ -15,7 +15,7 @@
   <title>🐍 Ular Tangga Kuis - {{ $room->title ?? $room->quiz_title ?? 'Kuis Edukasi SMP' }}</title>
     @include('partials.prevent-back-cache')
   <link rel="icon" href="{{ $assetBase }}favicon.png">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
   <script>
     // Modal hasil belajar memakai Tailwind; preflight (reset CSS) dimatikan agar tombol & judul game
     // tidak kehilangan gayanya. Konfigurasi CDN harus diisi SETELAH skrip Tailwind dimuat.

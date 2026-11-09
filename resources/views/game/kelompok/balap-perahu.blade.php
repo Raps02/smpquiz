@@ -29,7 +29,7 @@
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
 
     <!-- Tailwind CSS CDN Fallback & Lucide -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
 
     <!-- Canvas Confetti CDN -->

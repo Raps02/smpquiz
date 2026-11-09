@@ -9,7 +9,7 @@
     @include('partials.prevent-back-cache')
     @include('partials.design-system')
     <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
     @include('partials.tailwind-theme')
     <style>
         .pin-input::placeholder { color: rgb(var(--c-line-strong)); }

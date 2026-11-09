@@ -11,7 +11,7 @@
   @vite(['resources/js/app.js'])
 
   <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
 
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -212,6 +212,7 @@
       </button>
 
       @if(!empty($isHost))
+      @include('room.partials.answer-status', ['mode' => 'individu'])
       <button id="nextQuestionBtn" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs shadow transition active:scale-95">
         Soal Berikutnya ➔
       </button>
@@ -276,7 +277,7 @@
         </div>
 
         <!-- Answered Submissions Counter -->
-        <div class="text-right bg-slate-900/60 rounded-xl px-3 py-1">
+        <div data-open-answer-status class="text-right bg-slate-900/60 rounded-xl px-3 py-1">
           <span class="text-[10px] uppercase tracking-widest text-slate-100 font-bold drop-shadow">Jawaban Masuk</span>
           <div class="flex items-center gap-1 justify-end">
             <span id="hostAnsweredBadge" class="text-sm sm:text-lg font-black text-emerald-400 font-fun drop-shadow">0 Murid</span>
@@ -656,35 +657,35 @@
       <div id="playerButtonsGrid" class="grid grid-cols-2 gap-2.5 sm:gap-3 my-2">
         
         <!-- Button A (Red Triangle) -->
-        <button id="btnA" class="kahoot-btn btn-red h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="0">
+        <button id="btnA" class="kahoot-btn btn-red min-h-24 sm:min-h-28 h-auto flex flex-col items-center justify-center px-2 py-3 text-white group" data-option="0">
           <svg class="w-7 h-7 sm:w-9 sm:h-9 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
             <polygon points="12,4 4,20 20,20"/>
           </svg>
-          <span id="btnLabelA" class="text-[11px] sm:text-xs font-black tracking-tight text-center line-clamp-2 px-1">Opsi A</span>
+          <span id="btnLabelA" class="text-xs sm:text-sm font-black tracking-tight text-center leading-snug px-1 break-words [overflow-wrap:anywhere]">Opsi A</span>
         </button>
 
         <!-- Button B (Blue Diamond) -->
-        <button id="btnB" class="kahoot-btn btn-blue h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="1">
+        <button id="btnB" class="kahoot-btn btn-blue min-h-24 sm:min-h-28 h-auto flex flex-col items-center justify-center px-2 py-3 text-white group" data-option="1">
           <svg class="w-7 h-7 sm:w-9 sm:h-9 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
             <polygon points="12,3 21,12 12,21 3,12"/>
           </svg>
-          <span id="btnLabelB" class="text-[11px] sm:text-xs font-black tracking-tight text-center line-clamp-2 px-1">Opsi B</span>
+          <span id="btnLabelB" class="text-xs sm:text-sm font-black tracking-tight text-center leading-snug px-1 break-words [overflow-wrap:anywhere]">Opsi B</span>
         </button>
 
         <!-- Button C (Yellow Circle) -->
-        <button id="btnC" class="kahoot-btn btn-yellow h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="2">
+        <button id="btnC" class="kahoot-btn btn-yellow min-h-24 sm:min-h-28 h-auto flex flex-col items-center justify-center px-2 py-3 text-white group" data-option="2">
           <svg class="w-7 h-7 sm:w-9 sm:h-9 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
             <circle cx="12" cy="12" r="9"/>
           </svg>
-          <span id="btnLabelC" class="text-[11px] sm:text-xs font-black tracking-tight text-center line-clamp-2 px-1">Opsi C</span>
+          <span id="btnLabelC" class="text-xs sm:text-sm font-black tracking-tight text-center leading-snug px-1 break-words [overflow-wrap:anywhere]">Opsi C</span>
         </button>
 
         <!-- Button D (Green Square) -->
-        <button id="btnD" class="kahoot-btn btn-green h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="3">
+        <button id="btnD" class="kahoot-btn btn-green min-h-24 sm:min-h-28 h-auto flex flex-col items-center justify-center px-2 py-3 text-white group" data-option="3">
           <svg class="w-7 h-7 sm:w-9 sm:h-9 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
             <rect x="4" y="4" width="16" height="16" rx="2"/>
           </svg>
-          <span id="btnLabelD" class="text-[11px] sm:text-xs font-black tracking-tight text-center line-clamp-2 px-1">Opsi D</span>
+          <span id="btnLabelD" class="text-xs sm:text-sm font-black tracking-tight text-center leading-snug px-1 break-words [overflow-wrap:anywhere]">Opsi D</span>
         </button>
 
       </div>
@@ -921,6 +922,7 @@
     const AVATAR_COLORS = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#f97316"];
     const STYLES = ['boy_glasses', 'boy_short', 'girl_pigtails', 'girl_hijab'];
     const IS_DEMO = ROOM_CODE === 'DEMO99';
+    const AUTO_ADVANCE = IS_DEMO || @json((bool) ((($session->settings ?? [])['auto_advance'] ?? true)));
     const IS_DRIVER = IS_HOST || IS_DEMO; // Hanya host (atau demo lokal) yang menggerakkan alur soal
 
     function escapeHtml(text) {
@@ -1211,6 +1213,7 @@
 
     function applyState(state) {
       if (!state) return;
+      if (IS_HOST && window.qmAnswerStatus) window.qmAnswerStatus.render(state);
       currentState = state;
       syncStudentsFromState(state);
 
@@ -1275,7 +1278,8 @@
         }
       }
 
-      if (state.phase === 'revealed' && state.revealed_at_ms && autoNextSentFor !== key) {
+      // Mode manual (diatur guru di lobi): soal berikutnya hanya lewat tombol "Soal Berikutnya".
+      if (state.phase === 'revealed' && state.revealed_at_ms && autoNextSentFor !== key && AUTO_ADVANCE) {
         const hold = state.reveal_hold_ms || 4000;
         if (sync.serverNow() >= state.revealed_at_ms + hold) {
           autoNextSentFor = key;

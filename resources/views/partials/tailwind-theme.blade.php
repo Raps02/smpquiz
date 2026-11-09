@@ -1,4 +1,4 @@
-{{-- Konfigurasi Tailwind (CDN) bersama: token warna mengikuti variabel CSS di partials.design-system (terang/gelap). Muat SETELAH <script src="https://cdn.tailwindcss.com">. --}}
+{{-- Konfigurasi Tailwind (CDN) bersama: token warna mengikuti variabel CSS di partials.design-system (terang/gelap). Muat SETELAH <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}">. --}}
 <script>
     (function () {
         var v = function (name) { return 'rgb(var(' + name + ') / <alpha-value>)'; };

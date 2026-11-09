@@ -11,7 +11,7 @@
   @vite(['resources/js/app.js'])
 
   <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
 
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -61,6 +61,35 @@
       background: repeating-linear-gradient(90deg, #991b1b, #991b1b 30px, #7f1d1d 30px, #7f1d1d 60px);
       border-bottom: 4px solid #f59e0b;
       box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Tirai penutup panggung: menutup sebelum soal berganti, lalu terbuka menampilkan soal berikutnya */
+    .stage-drape {
+      position: absolute; top: 0; bottom: 0; width: 51%; z-index: 30; pointer-events: none;
+      transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+      will-change: transform;
+      background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.28) 0px, rgba(0,0,0,0.28) 10px, rgba(255,255,255,0.06) 10px, rgba(255,255,255,0.06) 22px, rgba(0,0,0,0) 22px, rgba(0,0,0,0) 38px),
+        linear-gradient(180deg, #9b1c1c 0%, #7f1d1d 55%, #5f1010 100%);
+      box-shadow: inset 0 -30px 40px rgba(0,0,0,0.35);
+    }
+    .stage-drape-left  { left: 0;  transform: translateX(-101%); border-right: 4px solid rgba(251, 191, 36, 0.75); box-shadow: inset -18px 0 30px rgba(0,0,0,0.55), 8px 0 24px rgba(0,0,0,0.55); }
+    .stage-drape-right { right: 0; transform: translateX(101%);  border-left: 4px solid rgba(251, 191, 36, 0.75);  box-shadow: inset 18px 0 30px rgba(0,0,0,0.55), -8px 0 24px rgba(0,0,0,0.55); }
+    #hostSection.curtain-closed .stage-drape-left,
+    #hostSection.curtain-closed .stage-drape-right { transform: translateX(0); }
+    #hostSection.curtain-instant .stage-drape { transition: none; }
+    .curtain-plaque {
+      position: absolute; left: 50%; top: 50%; z-index: 31; pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.9); opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      padding: 14px 28px; border-radius: 16px;
+      background: linear-gradient(180deg, #fbbf24, #d97706); color: #3b0a0a;
+      font-weight: 900; font-size: clamp(18px, 2.2vw, 30px); letter-spacing: 0.02em; white-space: nowrap;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 2px 0 rgba(255,255,255,0.5);
+    }
+    #hostSection.curtain-closed .curtain-plaque { opacity: 1; transform: translate(-50%, -50%) scale(1); transition-delay: 0.45s; }
+    @media (prefers-reduced-motion: reduce) {
+      .stage-drape, .curtain-plaque { transition-duration: 0.2s; }
     }
 
     /* Lantai Parket Kayu Panggung */
@@ -225,6 +254,7 @@
       </button>
 
       @if(!empty($isHost))
+      @include('room.partials.answer-status', ['mode' => 'kelompok'])
       <button id="nextQuestionBtn" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs shadow-[0_0_12px_rgba(16,185,129,0.5)] transition active:scale-95">
         Soal Berikutnya ➔
       </button>
@@ -258,7 +288,10 @@
       <!-- Stage Theatrical Frame: Curtains & Pelmet Decor -->
       <div class="absolute top-0 left-0 w-8 sm:w-16 h-full stage-curtain-left z-20 pointer-events-none"></div>
       <div class="absolute top-0 right-0 w-8 sm:w-16 h-full stage-curtain-right z-20 pointer-events-none"></div>
-      <div class="absolute top-0 left-0 right-0 h-4 stage-curtain-top z-20 pointer-events-none"></div>
+      <div class="absolute top-0 left-0 right-0 h-4 stage-curtain-top z-40 pointer-events-none"></div>
+      <div class="stage-drape stage-drape-left" aria-hidden="true"></div>
+      <div class="stage-drape stage-drape-right" aria-hidden="true"></div>
+      <div id="curtainPlaque" class="curtain-plaque" aria-hidden="true">Soal berikutnya…</div>
 
       <!-- Canvas Kembang Api & Petasan Panggung -->
       <canvas id="fireworksCanvas" class="absolute inset-0 pointer-events-none z-30 w-full h-full"></canvas>
@@ -302,7 +335,7 @@
         </div>
 
         <!-- Team Readiness Counter -->
-        <div class="text-right">
+        <div data-open-answer-status class="text-right">
           <span class="text-[10px] uppercase tracking-widest text-slate-200 font-bold drop-shadow">Kesiapan Regu</span>
           <div class="flex items-center gap-1.5 justify-end">
             <span id="hostAnsweredBadge" class="text-sm sm:text-lg font-black text-emerald-400 font-fun drop-shadow">0 / 4 Regu</span>
@@ -651,35 +684,35 @@
       <div id="playerButtonsGrid" class="grid grid-cols-2 gap-2.5 sm:gap-3 my-2">
         
         <!-- Button A (Red Triangle) -->
-        <button id="btnA" class="kahoot-btn btn-red h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="0">
+        <button id="btnA" class="kahoot-btn btn-red min-h-24 sm:min-h-28 h-auto flex flex-col items-center justify-center px-2 py-3 text-white group" data-option="0">
           <svg class="w-7 h-7 sm:w-9 sm:h-9 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
             <polygon points="12,4 4,20 20,20"/>
           </svg>
-          <span id="btnLabelA" class="text-[11px] sm:text-xs font-black tracking-tight text-center line-clamp-2 px-1">Opsi A</span>
+          <span id="btnLabelA" class="text-xs sm:text-sm font-black tracking-tight text-center leading-snug px-1 break-words [overflow-wrap:anywhere]">Opsi A</span>
         </button>
 
         <!-- Button B (Blue Diamond) -->
-        <button id="btnB" class="kahoot-btn btn-blue h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="1">
+        <button id="btnB" class="kahoot-btn btn-blue min-h-24 sm:min-h-28 h-auto flex flex-col items-center justify-center px-2 py-3 text-white group" data-option="1">
           <svg class="w-7 h-7 sm:w-9 sm:h-9 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
             <polygon points="12,3 21,12 12,21 3,12"/>
           </svg>
-          <span id="btnLabelB" class="text-[11px] sm:text-xs font-black tracking-tight text-center line-clamp-2 px-1">Opsi B</span>
+          <span id="btnLabelB" class="text-xs sm:text-sm font-black tracking-tight text-center leading-snug px-1 break-words [overflow-wrap:anywhere]">Opsi B</span>
         </button>
 
         <!-- Button C (Yellow Circle) -->
-        <button id="btnC" class="kahoot-btn btn-yellow h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="2">
+        <button id="btnC" class="kahoot-btn btn-yellow min-h-24 sm:min-h-28 h-auto flex flex-col items-center justify-center px-2 py-3 text-white group" data-option="2">
           <svg class="w-7 h-7 sm:w-9 sm:h-9 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
             <circle cx="12" cy="12" r="9"/>
           </svg>
-          <span id="btnLabelC" class="text-[11px] sm:text-xs font-black tracking-tight text-center line-clamp-2 px-1">Opsi C</span>
+          <span id="btnLabelC" class="text-xs sm:text-sm font-black tracking-tight text-center leading-snug px-1 break-words [overflow-wrap:anywhere]">Opsi C</span>
         </button>
 
         <!-- Button D (Green Square) -->
-        <button id="btnD" class="kahoot-btn btn-green h-24 sm:h-28 flex flex-col items-center justify-center p-2 text-white group" data-option="3">
+        <button id="btnD" class="kahoot-btn btn-green min-h-24 sm:min-h-28 h-auto flex flex-col items-center justify-center px-2 py-3 text-white group" data-option="3">
           <svg class="w-7 h-7 sm:w-9 sm:h-9 mb-1 text-white filter drop-shadow group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
             <rect x="4" y="4" width="16" height="16" rx="2"/>
           </svg>
-          <span id="btnLabelD" class="text-[11px] sm:text-xs font-black tracking-tight text-center line-clamp-2 px-1">Opsi D</span>
+          <span id="btnLabelD" class="text-xs sm:text-sm font-black tracking-tight text-center leading-snug px-1 break-words [overflow-wrap:anywhere]">Opsi D</span>
         </button>
 
       </div>
@@ -926,6 +959,7 @@
       4: { id: 4, name: "Regu 4: Komodo 🦎", score: 0 }
     };
     const IS_DEMO = ROOM_CODE === 'DEMO99';
+    const AUTO_ADVANCE = IS_DEMO || @json((bool) ((($session->settings ?? [])['auto_advance'] ?? true)));
     const IS_DRIVER = IS_HOST || IS_DEMO; // Hanya host (atau demo lokal) yang menggerakkan alur soal
 
     /* ==========================================================================
@@ -1074,8 +1108,71 @@
       }
     }
 
+    /* ---------- Tirai panggung (layar proyektor guru) ---------- */
+    const hostStage = IS_HOST ? document.getElementById('hostSection') : null;
+    const CURTAIN_MS = 700;
+    let curtainClosed = false;
+    let curtainSafety = null;
+    let curtainShownOnce = false;
+    let curtainClosingFor = null;
+
+    function closeCurtains(text) {
+      if (!hostStage || curtainClosed) return;
+      curtainClosed = true;
+      const plaque = document.getElementById('curtainPlaque');
+      if (plaque && text) plaque.textContent = text;
+      hostStage.classList.add('curtain-closed');
+      // Pengaman: jangan pernah menutup proyektor terlalu lama (mis. koneksi tersendat)
+      clearTimeout(curtainSafety);
+      curtainSafety = setTimeout(() => openCurtains(0), 4500);
+    }
+
+    function openCurtains(delay = 350) {
+      if (!hostStage) return;
+      clearTimeout(curtainSafety);
+      setTimeout(() => {
+        curtainClosed = false;
+        hostStage.classList.remove('curtain-closed');
+      }, delay);
+    }
+
+    /** Tutup seketika tanpa animasi (dipakai sebelum membuka soal pertama). */
+    function closeCurtainsInstant(text) {
+      if (!hostStage) return;
+      hostStage.classList.add('curtain-instant');
+      closeCurtains(text);
+      void hostStage.offsetWidth;
+      hostStage.classList.remove('curtain-instant');
+    }
+
+    /** Dipanggil saat soal baru tampil di proyektor: buka tirai. */
+    function curtainOnNewQuestion() {
+      if (!hostStage) return;
+      if (!curtainShownOnce) {
+        curtainShownOnce = true;
+        closeCurtainsInstant('Soal pertama!');
+        openCurtains(600);
+      } else if (curtainClosed) {
+        openCurtains(350);
+      }
+    }
+
+    /** Menjelang soal berganti otomatis (akhir masa tampil kunci jawaban): tutup tirai lebih dulu. */
+    function curtainBeforeNext(state) {
+      if (!hostStage || !AUTO_ADVANCE || !state || state.phase !== 'revealed' || !state.revealed_at_ms) return;
+      const key = questionKey(state);
+      if (curtainClosingFor === key) return;
+      const hold = state.reveal_hold_ms || 4000;
+      if (sync.serverNow() >= state.revealed_at_ms + hold - (CURTAIN_MS + 100)) {
+        curtainClosingFor = key;
+        const last = state.index + 1 >= QUIZ_LIST.length;
+        closeCurtains(last ? 'Hasil akhir…' : `Soal #${state.index + 2}`);
+      }
+    }
+
     function applyState(state) {
       if (!state) return;
+      if (IS_HOST && window.qmAnswerStatus) window.qmAnswerStatus.render(state);
       currentState = state;
       syncTeamScores(state);
 
@@ -1090,6 +1187,7 @@
 
       if (state.phase === 'finished') {
         renderFinished(state);
+        if (curtainClosed) openCurtains(350);
         return;
       }
 
@@ -1100,6 +1198,7 @@
         lastTimerShown = null;
         lockedTeamsShown.clear();
         renderQuestion(state.index);
+        curtainOnNewQuestion();
       }
 
       currentQIdx = state.index;
@@ -1143,7 +1242,8 @@
         }
       }
 
-      if (state.phase === 'revealed' && state.revealed_at_ms && autoNextSentFor !== key) {
+      // Mode manual (diatur guru di lobi): soal berikutnya hanya lewat tombol "Soal Berikutnya".
+      if (state.phase === 'revealed' && state.revealed_at_ms && autoNextSentFor !== key && AUTO_ADVANCE) {
         const hold = state.reveal_hold_ms || 4000;
         if (sync.serverNow() >= state.revealed_at_ms + hold) {
           autoNextSentFor = key;
@@ -1156,6 +1256,7 @@
       const state = currentState;
       if (!state || (state.phase !== 'question' && state.phase !== 'locked')) {
         if (state && state.phase === 'revealed') setTimerText(0);
+        curtainBeforeNext(state);
         driveFlow(state);
         return;
       }
@@ -1598,7 +1699,12 @@
       sound.init();
       if (!currentState || currentState.phase === 'finished') return;
       autoNextSentFor = questionKey(currentState); // cegah auto-next dobel untuk soal yang sama
-      hostControl('next_question', { questionIndex: Math.max(0, currentState.index + 1) });
+      const nextIndex = Math.max(0, currentState.index + 1);
+      const isLast = nextIndex >= QUIZ_LIST.length;
+      // Tirai menutup dulu, baru soal berganti (supaya pergantian terlihat rapi di proyektor)
+      curtainClosingFor = questionKey(currentState);
+      closeCurtains(isLast ? 'Hasil akhir…' : `Soal #${nextIndex + 1}`);
+      setTimeout(() => hostControl('next_question', { questionIndex: nextIndex }), hostStage ? CURTAIN_MS : 0);
     });
 
     const soundToggleBtn = document.getElementById('soundToggleBtn');

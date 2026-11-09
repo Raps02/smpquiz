@@ -10,7 +10,7 @@
     @include('partials.design-system')
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
     @include('partials.tailwind-theme')
 
     <style>
@@ -59,7 +59,19 @@
                     <h1 class="truncate font-display text-lg font-bold text-ink sm:text-2xl">{{ $session->quiz_title ?? 'Kuis Interaktif SMP Islam Parung' }}</h1>
                 </div>
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+                @if(($session->session_type ?? 'kuis') !== 'game')
+                    @php $autoAdvance = (bool) (($session->settings ?? [])['auto_advance'] ?? true); @endphp
+                    <label for="switchAutoAdvance" class="mr-1 inline-flex cursor-pointer select-none items-center gap-2.5 rounded-full border border-line bg-sheet py-1.5 pl-3 pr-1.5 text-sm font-semibold text-ink" title="Cara soal berganti di layar proyektor">
+                        <span>Ganti soal: <span id="autoAdvanceLabel" class="text-school">{{ $autoAdvance ? 'Otomatis' : 'Manual' }}</span></span>
+                        <span class="relative inline-flex">
+                            <input type="checkbox" id="switchAutoAdvance" role="switch" class="peer sr-only" @checked($autoAdvance) aria-describedby="autoAdvanceHint">
+                            <span class="h-6 w-11 rounded-full bg-line-strong transition-colors peer-checked:bg-school peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-school"></span>
+                            <span class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+                        </span>
+                        <span id="autoAdvanceHint" class="sr-only">Otomatis: soal berikutnya muncul sendiri setelah kunci jawaban tampil. Manual: guru menekan Soal Berikutnya.</span>
+                    </label>
+                @endif
                 <span class="mr-1 inline-flex items-center gap-2 rounded-full border border-line bg-sheet px-3 py-1.5 text-sm font-semibold text-ink">
                     <span class="relative flex h-2 w-2" aria-hidden="true">
                         <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-school opacity-60"></span>
@@ -252,14 +264,17 @@
                                     <span id="groupBtnBadge" class="hidden text-[12px] text-ink-3">4 Tim</span>
                                 </button>
                             @endif
-                            <form action="{{ route('session.close', ['room_code' => $session->room_code]) }}" method="POST" onsubmit="return confirm('Tutup sesi ini? Siswa tidak bisa melanjutkan kuis.');" class="border-t border-line pt-1 mt-1">
-                                @csrf
-                                <button type="submit" class="ui-menu-item is-danger w-full text-left">Tutup sesi</button>
-                            </form>
                         </div>
                     </details>
                 </div>
 
+                <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
+                <form action="{{ route('session.close', ['room_code' => $session->room_code]) }}" method="POST" onsubmit="return confirm('Tutup sesi ini? Siswa tidak bisa melanjutkan kuis dan sesi berakhir.');" class="w-full sm:w-auto">
+                    @csrf
+                    <button type="submit" id="btnCloseSession" class="ui-btn ui-btn-secondary w-full px-5 text-danger sm:w-auto" style="min-height:50px">
+                        <i data-lucide="power" class="h-4 w-4" aria-hidden="true"></i>Tutup sesi
+                    </button>
+                </form>
                 @if($isPlaying)
                     <a href="{{ route('game.play', ['room_code' => $session->room_code]) }}" id="btnStartGame" class="ui-btn ui-btn-primary w-full px-6 text-base sm:w-auto" style="min-height:50px">Masuk ke Game (Host)</a>
                 @else
@@ -268,6 +283,7 @@
                         <button type="submit" id="btnStartGame" class="ui-btn ui-btn-primary w-full px-6 text-base sm:w-auto sm:px-8" style="min-height:50px">Mulai kuis</button>
                     </form>
                 @endif
+                </div>
             </div>
         </div>
     </div>
@@ -1437,6 +1453,30 @@
                     }
                 } catch (err) {
                     showToast('Gagal mengubah status ruangan.', 'error');
+                }
+            });
+
+            // Sakelar ganti soal otomatis / manual (format kuis)
+            const switchAutoAdvance = document.getElementById('switchAutoAdvance');
+            const autoAdvanceLabel = document.getElementById('autoAdvanceLabel');
+            switchAutoAdvance?.addEventListener('change', async () => {
+                const want = switchAutoAdvance.checked;
+                switchAutoAdvance.disabled = true;
+                try {
+                    const res = await fetch("{{ route('session.auto_advance', ['room_code' => $session->room_code]) }}", {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                        body: JSON.stringify({ auto: want })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) throw new Error(data.message || 'Gagal');
+                    autoAdvanceLabel.textContent = data.auto_advance ? 'Otomatis' : 'Manual';
+                    showToast(data.message, 'success');
+                } catch (err) {
+                    switchAutoAdvance.checked = !want;   // kembalikan bila gagal
+                    showToast('Gagal mengubah cara ganti soal. Coba lagi.', 'error');
+                } finally {
+                    switchAutoAdvance.disabled = false;
                 }
             });
 

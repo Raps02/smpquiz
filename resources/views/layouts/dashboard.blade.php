@@ -21,7 +21,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
     <!-- Tailwind CSS (Support CDN Fallback & Vite) -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
     @include('partials.tailwind-theme')
 
     <style>
@@ -1195,6 +1195,13 @@
             if (currentAuthUserId && window.Echo) {
                 window.Echo.private(`App.Models.User.${currentAuthUserId}`)
                     .notification((notification) => {
+                        // Notifikasi tersimpan ke database seketika, tetapi siarannya lewat antrean (queue)
+                        // sehingga bisa tiba SETELAH halaman ini sudah menampilkannya dari database
+                        // (mis. tutup sesi → dialihkan ke beranda). Lewati jika id-nya sudah ada di daftar.
+                        if (notification.id && Array.from(document.querySelectorAll('.notif-item'))
+                                .some((el) => el.getAttribute('data-notif-id') === String(notification.id))) {
+                            return;
+                        }
                         if (window.showToast) {
                             window.showToast(notification.title || 'Pemberitahuan Baru', notification.type || 'info');
                         }

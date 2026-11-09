@@ -7,7 +7,7 @@
   <title>🧩 Block Blast (Tactile 3D) - {{ $room->title ?? $room->quiz_title ?? 'Kuis Edukasi SMP' }}</title>
   @include('partials.prevent-back-cache')
   <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
   <!-- Google Fonts: Inter & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

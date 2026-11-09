@@ -25,7 +25,7 @@
     @include('partials.broadcasting-config')
     @include('partials.game.answer-sync', ['roomCode' => $roomCode, 'isHost' => $isHost])
     {{-- Tailwind CDN (seperti Block Blast): halaman game tidak bergantung pada hasil npm run build. --}}
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
 
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }

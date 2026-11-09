@@ -70,8 +70,12 @@
                     <input type="text" id="inputName" name="name" value="{{ old('name', $user->name) }}" required autocomplete="name" class="ui-input">
                 </div>
                 <div>
-                    <label for="inputEmail" class="ui-label">Email</label>
-                    <input type="email" id="inputEmail" name="email" value="{{ old('email', $user->email) }}" required autocomplete="email" class="ui-input">
+                    <p class="ui-label">Email masuk</p>
+                    {{-- Email tidak bisa diedit langsung; penggantian lewat formulir khusus (wajib kata sandi) --}}
+                    <div class="flex min-h-[44px] items-center justify-between gap-3 rounded-lg border border-line bg-sheet-muted px-3 py-2">
+                        <span id="currentEmailText" class="min-w-0 truncate text-sm font-semibold text-ink" title="{{ $user->email }}">{{ $user->email }}</span>
+                        <button type="button" id="btnOpenChangeEmail" class="shrink-0 text-sm font-semibold text-school hover:underline">Ganti email</button>
+                    </div>
                 </div>
             </div>
 
@@ -174,6 +178,53 @@
             <button type="button" id="btnSavePreferences" class="ui-btn ui-btn-primary">Simpan preferensi</button>
         </div>
     </section>
+
+    <!-- Modal ganti email -->
+    <div id="modalChangeEmail" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/50 sm:items-center sm:p-6 [&:not(.hidden)]:flex" role="dialog" aria-modal="true" aria-labelledby="modalChangeEmailTitle">
+        <div class="w-full max-w-md rounded-t-2xl border border-line bg-sheet p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 id="modalChangeEmailTitle" class="text-lg font-bold text-ink">Ganti email</h3>
+                    <p class="text-[13px] text-ink-3">Email ini dipakai untuk masuk dan menerima tautan lupa kata sandi.</p>
+                </div>
+                <button type="button" data-close-change-email class="ui-btn ui-btn-ghost ui-btn-icon" aria-label="Tutup">
+                    <i data-lucide="x" class="h-5 w-5" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            @if($errors->has('new_email') || $errors->has('email_current_password'))
+                <p class="mt-4 rounded-lg border border-l-4 border-line border-l-danger bg-danger-tint px-3.5 py-2.5 text-sm font-semibold text-danger" role="alert">
+                    {{ $errors->first('new_email') ?: $errors->first('email_current_password') }}
+                </p>
+            @endif
+
+            <form action="{{ route('settings.email.update') }}" method="POST" class="mt-5 space-y-4" id="formChangeEmail">
+                @csrf
+                <div>
+                    <p class="ui-label">Email sekarang</p>
+                    <p class="text-sm font-semibold text-ink-2 break-all">{{ $user->email }}</p>
+                </div>
+                <div>
+                    <label for="newEmail" class="ui-label">Email baru</label>
+                    <input type="email" id="newEmail" name="new_email" value="{{ old('new_email') }}" required autocomplete="email" placeholder="nama@gmail.com" class="ui-input">
+                </div>
+                <div>
+                    <label for="newEmailConfirm" class="ui-label">Ulangi email baru</label>
+                    <input type="email" id="newEmailConfirm" name="new_email_confirmation" value="{{ old('new_email_confirmation') }}" required autocomplete="off" class="ui-input">
+                    <p id="emailMatchHint" class="mt-1 hidden text-[13px] font-semibold" aria-live="polite"></p>
+                </div>
+                <div>
+                    <label for="emailCurrentPassword" class="ui-label">Kata sandi saat ini</label>
+                    <input type="password" id="emailCurrentPassword" name="email_current_password" required autocomplete="current-password" class="ui-input">
+                    <p class="ui-hint mt-1">Untuk memastikan yang mengganti email adalah Anda sendiri.</p>
+                </div>
+                <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+                    <button type="button" data-close-change-email class="ui-btn ui-btn-ghost">Batal</button>
+                    <button type="submit" class="ui-btn ui-btn-primary">Simpan email baru</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Modal pengajuan mata pelajaran -->
     <div id="modalRequestSubject" class="fixed inset-0 z-50 hidden items-end justify-center bg-black/50 sm:items-center sm:p-6 [&:not(.hidden)]:flex" role="dialog" aria-modal="true" aria-labelledby="modalRequestSubjectTitle">
@@ -278,6 +329,27 @@
             localStorage.setItem('smpquiz_user_preferences', JSON.stringify(pref));
             window.showToast?.('Preferensi disimpan.', 'success');
         });
+
+        // Modal ganti email
+        const modalEmail = document.getElementById('modalChangeEmail');
+        const openModalEmail = () => { modalEmail?.classList.remove('hidden'); document.getElementById('newEmail')?.focus(); };
+        const closeModalEmail = () => modalEmail?.classList.add('hidden');
+        document.getElementById('btnOpenChangeEmail')?.addEventListener('click', openModalEmail);
+        document.querySelectorAll('[data-close-change-email]').forEach(b => b.addEventListener('click', closeModalEmail));
+        modalEmail?.addEventListener('click', (e) => { if (e.target === modalEmail) closeModalEmail(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModalEmail(); });
+        // Penanda langsung: email baru & ulangannya sudah sama?
+        const ne1 = document.getElementById('newEmail'), ne2 = document.getElementById('newEmailConfirm'), neHint = document.getElementById('emailMatchHint');
+        const checkEmail = () => {
+            if (!ne2.value) { neHint.classList.add('hidden'); return; }
+            const same = ne1.value.trim().toLowerCase() === ne2.value.trim().toLowerCase();
+            neHint.textContent = same ? '✓ Email sudah sama' : 'Email belum sama';
+            neHint.className = 'mt-1 text-[13px] font-semibold ' + (same ? 'text-school' : 'text-danger');
+        };
+        ne1?.addEventListener('input', checkEmail); ne2?.addEventListener('input', checkEmail);
+        @if($errors->has('new_email') || $errors->has('email_current_password'))
+            openModalEmail();
+        @endif
 
         // Modal pengajuan
         const modalRequest = document.getElementById('modalRequestSubject');

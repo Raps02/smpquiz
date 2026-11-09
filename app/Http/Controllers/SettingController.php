@@ -34,13 +34,9 @@ class SettingController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'avatar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp,gif', 'max:2048'],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
-            'email.required' => 'Email sekolah wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email ini sudah digunakan oleh akun lain.',
             'avatar.image' => 'File foto profil harus berupa file gambar.',
             'avatar.mimes' => 'Format gambar yang didukung adalah JPEG, PNG, JPG, WEBP, atau GIF.',
             'avatar.max' => 'Ukuran file foto profil maksimal 2 MB.',
@@ -57,12 +53,47 @@ class SettingController extends Controller
             $user->avatar = $avatarPath;
         }
 
+        // Email TIDAK diubah di sini (lihat updateEmail: wajib kata sandi & konfirmasi).
         $user->name = $validated['name'];
-        $user->email = $validated['email'];
         $user->save();
 
         return redirect()->route('settings.index')
             ->with('success', 'Profil dan foto akun berhasil diperbarui!');
+    }
+
+    /**
+     * Ganti email masuk. Wajib kata sandi saat ini (orang lain di laptop guru tidak bisa mengganti)
+     * dan email baru diketik dua kali (salah ketik = guru tidak bisa masuk / tidak menerima email).
+     */
+    public function updateEmail(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        $validated = $request->validate([
+            'new_email' => ['required', 'string', 'email', 'max:255', 'confirmed', Rule::unique('users', 'email')->ignore($user->id)],
+            'email_current_password' => ['required', 'string'],
+        ], [
+            'new_email.required' => 'Email baru wajib diisi.',
+            'new_email.email' => 'Format email baru tidak valid.',
+            'new_email.confirmed' => 'Ulangi email baru tidak sama.',
+            'new_email.unique' => 'Email ini sudah dipakai akun lain.',
+            'email_current_password.required' => 'Masukkan kata sandi saat ini.',
+        ]);
+
+        if (strtolower(trim($validated['new_email'])) === strtolower((string) $user->email)) {
+            return back()->withErrors(['new_email' => 'Email baru sama dengan email Anda sekarang.'])->withInput($request->except('email_current_password'));
+        }
+
+        if (! Hash::check($validated['email_current_password'], $user->password)) {
+            return back()->withErrors(['email_current_password' => 'Kata sandi saat ini salah.'])->withInput($request->except('email_current_password'));
+        }
+
+        $user->email = strtolower(trim($validated['new_email']));
+        $user->save();
+
+        return redirect()->route('settings.index')
+            ->with('success', 'Email berhasil diganti. Gunakan email baru untuk masuk berikutnya.');
     }
 
     /**

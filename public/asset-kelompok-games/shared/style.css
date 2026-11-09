@@ -144,3 +144,6 @@ body.has-qm-hud .banner{top:calc(var(--qm-hud-h) + 8px)}
 .qm-hud-sheet #hChat,.qm-hud-sheet #hEmote,.qm-hud-sheet .h-br{display:flex !important;position:static !important;transform:none !important;max-width:100% !important}
 .qm-hud-sheet .h-br{flex-direction:column;align-items:center}
 .qm-hud-sheet #hBoard{display:block !important;width:100%}
+
+/* Teks pilihan jawaban: kata panjang tanpa spasi turun baris (tidak terpotong) */
+.opt, .opt .tx { overflow-wrap: anywhere; word-break: normal; white-space: normal; }

@@ -7,7 +7,7 @@
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
     @include('partials.prevent-back-cache')
     @include('partials.design-system')
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
     @include('partials.tailwind-theme')
     <style>
         .gender-tab-btn[aria-pressed="true"] { background: rgb(var(--c-sheet)); color: rgb(var(--c-ink)); box-shadow: 0 1px 2px rgb(var(--c-shadow) / .12); }

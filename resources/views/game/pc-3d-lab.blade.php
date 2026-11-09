@@ -20,7 +20,7 @@
     @include('partials.prevent-back-cache')
     <link rel="icon" type="image/png" href="{{ asset('iconlogo.png') }}">
     {{-- Tailwind hanya untuk modal evaluasi bersama; preflight dimatikan agar gaya game tidak berubah. --}}
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
     <script>tailwind.config = { corePlugins: { preflight: false }, theme: { extend: { colors: { brand: { emerald: '#10b981', emeraldHover: '#059669' } } } } };</script>
     {{-- Ikon tombol keluar standar (di HP hanya ikon yang tampil) --}}
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">

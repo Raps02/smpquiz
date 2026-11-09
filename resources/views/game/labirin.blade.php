@@ -19,7 +19,7 @@
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 
 <!-- Tailwind CSS (Support CDN) -->
-<script src="https://cdn.tailwindcss.com"></script>
+<script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
 <style>
 :root{
   --panel:rgba(15,23,42,.88); --panel-line:rgba(255,255,255,.14);

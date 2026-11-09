@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SessionController extends Controller
@@ -420,6 +421,32 @@ class SessionController extends Controller
             'success' => true,
             'is_locked' => $session->is_locked,
             'message' => $session->is_locked ? 'Ruangan dikunci.' : 'Ruangan dibuka kembali.',
+        ]);
+    }
+
+    /**
+     * Format kuis: soal berganti otomatis (setelah kunci jawaban tampil) atau manual (guru menekan
+     * "Soal Berikutnya"). Disimpan di pengaturan sesi; dibaca layar proyektor guru.
+     */
+    public function setAutoAdvance(Request $request, string $roomCode): JsonResponse
+    {
+        $validated = $request->validate(['auto' => ['required', 'boolean']]);
+        $session = GameSession::where('room_code', $roomCode)->firstOrFail();
+        $this->authorizeSessionHost($session);
+
+        $auto = (bool) $validated['auto'];
+        // Kunci baris: pengaturan sesi juga ditulis alur kuis langsung (live_quiz), jangan saling menimpa.
+        DB::transaction(function () use ($session, $auto) {
+            $locked = GameSession::whereKey($session->id)->lockForUpdate()->first();
+            $settings = $locked->settings ?? [];
+            $settings['auto_advance'] = $auto;
+            $locked->update(['settings' => $settings]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'auto_advance' => $auto,
+            'message' => $auto ? 'Soal berganti otomatis.' : 'Soal berganti manual oleh guru.',
         ]);
     }
 

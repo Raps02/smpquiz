@@ -265,3 +265,11 @@ body.has-qm-hud #hostGameHudBar:not([data-qm-hud-inline]):not([data-qm-hud-moved
 }
 /* Kelompok kanan tidak boleh melewati tepi layar */
 .qm-hud__group--right { max-width: calc(100vw - 24px); flex-wrap: nowrap; }
+
+/* Teks pilihan jawaban tidak boleh terpotong / meluber: kata panjang tanpa spasi
+   (rumus, alamat web) dipaksa turun baris agar murid bisa membaca seluruh pilihan. */
+.quiz-option-btn, .quiz-opt-btn, .opt, .bb3d-opt, .kahoot-btn, button[data-option], button[data-i] {
+    overflow-wrap: anywhere;
+    word-break: normal;
+    white-space: normal;
+}

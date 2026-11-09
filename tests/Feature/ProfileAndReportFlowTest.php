@@ -55,7 +55,8 @@ class ProfileAndReportFlowTest extends TestCase
 
         $teacher->refresh();
         $this->assertEquals('Guru Diperbarui, S.Pd.', $teacher->name);
-        $this->assertEquals('gurubaru@smpip.sch.id', $teacher->email);
+        // Email tidak bisa diganti lewat formulir profil (wajib formulir ganti email + kata sandi)
+        $this->assertEquals('guruawal@smpip.sch.id', $teacher->email);
         $this->assertNotNull($teacher->avatar);
 
         Storage::disk('public')->assertExists($teacher->avatar);

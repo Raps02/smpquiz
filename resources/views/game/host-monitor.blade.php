@@ -11,7 +11,7 @@
     <title>Layar Monitor Guru · {{ $gameName }} · PIN {{ $roomCode }}</title>
     @include('partials.prevent-back-cache')
     @include('partials.design-system')
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwindcss-3.4.17.js') }}"></script>
     @include('partials.tailwind-theme')
     <style>
         .dot { width: 10px; height: 10px; border-radius: 3px; }
