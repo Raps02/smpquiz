@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\FiltersByDateRange;
 use App\Events\GameSessionFinished;
 use App\Events\QuizControlEvent;
 use App\Models\Classroom;
@@ -20,6 +21,8 @@ use Illuminate\View\View;
 
 class SessionController extends Controller
 {
+    use FiltersByDateRange;
+
     /**
      * Menampilkan daftar riwayat dan sesi kuis aktif dari database.
      */
@@ -57,6 +60,8 @@ class SessionController extends Controller
                     ->orWhere('class_name', 'like', "%{$search}%");
             });
         }
+
+        $this->applyDateRange($query, $request);
 
         $sessions = $query->paginate(12)->withQueryString();
 

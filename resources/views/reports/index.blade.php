@@ -26,7 +26,7 @@
     @php
         $activeStatus = request('status', 'all');
         $statusTabs = ['all' => 'Semua', 'finished' => 'Selesai', 'playing' => 'Berjalan', 'waiting' => 'Di lobi'];
-        $isFiltered = request()->filled('search') || (request()->filled('class_name') && request('class_name') !== 'all') || $activeStatus !== 'all';
+        $isFiltered = request()->filled('search') || (request()->filled('class_name') && request('class_name') !== 'all') || $activeStatus !== 'all' || request()->filled('date_from') || request()->filled('date_to');
     @endphp
 
     <!-- Ringkasan -->
@@ -44,7 +44,7 @@
                    class="-mb-px flex min-h-[44px] shrink-0 items-center border-b-2 px-3 text-sm font-semibold {{ $activeStatus === $stKey ? 'border-school text-ink' : 'border-transparent text-ink-3 hover:text-ink' }}">{{ $stLabel }}</a>
             @endforeach
         </nav>
-        <form action="{{ route('reports.index') }}" method="GET" id="reportsSearchForm" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px] lg:max-w-2xl">
+        <form action="{{ route('reports.index') }}" method="GET" id="reportsSearchForm" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px] lg:max-w-4xl">
             @if($activeStatus !== 'all')<input type="hidden" name="status" value="{{ $activeStatus }}">@endif
             <div>
                 <label for="searchSessionInput" class="sr-only">Cari sesi</label>
@@ -59,6 +59,7 @@
                     @endforeach
                 </select>
             </div>
+            @include('partials.date-range-filter', ['route' => 'reports.index', 'idPrefix' => 'reports'])
         </form>
     </div>
 

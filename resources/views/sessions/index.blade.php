@@ -8,7 +8,7 @@
 @php
     $currentStatus = request('status', 'all');
     $statusTabs = ['all' => 'Semua', 'live' => 'Berjalan', 'finished' => 'Selesai'];
-    $isFiltered = request('search') || (request('class_name') && request('class_name') !== 'all') || ($currentStatus !== 'all');
+    $isFiltered = request('search') || (request('class_name') && request('class_name') !== 'all') || ($currentStatus !== 'all') || request('date_from') || request('date_to');
 @endphp
 
 <div class="space-y-6">
@@ -29,7 +29,7 @@
             @endif
         </div>
 
-        <form action="{{ route('sessions.index') }}" method="GET" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px] lg:max-w-2xl">
+        <form action="{{ route('sessions.index') }}" method="GET" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px] lg:max-w-4xl">
             @if($currentStatus !== 'all')<input type="hidden" name="status" value="{{ $currentStatus }}">@endif
             @if(request('scope'))<input type="hidden" name="scope" value="{{ request('scope') }}">@endif
             <div>
@@ -45,6 +45,7 @@
                     @endforeach
                 </select>
             </div>
+            @include('partials.date-range-filter', ['route' => 'sessions.index', 'idPrefix' => 'sessions'])
         </form>
     </div>
 

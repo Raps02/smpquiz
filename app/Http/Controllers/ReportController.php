@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\FiltersByDateRange;
 use App\Models\Classroom;
 use App\Models\GameSession;
 use App\Models\SessionParticipant;
@@ -12,6 +13,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
+    use FiltersByDateRange;
+
     /**
      * Tampilkan halaman Laporan Nilai & Analitik KKM.
      * Alur UX: Menampilkan daftar kartu sesi terlebih dahulu.
@@ -56,6 +59,8 @@ class ReportController extends Controller
         if ($request->filled('status') && $request->status !== 'all') {
             $sessionsQuery->where('status', $request->status);
         }
+
+        $this->applyDateRange($sessionsQuery, $request);
 
         $sessions = $sessionsQuery->get();
 
