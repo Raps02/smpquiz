@@ -147,3 +147,14 @@ body.has-qm-hud .banner{top:calc(var(--qm-hud-h) + 8px)}
 
 /* Teks pilihan jawaban: kata panjang tanpa spasi turun baris (tidak terpotong) */
 .opt, .opt .tx { overflow-wrap: anywhere; word-break: normal; white-space: normal; }
+
+/* Banner soal (mis. Arena) vs papan skor kanan atas: di layar menengah banner 720px menimpa papan skor.
+   Geser banner ke kiri dan sisakan ruang untuk papan skor (±200px + jarak). */
+@media (min-width:821px) and (max-width:1220px){
+  .banner{left:12px;right:236px;width:auto;max-width:720px;transform:none}
+}
+/* Layar pendek (monitor kecil / di-zoom): teks soal banner tetap terbaca tanpa memakan separuh layar */
+@media (max-height:600px){
+  .banner{padding:10px 14px}
+  .banner .bq{font-size:1rem}
+}

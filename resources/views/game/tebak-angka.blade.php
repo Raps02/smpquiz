@@ -48,6 +48,10 @@
             background: #0f172a;
             position: relative;
         }
+        /* Layar pendek (monitor kecil / zoom): ruang 3D diperkecil agar papan angka & soal bonus terlihat */
+        @media (max-height: 720px) {
+            .gq3d { max-height: 36vh; }
+        }
         .gq3d-canvas {
             width: 100%;
             height: 100%;
@@ -530,6 +534,14 @@
                 var grid = document.getElementById('quizOptionsGrid');
                 if (this.activeQuestionSlot !== q.slot) {
                     this.activeQuestionSlot = q.slot;
+                    // Soal bonus muncul di bawah papan angka: di layar pendek bisa berada di luar layar.
+                    // Gulir agar soal & pilihannya langsung terlihat.
+                    setTimeout(function () {
+                        var r = popup.getBoundingClientRect();
+                        if (r.top < 0 || r.bottom > window.innerHeight) {
+                            popup.scrollIntoView({ behavior: 'smooth', block: r.height > window.innerHeight ? 'start' : 'end' });
+                        }
+                    }, 60);
                     grid.innerHTML = '';
                     for (var i = 0; i < q.options.length; i++) {
                         var opt = q.options[i];

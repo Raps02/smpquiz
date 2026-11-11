@@ -215,6 +215,7 @@
       box-shadow: 0 2px 0 #065f46, 0 4px 8px rgba(5, 150, 105, 0.3);
     }
   </style>
+  @include('room.partials.player-fit-style')
 </head>
 <body class="bg-slate-950 text-white min-h-screen flex flex-col select-none overflow-x-hidden">
 

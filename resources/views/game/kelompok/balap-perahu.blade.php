@@ -233,7 +233,7 @@
     </div>
 
     <!-- Floating Quiz Console Bar -->
-    <div id="quizConsoleWrapper" class="fixed bottom-16 md:bottom-4 left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-2xl pointer-events-auto transition-all duration-300">
+    <div id="quizConsoleWrapper" class="fixed bottom-16 md:bottom-4 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-2xl pointer-events-auto transition-all duration-300">
         <div class="hud-card rounded-3xl p-3.5 md:p-4 text-white border-2 border-blue-400/50 shadow-2xl">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-700/80">
                 <div class="flex items-center gap-2">

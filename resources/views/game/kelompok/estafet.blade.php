@@ -18,7 +18,7 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>🏃 Estafet Kuis - {{ $roomTitle }} | QuizMaster</title>
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset('asset-kelompok-games/shared/style.css') }}">
+<link rel="stylesheet" href="{{ asset('asset-kelompok-games/shared/style.css') }}?v={{ @filemtime(public_path('asset-kelompok-games/shared/style.css')) }}">
 @include('partials.broadcasting-config')
 @vite(['resources/js/app.js'])
 <script>

@@ -210,3 +210,7 @@ button.bb3d-chip:hover { background: var(--tc); color: #fff; }
   .bb3d-lobby-teams { grid-template-columns: 1fr; }
   .bb3d-code b { font-size: 2.2em; }
 }
+
+/* Layar pendek (monitor kecil / zoom): kartu soal tidak boleh lebih tinggi dari area permainan
+   (soal panjang tetap bisa di-scroll, tidak menembus papan skor/HUD di atas). */
+.bb3d-card { max-height: calc(100% - 5.5em); overflow-y: auto; }

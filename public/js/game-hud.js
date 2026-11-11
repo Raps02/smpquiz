@@ -136,6 +136,69 @@
             var again = setInterval(function () { apply(); if (++retries >= 24) clearInterval(again); }, 500);
             window.addEventListener('resize', QMHud.measure);
             setTimeout(QMHud.measure, 300);
+            this.watchOverlays();
+        },
+
+        /**
+         * Popup layar penuh milik game (soal, hasil, konfirmasi) harus berada DI ATAS HUD.
+         * HUD memakai z-index sangat tinggi agar selalu terlihat saat bermain, sehingga di layar
+         * pendek (monitor resolusi kecil / di-zoom) bagian atas kotak soal tertutup HUD.
+         * Penjaga ini mendeteksi lapisan latar popup lalu menurunkan HUD tepat di bawahnya.
+         */
+        watchOverlays: function () {
+            var hud = document.getElementById('qmHud');
+            var sheet = document.getElementById('qmHudSheet');
+            if (!hud) return;
+            var POINTS = [[0.5, 0.5], [0.5, 0.2], [0.25, 0.8], [0.75, 0.8]];
+
+            function alphaOf(color) {
+                var m = /rgba?\(([^)]+)\)/.exec(color || '');
+                if (!m) return 0;
+                var p = m[1].split(/[\s,\/]+/).filter(Boolean);
+                return p.length > 3 ? parseFloat(p[3]) : 1;
+            }
+            function isOverlay(el) {
+                if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement) return false;
+                if (el === hud || el === sheet || hud.contains(el) || (sheet && sheet.contains(el))) return false;
+                if (el.tagName === 'CANVAS' || el.tagName === 'VIDEO') return false;
+                var s = window.getComputedStyle(el);
+                if (s.position !== 'fixed') return false;
+                var r = el.getBoundingClientRect();
+                if (r.width < window.innerWidth * 0.85 || r.height < window.innerHeight * 0.85) return false;
+                return alphaOf(s.backgroundColor) >= 0.15 || (s.backdropFilter && s.backdropFilter !== 'none') || (s.webkitBackdropFilter && s.webkitBackdropFilter !== 'none');
+            }
+            function findOverlay() {
+                for (var i = 0; i < POINTS.length; i++) {
+                    var el = document.elementFromPoint(window.innerWidth * POINTS[i][0], window.innerHeight * POINTS[i][1]);
+                    for (var e = el; e && e !== document.body; e = e.parentElement) {
+                        if (isOverlay(e)) return e;
+                    }
+                }
+                return null;
+            }
+            /** z-index efektif di tingkat dokumen = z-index leluhur terluar yang membentuk stacking context. */
+            function rootZ(el) {
+                var z = null;
+                for (var e = el; e && e !== document.body; e = e.parentElement) {
+                    var s = window.getComputedStyle(e);
+                    if (s.zIndex !== 'auto' && s.position !== 'static') z = parseInt(s.zIndex, 10);
+                }
+                return isNaN(z) || z === null ? 0 : z;
+            }
+
+            var lowered = false;
+            setInterval(function () {
+                var ov = findOverlay();
+                if (ov) {
+                    var z = String(Math.max(0, rootZ(ov) - 1));
+                    if (hud.style.zIndex !== z) hud.style.zIndex = z;
+                    if (!lowered) { lowered = true; document.body.classList.add('qm-overlay-open'); }
+                } else if (lowered) {
+                    lowered = false;
+                    hud.style.zIndex = '';
+                    document.body.classList.remove('qm-overlay-open');
+                }
+            }, 250);
         },
 
         /** Panggil cb setiap teks elemen sumber berubah. */

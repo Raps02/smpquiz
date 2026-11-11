@@ -1,0 +1,83 @@
+/* =====================================================================
+ * Popup soal muat di layar pendek (monitor resolusi kecil / browser di-zoom).
+ * Dimuat semua game lewat game.partials.hud.
+ *
+ * Contoh: monitor 1366×768 + zoom 125% di Chrome hanya menyisakan area ±1093×545,
+ * zoom 150% ±911×430. Kotak soal yang dirancang untuk layar tinggi terpotong di bawah
+ * (jawaban C/D tidak terlihat) atau di atas (tertutup HUD). Aturan di sini:
+ *   1. Lapisan popup bisa di-scroll dan kotak soal tidak terpotong di atas (safe center).
+ *   2. Kotak soal tidak lebih tinggi dari layar; jarak & hiasan dirampingkan.
+ *   3. Bila cukup lebar, 4 pilihan jawaban disusun 2×2 agar semuanya terlihat sekaligus.
+ * Ukuran huruf soal & jawaban TIDAK diperkecil (tetap ≥ 14px).
+ * ===================================================================== */
+
+@media (max-height: 720px) {
+    /* 1. Lapisan popup */
+    #questionModal,                       /* Petualangan Sekolah (RPG) */
+    #quizModal,                           /* Balap Lari, Lompat Cerdas Tower */
+    #intervalQuizModal,                   /* Block Blast */
+    .playground-modal-backdrop,           /* Taman Bermain */
+    .overlay:has(> .modal),               /* Labirin + 5 game kelompok (Arena, Labirin Kelompok, Rebut, Kata, Estafet) */
+    #quiz.overlay {                       /* Ular Tangga */
+        align-items: safe center !important;
+        overflow-y: auto !important;
+        padding: 8px !important;
+    }
+
+    /* 2. Kotak soal */
+    #questionModalBox {
+        max-height: calc(100dvh - 16px) !important;
+        padding: 14px 16px !important;
+        border-radius: 20px !important;
+    }
+    #questionModalBox > div:first-child {   /* header pos */
+        padding-bottom: 8px !important;
+        margin-bottom: 10px !important;
+    }
+    #questionModalBox #modalQuestionText { font-size: 15px !important; }
+    #questionModalBox .overflow-y-auto > * + * { margin-top: 10px !important; }
+
+    #quizModal > div {
+        padding: 14px 16px !important;
+        gap: 10px !important;
+        border-radius: 20px !important;
+    }
+    #quizModal > div > div:first-child { padding-bottom: 8px !important; }
+
+    #intervalQuizModal > div {
+        max-width: 36rem !important;
+        padding: 12px 14px !important;
+    }
+    /* Hiasan di atas kartu soal Block Blast (ikon besar + judul) tidak perlu di layar pendek */
+    #intervalQuizModal > div > div:first-child,
+    #intervalQuizModal > div > div.mb-3:not(#intervalQuizCard) { display: none !important; }
+    #intervalQuizCard { padding: 12px !important; gap: 8px !important; }
+
+    .playground-modal-box {
+        padding: 16px 18px !important;
+        border-radius: 20px !important;
+        margin: auto 0;
+    }
+    .playground-modal-box .quiz-modal-header { margin-bottom: 10px !important; }
+
+    .overlay > .modal {
+        max-height: calc(100dvh - 16px) !important;
+        padding: 14px 16px !important;
+        border-radius: 18px !important;
+    }
+    .overlay > .modal .qtext { margin-bottom: 8px !important; }
+}
+
+/* 3. Pilihan jawaban 2×2 (hanya bila layar cukup lebar agar teks jawaban tidak sempit) */
+@media (max-height: 720px) and (min-width: 600px) {
+    #questionModal #modalOptionsList,
+    #quizModal #modalOptionsList,
+    #intervalQuizOptionsContainer,
+    .overlay > .modal > .opts {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+    #questionModal #modalOptionsList > *,
+    #quizModal #modalOptionsList > * { margin: 0 !important; }
+}

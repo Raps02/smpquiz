@@ -56,6 +56,11 @@
             background: rgba(245, 158, 11, 0.9);
             transform: scale(0.92);
         }
+        /* Layar pendek (monitor kecil / zoom): panel soal dirampingkan agar arena tetap lega */
+        @media (max-height: 620px) {
+            #hudQuestionHeadRow, #lantaiKeyHint { display: none !important; }
+            #legacyTopHud > div:last-child { padding: 8px 10px !important; gap: 6px !important; }
+        }
     </style>
 </head>
 <body class="relative w-screen h-screen bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
@@ -117,13 +122,15 @@
 
         <!-- Question Display Card (Center Top) -->
         <div class="w-full hud-glass rounded-2xl p-3.5 shadow-2xl border border-white/15 pointer-events-auto text-center flex flex-col gap-1.5">
-            <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 px-1">
+            <div id="hudQuestionHeadRow" class="flex items-center justify-between text-[11px] font-bold text-slate-400 px-1">
                 <span class="text-amber-400 font-extrabold uppercase tracking-wider" id="hudQuestionSubject">Mata Pelajaran SMP</span>
                 <span>Injak Kuadran Pilihanmu Sekarang!</span>
             </div>
-            <p id="hudQuestionText" class="text-xs sm:text-sm font-extrabold text-white leading-relaxed line-clamp-2">
+            <p id="hudQuestionText" class="text-sm sm:text-base font-extrabold text-white leading-snug">
                 Memuat pertanyaan kuis...
             </p>
+            <!-- Daftar jawaban (teks biasa, selalu terbaca walau arena kecil di layar pendek) -->
+            <div id="hudOptionsList" class="grid grid-cols-2 gap-1.5 text-left text-sm font-bold text-white"></div>
             <div class="flex items-center justify-center gap-2 pt-1 border-t border-white/10 text-[11px] font-semibold text-slate-300">
                 <span>Posisi Kamu:</span>
                 <span id="hudCurrentZone" class="px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 font-black">
@@ -145,7 +152,7 @@
     </div>
 
     <!-- Desktop Keyboard Tip Pill -->
-    <div class="fixed bottom-6 right-6 z-20 pointer-events-none hidden sm:block">
+    <div id="lantaiKeyHint" class="fixed bottom-6 right-6 z-20 pointer-events-none hidden sm:block">
         <div class="hud-glass px-3.5 py-2 rounded-xl text-slate-300 text-xs font-semibold flex items-center gap-2 shadow">
             <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-mono font-bold text-[11px] border border-slate-700">[W][A][S][D] / [Panah]</span>
             <span>Gerakkan Karakter ke Ubin Jawaban</span>
@@ -432,19 +439,67 @@
         const ctx = canvas.getContext('2d');
         ctx.imageSmoothingEnabled = false;
 
+        // Ruang yang dipakai panel soal di atas: arena digambar DI BAWAHNYA, agar petak jawaban
+        // (terutama A & B di baris atas) tidak tertutup panel soal di layar pendek / di-zoom.
+        let arenaTopReserve = 0;
+        function measureArenaReserve() {
+            const panel = document.getElementById('legacyTopHud');
+            const r = panel ? panel.getBoundingClientRect() : null;
+            arenaTopReserve = r && r.height ? Math.ceil(r.bottom + 10) : 0;
+        }
+
         function resizeCanvas() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
             ctx.imageSmoothingEnabled = false;
+            measureArenaReserve();
         }
         window.addEventListener('resize', resizeCanvas);
         resizeCanvas();
+        // Tinggi panel berubah mengikuti panjang soal & saat HUD selesai dimuat.
+        setInterval(measureArenaReserve, 1000);
+
+        /** Teks jawaban di petak: 14px, dibungkus beberapa baris dengan latar gelap agar terbaca. */
+        function drawOptionText(text, quad) {
+            const fontPx = 14, lineH = 17;
+            ctx.font = `bold ${fontPx}px Plus Jakarta Sans, system-ui, sans-serif`;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            // Petak lebar: di samping papan huruf. Petak sempit: di bagian bawah petak.
+            const beside = quad.w >= 200;
+            const maxW = beside ? quad.w - 70 : quad.w - 16;
+            const maxLines = beside ? 3 : 2;
+            const words = String(text).split(/\s+/);
+            const lines = [];
+            let line = '';
+            words.forEach((w) => {
+                const t = line ? line + ' ' + w : w;
+                if (line && ctx.measureText(t).width > maxW) { lines.push(line); line = w; } else { line = t; }
+            });
+            if (line) lines.push(line);
+            if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] += '…'; }
+            const boxW = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width))) + 10;
+            const boxH = lines.length * lineH + 6;
+            const x = beside ? quad.x + 58 : quad.x + 8;
+            const y = beside ? quad.y + 14 : quad.y + quad.h - boxH - 8;
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(x - 5, y - 3, boxW, boxH, 6); else ctx.rect(x - 5, y - 3, boxW, boxH);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            lines.forEach((l, i) => ctx.fillText(l, x, y + i * lineH, maxW));
+        }
 
         function getArenaRect() {
             const minDim = Math.min(canvas.width, canvas.height);
-            const size = Math.min(minDim * 0.72, 600);
+            const bottomReserve = 12;
+            const top = Math.max(arenaTopReserve, 0);
+            const availH = canvas.height - top - bottomReserve;
+            // Ukuran lama (72% sisi terpendek, maks 600) tetap dipakai bila muat di bawah panel.
+            const size = Math.max(150, Math.min(minDim * 0.72, 600, availH, canvas.width * 0.92));
             const x = (canvas.width - size) / 2;
-            const y = (canvas.height - size) / 2 + 35;
+            const centeredY = (canvas.height - size) / 2 + 35;
+            const y = Math.max(top, Math.min(centeredY, canvas.height - bottomReserve - size));
             return { x, y, size, half: size / 2 };
         }
 
@@ -542,7 +597,28 @@
             document.getElementById('hudRoundBadge').textContent = `Ronde ${idx + 1} / ${QUESTIONS.length}`;
             document.getElementById('hudQuestionSubject').textContent = q.subject || 'Kuis SMP';
             document.getElementById('hudQuestionText').textContent = q.pertanyaan;
+            const optList = document.getElementById('hudOptionsList');
+            if (optList) {
+                optList.innerHTML = '';
+                ZONES.forEach((z) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-start gap-1.5 rounded-lg px-2 py-1';
+                    row.style.background = z.color;
+                    row.style.border = '1px solid ' + z.border;
+                    const key = document.createElement('span');
+                    key.className = 'shrink-0 rounded px-1.5 text-xs font-black text-white';
+                    key.style.background = z.labelBg;
+                    key.textContent = z.code;
+                    const txt = document.createElement('span');
+                    txt.className = 'min-w-0 leading-snug';
+                    txt.style.overflowWrap = 'anywhere';
+                    txt.textContent = q?.pilihan?.[z.id]?.teks || '-';
+                    row.append(key, txt);
+                    optList.appendChild(row);
+                });
+            }
             document.getElementById('hudTimer').textContent = state.timeLeft;
+            measureArenaReserve();
 
             // Atur bot menuju kuadran acak
             const arena = getArenaRect();
@@ -840,11 +916,7 @@
 
                 // Teks Opsi Jawaban di Kuadran
                 const optText = q?.pilihan[quad.id]?.teks || `Opsi ${z.code}`;
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 12px Plus Jakarta Sans';
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'top';
-                ctx.fillText(optText, quad.x + 60, quad.y + 20, quad.w - 70);
+                drawOptionText(optText, quad);
             });
 
             // 4. Garis Pembatas Tengah (Salib)

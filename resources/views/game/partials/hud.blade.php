@@ -31,6 +31,8 @@
     ];
 @endphp
 <link rel="stylesheet" href="{{ asset('css/game-hud.css') }}?v={{ @filemtime(public_path('css/game-hud.css')) }}">
+{{-- Popup soal tetap muat & terbaca di monitor resolusi kecil / browser yang di-zoom --}}
+<link rel="stylesheet" href="{{ asset('css/game-quiz-fit.css') }}?v={{ @filemtime(public_path('css/game-quiz-fit.css')) }}">
 @if(!empty($hud['css']))
     {{-- Penyesuaian tata letak khusus game ini (ditulis pengembang, bukan input pengguna) --}}
     <style>{!! $hud['css'] !!}</style>

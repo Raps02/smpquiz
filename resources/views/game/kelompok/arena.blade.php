@@ -19,7 +19,7 @@
 <title>🚩 Arena Zona Kelompok - {{ $roomTitle }} | QuizMaster</title>
 @include('partials.prevent-back-cache')
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{{ asset('asset-kelompok-games/shared/style.css') }}">
+<link rel="stylesheet" href="{{ asset('asset-kelompok-games/shared/style.css') }}?v={{ @filemtime(public_path('asset-kelompok-games/shared/style.css')) }}">
 @include('partials.broadcasting-config')
 @vite(['resources/js/app.js'])
 <script>
