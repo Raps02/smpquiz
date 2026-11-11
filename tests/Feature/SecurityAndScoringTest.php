@@ -385,11 +385,12 @@ class SecurityAndScoringTest extends TestCase
         $response = $this->actingAs($this->teacher1)->get(route('reports.index', ['session_id' => $session5Soal->id]));
         $response->assertStatus(200);
 
-        $p1View = $response->viewData('participants')->firstWhere('id', $p1->id);
-        $p2View = $response->viewData('participants')->firstWhere('id', $p2->id);
+        // Tanpa catatan jawaban per soal, jumlah benar diambil dari poin (100 per soal benar).
+        $p1View = $response->viewData('gradeRows')->firstWhere('id', $p1->id);
+        $p2View = $response->viewData('gradeRows')->firstWhere('id', $p2->id);
 
-        $this->assertEquals(20, $p1View->normalized_score);
-        $this->assertEquals(80, $p2View->normalized_score);
+        $this->assertEquals(20, $p1View['grade']);
+        $this->assertEquals(80, $p2View['grade']);
         $this->assertEquals(1, $response->viewData('passedCount'));
         $this->assertEquals(1, $response->viewData('remedialCount'));
         $this->assertEquals(50, $response->viewData('passRate'));

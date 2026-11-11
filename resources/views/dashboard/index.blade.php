@@ -139,12 +139,10 @@
                         <li class="flex items-center gap-3 py-2.5">
                             <span class="num flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold {{ $rank === 0 ? 'bg-marker text-[#1C2940]' : 'bg-sheet-muted text-ink-2' }}">{{ $rank + 1 }}</span>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-semibold text-ink">{{ $student->student_name }}</p>
-                                @if(!empty($student->team))
-                                    <p class="text-xs text-ink-3">Kelompok {{ $student->team }}</p>
-                                @endif
+                                <p class="truncate text-sm font-semibold text-ink">{{ $student['name'] }}</p>
+                                <p class="text-xs text-ink-3"><span class="num">{{ $student['correct'] }}/{{ $student['total'] }}</span> benar @if(!empty($student['team'])) · Kelompok {{ $student['team'] }} @endif</p>
                             </div>
-                            <span class="num text-sm font-bold text-ink">{{ number_format($student->score) }}</span>
+                            <span class="num text-sm font-bold {{ $student['grade'] >= 75 ? 'text-school' : 'text-ink' }}">{{ $student['grade'] }}</span>
                         </li>
                     @endforeach
                 </ol>

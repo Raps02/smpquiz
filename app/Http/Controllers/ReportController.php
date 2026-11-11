@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\FiltersByDateRange;
 use App\Models\Classroom;
 use App\Models\GameSession;
 use App\Models\SessionParticipant;
+use App\Services\GradeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -60,6 +61,8 @@ class ReportController extends Controller
             $sessionsQuery->where('status', $request->status);
         }
 
+        self::applyModeFilter($sessionsQuery, $request->query('mode'));
+
         $this->applyDateRange($sessionsQuery, $request);
 
         $sessions = $sessionsQuery->get();
@@ -76,7 +79,12 @@ class ReportController extends Controller
         }
 
         // Variabel penampung analitik sesi
-        $participants = collect();
+        $gradeRows = collect();
+        $teamRows = collect();
+        $totalQuestions = 0;
+        $isGroupSession = false;
+        $isTeamQuiz = false;
+        $groupDefs = SessionController::getGroupDefinitions(8);
         $totalStudents = 0;
         $averageScore = 0;
         $highestScore = 0;
@@ -90,43 +98,27 @@ class ReportController extends Controller
         $goodPct = 0;
         $remedialPct = 0;
 
-        // Jika ada sesi yang dipilih, hitung analitik lengkap sesi tersebut dengan skala nilai 0-100
+        // Nilai 0–100 = jawaban benar ÷ seluruh soal (bukan poin / kecepatan). Lihat GradeService.
         if ($selectedSession) {
-            $participants = SessionParticipant::where('game_session_id', $selectedSession->id)
-                ->orderByDesc('score')
-                ->get();
+            $gradeRows = GradeService::participants($selectedSession);
+            $totalQuestions = (int) ($gradeRows->first()['total'] ?? GradeService::totalQuestions($selectedSession));
+            $isGroupSession = GradeService::isGroupSession($selectedSession);
+            $isTeamQuiz = GradeService::isTeamQuiz($selectedSession);
+            $teamRows = $isGroupSession ? GradeService::teams($gradeRows) : collect();
 
-            $totalStudents = $participants->count();
+            $totalStudents = $gradeRows->count();
+            $averageScore = $totalStudents > 0 ? round($gradeRows->avg('grade'), 1) : 0;
+            $highestScore = $totalStudents > 0 ? $gradeRows->max('grade') : 0;
+            $topStudentName = $gradeRows->first()['name'] ?? '-';
 
-            // Hitung skala penilaian 0 - 100 berdasarkan jumlah butir soal
-            $totalQuestions = is_array($selectedSession->questions_data) ? count($selectedSession->questions_data) : 0;
-            if ($totalQuestions === 0 && ! empty($selectedSession->quiz_id)) {
-                $totalQuestions = $selectedSession->quiz?->questions()->count() ?? 0;
-            }
-            if ($totalQuestions === 0) {
-                $maxRaw = $totalStudents > 0 ? (int) $participants->max('score') : 0;
-                $totalQuestions = max(1, (int) ceil($maxRaw / 100));
-            }
-            $maxPossibleScore = max(100, $totalQuestions * 100);
-
-            // Normalisasi nilai per siswa ke skala 0 - 100
-            $participants->each(function ($p) use ($maxPossibleScore) {
-                $p->normalized_score = min(100, max(0, round(($p->score / $maxPossibleScore) * 100)));
-            });
-
-            $averageScore = $totalStudents > 0 ? round($participants->avg('normalized_score'), 1) : 0;
-            $highestScore = $totalStudents > 0 ? $participants->max('normalized_score') : 0;
-            $topStudent = $participants->first();
-            $topStudentName = $topStudent ? $topStudent->student_name : '-';
-
-            // KKM Sekolah: 75.0 (dibandingkan dengan skala 0 - 100)
-            $passedCount = $participants->filter(fn ($p) => $p->normalized_score >= 75)->count();
+            // KKM Sekolah: 75 (skala 0 - 100)
+            $passedCount = $gradeRows->filter(fn ($r) => $r['grade'] >= GradeService::KKM)->count();
             $passRate = $totalStudents > 0 ? round(($passedCount / $totalStudents) * 100) : 0;
 
             // Distribusi Rentang Nilai
-            $veryGoodCount = $participants->filter(fn ($p) => $p->normalized_score >= 91)->count();
-            $goodCount = $participants->filter(fn ($p) => $p->normalized_score >= 75 && $p->normalized_score <= 90)->count();
-            $remedialCount = $participants->filter(fn ($p) => $p->normalized_score < 75)->count();
+            $veryGoodCount = $gradeRows->filter(fn ($r) => $r['grade'] >= 91)->count();
+            $goodCount = $gradeRows->filter(fn ($r) => $r['grade'] >= 75 && $r['grade'] <= 90)->count();
+            $remedialCount = $gradeRows->filter(fn ($r) => $r['grade'] < 75)->count();
 
             $veryGoodPct = $totalStudents > 0 ? round(($veryGoodCount / $totalStudents) * 100) : 0;
             $goodPct = $totalStudents > 0 ? round(($goodCount / $totalStudents) * 100) : 0;
@@ -143,7 +135,12 @@ class ReportController extends Controller
             'sessions',
             'allClassOptions',
             'selectedSession',
-            'participants',
+            'gradeRows',
+            'teamRows',
+            'totalQuestions',
+            'isGroupSession',
+            'isTeamQuiz',
+            'groupDefs',
             'totalStudents',
             'averageScore',
             'highestScore',
@@ -163,6 +160,18 @@ class ReportController extends Controller
     }
 
     /**
+     * Filter jenis sesi: individu (bukan kelompok) atau kelompok.
+     */
+    public static function applyModeFilter($query, ?string $mode): void
+    {
+        if ($mode === 'kelompok') {
+            $query->where('mode', 'pvp_kelompok');
+        } elseif ($mode === 'individu') {
+            $query->where(fn ($q) => $q->where('mode', '!=', 'pvp_kelompok')->orWhereNull('mode'));
+        }
+    }
+
+    /**
      * Ekspor Laporan Nilai ke format CSV / Excel kompatibel.
      */
     public function export(Request $request): StreamedResponse
@@ -170,6 +179,7 @@ class ReportController extends Controller
         $currentUser = Auth::user();
         $userId = Auth::id();
         $sessionId = $request->query('session_id');
+        $teamFilter = max(0, (int) $request->query('team', 0));
 
         $session = null;
         if ($sessionId) {
@@ -183,25 +193,22 @@ class ReportController extends Controller
                 abort(403, 'Anda tidak memiliki hak akses untuk mengunduh laporan sesi ini.');
             }
 
-            $participants = SessionParticipant::where('game_session_id', $session->id)
-                ->orderByDesc('score')
-                ->get();
+            $sessions = collect([$session]);
             $cleanTitle = preg_replace('/[^A-Za-z0-9_\-]/', '_', $session->quiz_title);
-            $filename = "rekap_nilai_{$cleanTitle}_PIN_{$session->room_code}_".date('Ymd_His').'.csv';
+            $suffix = $teamFilter > 0 ? "_kelompok{$teamFilter}" : '';
+            $filename = "rekap_nilai_{$cleanTitle}_PIN_{$session->room_code}{$suffix}_".date('Ymd_His').'.csv';
         } else {
-            // Jika tanpa session_id, hanya admin yang dapat mengunduh seluruh sesi sekolah
-            // Guru biasa dibatasi ke seluruh peserta dari sesi miliknya sendiri
-            if ($currentUser?->role === 'admin') {
-                $participants = SessionParticipant::orderByDesc('score')->get();
-                $filename = 'rekap_nilai_semua_sesi_'.date('Ymd_His').'.csv';
-            } else {
-                $teacherSessionIds = GameSession::where('user_id', $userId)->pluck('id');
-                $participants = SessionParticipant::whereIn('game_session_id', $teacherSessionIds)
-                    ->orderByDesc('score')
-                    ->get();
-                $filename = 'rekap_nilai_sesi_saya_'.date('Ymd_His').'.csv';
+            // Tanpa session_id: admin → seluruh sesi sekolah; guru → seluruh sesi miliknya.
+            $sessionsQuery = GameSession::query()->latest();
+            if ($currentUser?->role !== 'admin') {
+                $sessionsQuery->where('user_id', $userId);
             }
+            $sessions = $sessionsQuery->get();
+            $filename = ($currentUser?->role === 'admin' ? 'rekap_nilai_semua_sesi_' : 'rekap_nilai_sesi_saya_').date('Ymd_His').'.csv';
         }
+
+        $groupDefs = SessionController::getGroupDefinitions(8);
+        $teamName = fn (int $t) => $t > 0 ? ($groupDefs[$t]['name'] ?? "Kelompok {$t}") : 'Individu';
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -211,10 +218,10 @@ class ReportController extends Controller
             'Expires' => '0',
         ];
 
-        return response()->stream(function () use ($participants, $session) {
+        return response()->stream(function () use ($sessions, $session, $teamFilter, $teamName) {
             $handle = fopen('php://output', 'w');
 
-            $sanitizeCsvCell = static function (mixed $value): string {
+            $cell = static function (mixed $value): string {
                 $str = (string) $value;
                 if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
                     return "'".$str;
@@ -226,50 +233,73 @@ class ReportController extends Controller
             // UTF-8 BOM untuk Microsoft Excel
             fwrite($handle, "\xEF\xBB\xBF");
 
-            // Header informasi kuis
             fputcsv($handle, ['LAPORAN HASIL EVALUASI KUIS SISWA - SMP ISLAM PARUNG']);
+            fputcsv($handle, ['Nilai', 'Jawaban benar ÷ seluruh soal × 100 (KKM '.GradeService::KKM.')']);
             if ($session) {
-                fputcsv($handle, ['Materi Kuis', $sanitizeCsvCell($session->quiz_title)]);
-                fputcsv($handle, ['Kode PIN Sesi', $sanitizeCsvCell($session->room_code)]);
+                fputcsv($handle, ['Materi Kuis', $cell($session->quiz_title)]);
+                fputcsv($handle, ['Kode PIN Sesi', $cell($session->room_code)]);
+                fputcsv($handle, ['Jenis Sesi', GradeService::isGroupSession($session) ? 'Kelompok' : 'Individu']);
                 fputcsv($handle, ['Status Sesi', strtoupper($session->status)]);
                 fputcsv($handle, ['Tanggal Sesi', $session->created_at ? $session->created_at->format('d M Y H:i') : '-']);
+                if ($teamFilter > 0) {
+                    fputcsv($handle, ['Kelompok', $teamName($teamFilter)]);
+                }
             } else {
                 fputcsv($handle, ['Cakupan Data', 'Seluruh Sesi Pengajar']);
             }
-            fputcsv($handle, []); // Baris kosong
+            fputcsv($handle, []);
 
-            $totalQuestions = 0;
-            if ($session) {
-                $totalQuestions = is_array($session->questions_data) ? count($session->questions_data) : 0;
-                if ($totalQuestions === 0 && ! empty($session->quiz_id)) {
-                    $totalQuestions = $session->quiz?->questions()->count() ?? 0;
+            $headerPrinted = false;
+            foreach ($sessions as $sess) {
+                $rows = GradeService::participants($sess);
+                $isGroup = GradeService::isGroupSession($sess);
+
+                // Rekap per kelompok (sesi kelompok, unduhan satu sesi tanpa filter kelompok)
+                if ($session && $isGroup && $teamFilter === 0) {
+                    fputcsv($handle, ['REKAP PER KELOMPOK (nilai = rata-rata nilai anggota)']);
+                    fputcsv($handle, ['Peringkat', 'Kelompok', 'Jumlah Anggota', 'Nilai Kelompok', 'Tuntas KKM', 'Nilai Tertinggi', 'Anggota Nilai Tertinggi']);
+                    foreach (GradeService::teams($rows) as $t) {
+                        fputcsv($handle, [
+                            $t['rank'],
+                            $teamName($t['team']),
+                            $t['count'],
+                            $t['grade'],
+                            $t['passed'].' dari '.$t['count'],
+                            $t['top']['grade'] ?? '-',
+                            $cell($t['top']['name'] ?? '-'),
+                        ]);
+                    }
+                    fputcsv($handle, []);
+                    fputcsv($handle, ['NILAI PER SISWA']);
                 }
-            }
-            $maxPossibleScore = max(100, $totalQuestions > 0 ? $totalQuestions * 100 : 100);
 
-            // Header Tabel
-            fputcsv($handle, [
-                'Peringkat',
-                'Nama Siswa',
-                'Poin Game',
-                'Nilai (Skala 100)',
-                'Status KKM (75.0)',
-                'Tim / Kelompok',
-                'Waktu Bergabung',
-            ]);
+                if ($teamFilter > 0) {
+                    $rows = $rows->filter(fn ($r) => $r['team'] === $teamFilter)->values();
+                }
 
-            foreach ($participants as $index => $participant) {
-                $scaledScore = min(100, max(0, round(($participant->score / $maxPossibleScore) * 100)));
-                $statusKkm = $scaledScore >= 75 ? 'TUNTAS' : 'REMEDIAL';
-                fputcsv($handle, [
-                    $index + 1,
-                    $sanitizeCsvCell($participant->student_name),
-                    $participant->score,
-                    $scaledScore,
-                    $statusKkm,
-                    $participant->team ? "Tim {$participant->team}" : 'Individu',
-                    $participant->created_at ? $participant->created_at->format('d/m/Y H:i') : '-',
-                ]);
+                if (! $headerPrinted) {
+                    $headerPrinted = true;
+                    fputcsv($handle, array_merge(
+                        $session ? [] : ['Sesi', 'PIN'],
+                        ['Peringkat', 'Nama Siswa', 'Kelompok', 'Benar', 'Jumlah Soal', 'Nilai (0-100)', 'Status KKM ('.GradeService::KKM.')', 'Poin Game', 'Waktu Menjawab (detik)']
+                    ));
+                }
+                foreach ($rows->values() as $i => $r) {
+                    fputcsv($handle, array_merge(
+                        $session ? [] : [$cell($sess->quiz_title), $cell($sess->room_code)],
+                        [
+                            $i + 1,
+                            $cell($r['name']),
+                            $isGroup ? $teamName($r['team']) : 'Individu',
+                            $r['correct'],
+                            $r['total'],
+                            $r['grade'],
+                            $r['grade'] >= GradeService::KKM ? 'TUNTAS' : 'REMEDIAL',
+                            $r['score'],
+                            $r['total_time'] > 0 ? round($r['total_time'], 1) : '-',
+                        ]
+                    ));
+                }
             }
 
             fclose($handle);

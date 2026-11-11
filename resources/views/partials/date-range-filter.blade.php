@@ -10,7 +10,7 @@
     $dfKeep = request()->except(['date_from', 'date_to', 'page', 'session_id']);
     $dfHasDate = filled($dfFrom) || filled($dfTo);
 @endphp
-<fieldset class="sm:col-span-2">
+<fieldset class="sm:col-span-full">
     <legend class="mb-1.5 text-[13px] font-semibold text-ink-2">Tanggal sesi</legend>
     <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:flex">
         <label for="{{ $idPrefix }}DateFrom" class="sr-only">Dari tanggal</label>

@@ -8,7 +8,7 @@
 @php
     $currentStatus = request('status', 'all');
     $statusTabs = ['all' => 'Semua', 'live' => 'Berjalan', 'finished' => 'Selesai'];
-    $isFiltered = request('search') || (request('class_name') && request('class_name') !== 'all') || ($currentStatus !== 'all') || request('date_from') || request('date_to');
+    $isFiltered = request('search') || (request('class_name') && request('class_name') !== 'all') || ($currentStatus !== 'all') || request('date_from') || request('date_to') || request('mode');
 @endphp
 
 <div class="space-y-6">
@@ -29,7 +29,7 @@
             @endif
         </div>
 
-        <form action="{{ route('sessions.index') }}" method="GET" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_200px] lg:max-w-4xl">
+        <form action="{{ route('sessions.index') }}" method="GET" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px_180px] lg:max-w-4xl">
             @if($currentStatus !== 'all')<input type="hidden" name="status" value="{{ $currentStatus }}">@endif
             @if(request('scope'))<input type="hidden" name="scope" value="{{ request('scope') }}">@endif
             <div>
@@ -43,6 +43,14 @@
                     @foreach($allClassOptions as $clsOption)
                         <option value="{{ $clsOption }}" @if(request('class_name') === $clsOption) selected @endif>Kelas {{ $clsOption }}</option>
                     @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="sessionsModeSelect" class="sr-only">Jenis sesi</label>
+                <select name="mode" id="sessionsModeSelect" onchange="this.form.submit()" class="ui-select">
+                    <option value="">Individu &amp; kelompok</option>
+                    <option value="individu" @if(request('mode') === 'individu') selected @endif>Individu</option>
+                    <option value="kelompok" @if(request('mode') === 'kelompok') selected @endif>Kelompok</option>
                 </select>
             </div>
             @include('partials.date-range-filter', ['route' => 'sessions.index', 'idPrefix' => 'sessions'])
@@ -83,7 +91,7 @@
                             <tr class="session-card hover:bg-sheet-muted/60" data-status="{{ $isLive ? 'live' : 'finished' }}" data-class="{{ strtolower($session->class_name ?? '') }}">
                                 <td class="max-w-[280px] px-5 py-3.5">
                                     <p class="truncate font-semibold text-ink">{{ $session->quiz_title }}</p>
-                                    <p class="text-[13px] text-ink-3">{{ $session->mode === 'pvp_kelompok' ? 'Kelompok' : 'Individu' }}</p>
+                                    <p class="text-[13px] text-ink-3"><span class="ui-badge {{ $session->mode === 'pvp_kelompok' ? 'ui-badge-marker' : '' }}">{{ $session->mode === 'pvp_kelompok' ? 'Kelompok' : 'Individu' }}</span></p>
                                 </td>
                                 <td class="num whitespace-nowrap px-5 py-3.5 font-semibold tracking-wider text-ink">{{ $session->room_code }}</td>
                                 <td class="whitespace-nowrap px-5 py-3.5 text-ink-2">{{ $session->class_name ?: '–' }}</td>
@@ -115,6 +123,7 @@
                             <p class="mt-0.5 text-[13px] text-ink-3">
                                 PIN <span class="num font-semibold text-ink-2">{{ $session->room_code }}</span>
                                 @if($session->class_name) · Kelas {{ $session->class_name }} @endif
+                                · {{ $session->mode === 'pvp_kelompok' ? 'Kelompok' : 'Individu' }}
                             </p>
                             <p class="text-[13px] text-ink-3"><span class="num">{{ $session->participants->count() }}</span> siswa · {{ $session->created_at?->format('d M Y') }}</p>
                         </div>

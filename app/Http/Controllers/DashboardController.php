@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\SessionParticipant;
+use App\Services\GradeService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
@@ -26,9 +28,9 @@ class DashboardController extends Controller
         $activeSessions = GameSession::where('user_id', $userId)->whereIn('status', ['waiting', 'playing'])->count();
 
         $totalStudents = SessionParticipant::whereIn('game_session_id', $userSessionIds)->count();
-        // Rata-rata nilai skala 0-100 (sama seperti Laporan Nilai): poin murid dibagi poin maksimal
-        // sesinya (100 per soal). Sebelumnya poin mentah dirata-rata → muncul "338 dari 100".
-        $averageScore = $this->averageNormalizedScore($userSessionIds);
+        // Nilai 0-100 dari jawaban benar (sama seperti Laporan Nilai & lobi, lihat GradeService).
+        $gradeRows = $this->gradeRows($userSessionIds);
+        $averageScore = $gradeRows->isNotEmpty() ? (int) round($gradeRows->avg('grade')) : 0;
 
         $totalQuizzes = Quiz::where('user_id', $userId)->count();
 
@@ -39,11 +41,14 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
-        // Top skor siswa dari sesi akun ini
-        $topStudents = SessionParticipant::whereIn('game_session_id', $userSessionIds)
-            ->orderByDesc('score')
-            ->take(4)
-            ->get();
+        // Nilai tertinggi siswa dari sesi akun ini (bila sama, yang lebih cepat)
+        $topStudents = $gradeRows->sort(function ($a, $b) {
+            if ($a['grade'] !== $b['grade']) {
+                return $b['grade'] <=> $a['grade'];
+            }
+
+            return ($a['total_time'] ?: PHP_FLOAT_MAX) <=> ($b['total_time'] ?: PHP_FLOAT_MAX);
+        })->take(4)->values();
 
         // Daftar paket kuis milik akun ini
         $quizzes = Quiz::where('user_id', $userId)
@@ -66,32 +71,17 @@ class DashboardController extends Controller
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, int>  $sessionIds
+     * Nilai semua peserta dari sesi-sesi tersebut.
+     *
+     * @param  Collection<int, int>  $sessionIds
+     * @return Collection<int, array<string, mixed>>
      */
-    private function averageNormalizedScore($sessionIds): int
+    private function gradeRows($sessionIds)
     {
-        $sessions = GameSession::whereIn('id', $sessionIds)->get(['id', 'quiz_id', 'questions_data']);
-        $sum = 0.0;
-        $count = 0;
-        foreach ($sessions as $session) {
-            $scores = SessionParticipant::where('game_session_id', $session->id)->pluck('score');
-            if ($scores->isEmpty()) {
-                continue;
-            }
-            $total = is_array($session->questions_data) ? count($session->questions_data) : 0;
-            if ($total === 0 && $session->quiz_id) {
-                $total = (int) \App\Models\Question::where('quiz_id', $session->quiz_id)->count();
-            }
-            if ($total === 0) {
-                $total = max(1, (int) ceil(((int) $scores->max()) / 100));
-            }
-            $max = max(100, $total * 100);
-            foreach ($scores as $score) {
-                $sum += min(100, max(0, ($score / $max) * 100));
-                $count++;
-            }
-        }
-
-        return $count ? (int) round($sum / $count) : 0;
+        return GameSession::whereIn('id', $sessionIds)->with('participants')->get()
+            ->flatMap(fn (GameSession $session) => $session->participants->isEmpty()
+                ? collect()
+                : GradeService::participants($session, $session->participants))
+            ->values();
     }
 }

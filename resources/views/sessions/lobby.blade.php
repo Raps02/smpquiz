@@ -213,13 +213,17 @@
 
             <!-- Papan peringkat -->
             <div id="lobbyLeaderboardView" class="{{ $isPlaying ? '' : 'hidden' }} mt-4 space-y-4">
+                <p class="text-[13px] text-ink-3">Peringkat berdasarkan <strong class="font-semibold text-ink-2">nilai (jawaban benar ÷ seluruh soal × 100)</strong>. Bila nilai sama, yang lebih cepat di atas.</p>
+                @if($session->mode === 'pvp_kelompok')
+                    <div id="lobbyLbFilter" class="flex flex-wrap gap-1.5" role="group" aria-label="Tampilkan peringkat"></div>
+                @endif
                 <div class="mx-auto grid max-w-3xl grid-cols-3 items-end gap-3" id="lobbyLbPodium">
                     @foreach([[2, 'Peringkat 2', 'tone-slate', 'pb-4'], [1, 'Juara 1', 'tone-amber', 'pb-7'], [3, 'Peringkat 3', 'tone-amber', 'pb-3']] as [$pos, $posLabel, $posTone, $posPad])
                         <div class="flex flex-col items-center rounded-xl border {{ $pos === 1 ? 'border-marker bg-marker-tint' : 'border-line bg-paper' }} px-2 pt-4 text-center {{ $posPad }}">
                             <span class="ui-stat-icon {{ $posTone }} num !h-9 !w-9 !rounded-full text-sm font-extrabold {{ $pos === 1 ? '!bg-marker !text-[#1c2940]' : '' }}">{{ $pos }}</span>
                             <span class="mt-1.5 text-[12px] font-semibold text-ink-3">{{ $posLabel }}</span>
                             <span class="mt-0.5 w-full truncate text-sm font-bold text-ink {{ $pos === 1 ? 'sm:text-base' : '' }}" id="lobbyPodium{{ $pos }}Name">-</span>
-                            <span class="num text-sm font-extrabold {{ $pos === 1 ? 'text-ink sm:text-lg' : 'text-ink-2' }}" id="lobbyPodium{{ $pos }}Score">0 Pts</span>
+                            <span class="num text-sm font-extrabold {{ $pos === 1 ? 'text-ink sm:text-lg' : 'text-ink-2' }}" id="lobbyPodium{{ $pos }}Score">Nilai 0</span>
                         </div>
                     @endforeach
                 </div>
@@ -229,10 +233,10 @@
                         <thead class="border-b border-line bg-sheet-muted/60 text-[13px] text-ink-3">
                             <tr>
                                 <th scope="col" class="w-16 px-4 py-2.5 text-center font-medium">#</th>
-                                <th scope="col" class="px-4 py-2.5 font-medium">Nama</th>
-                                <th scope="col" class="hidden w-32 px-4 py-2.5 text-center font-medium sm:table-cell">Arena / Tim</th>
-                                <th scope="col" class="hidden w-28 px-4 py-2.5 text-center font-medium sm:table-cell">Waktu</th>
-                                <th scope="col" class="w-28 px-4 py-2.5 text-right font-medium">Poin</th>
+                                <th scope="col" class="px-4 py-2.5 font-medium" id="lobbyLbColName">Nama</th>
+                                <th scope="col" class="hidden w-32 px-4 py-2.5 text-center font-medium sm:table-cell" id="lobbyLbColGroup">Arena / Tim</th>
+                                <th scope="col" class="hidden w-28 px-4 py-2.5 text-center font-medium sm:table-cell" id="lobbyLbColTime">Waktu</th>
+                                <th scope="col" class="w-32 px-4 py-2.5 text-right font-medium">Nilai</th>
                             </tr>
                         </thead>
                         <tbody id="lobbyLbTableBody" class="divide-y divide-line">
@@ -472,6 +476,10 @@
             let currentViewMode = "{{ $session->status }}" === 'playing' ? 'leaderboard' : 'all';
             let moveTargetParticipantId = null;
             let cachedParticipants = [];
+            let cachedTeamGrades = [];
+            let isTeamQuizSession = false;
+            // Filter papan peringkat sesi kelompok: 'teams' (peringkat kelompok), 'all' (semua siswa), atau nomor kelompok.
+            let lbFilter = IS_KELOMPOK_SESSION ? 'teams' : 'all';
             let cachedArenas = {};
             let subRoomsEnabled = @json((bool) ($session->settings['sub_rooms_enabled'] ?? false));
 
@@ -727,6 +735,8 @@
                     if (!json.success || !Array.isArray(json.data)) return;
 
                     cachedParticipants = json.data;
+                    cachedTeamGrades = json.team_grades || [];
+                    isTeamQuizSession = !!json.is_team_quiz;
                     currentGroupDivision = json.group_division || null;
                     if (json.status !== undefined) {
                         const nowLocked = json.status === 'playing' || json.status === 'finished';
@@ -1257,80 +1267,145 @@
                 arenaColumnsContainer.innerHTML = html;
             }
 
-            // Render Papan Peringkat / Nilai Siswa (Live Leaderboard)
+            // Render Papan Peringkat berdasarkan NILAI (jawaban benar ÷ seluruh soal × 100)
+            const KKM = 75;
+            function gradeOf(p) { return Number(p.grade) || 0; }
+            function byGrade(a, b) {
+                const d = gradeOf(b) - gradeOf(a);
+                if (d !== 0) return d;
+                const ta = Number(a.total_time) || Infinity, tb = Number(b.total_time) || Infinity;
+                if (ta !== tb) return ta - tb;
+                return String(a.student_name || '').localeCompare(String(b.student_name || ''));
+            }
+            function teamLabel(t) { return (groupPalette[t] && groupPalette[t].label) || `Kelompok ${t}`; }
+            function teamDot(t) { const hex = (groupPalette[t] && groupPalette[t].hex) || '#64748b'; return `<span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style="background:${hex}"></span>`; }
+            function gradeCell(value, sub, passed) {
+                return `<span class="num text-base font-extrabold ${passed ? 'text-school' : 'text-ink'}">${value}</span>${sub ? `<span class="block text-[12px] font-medium text-ink-3">${sub}</span>` : ''}`;
+            }
+            function correctText(p) {
+                const total = Number(p.total_questions) || 0;
+                if (!total) return '';
+                if (isTeamQuizSession && p.turn_answered !== undefined) {
+                    return `regu ${p.correct}/${total} benar · giliran ${p.turn_correct}/${p.turn_answered}`;
+                }
+                return `${p.correct}/${total} benar`;
+            }
+
+            function renderLbFilter() {
+                const box = document.getElementById('lobbyLbFilter');
+                if (!box) return;
+                const teams = [...new Set((cachedParticipants || []).map(p => Number(p.team) || 0).filter(t => t > 0))].sort((a, b) => a - b);
+                if (lbFilter !== 'teams' && lbFilter !== 'all' && !teams.includes(Number(lbFilter))) lbFilter = 'teams';
+                const chip = (key, label, dot) => {
+                    const on = String(lbFilter) === String(key);
+                    return `<button type="button" data-lb-filter="${key}" aria-pressed="${on}" class="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold ${on ? 'border-school bg-school-tint text-ink' : 'border-line bg-paper text-ink-2 hover:border-line-strong'}">${dot || ''}${label}</button>`;
+                };
+                const html = chip('teams', 'Peringkat kelompok') + teams.map(t => chip(t, teamLabel(t), teamDot(t))).join('') + chip('all', 'Semua siswa');
+                if (box.innerHTML !== html) box.innerHTML = html;
+            }
+            document.getElementById('lobbyLbFilter')?.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-lb-filter]');
+                if (!b) return;
+                lbFilter = b.dataset.lbFilter;
+                renderLobbyLeaderboard(cachedParticipants);
+            });
+            document.getElementById('lobbyLbTableBody')?.addEventListener('click', (e) => {
+                const row = e.target.closest('[data-lb-team]');
+                if (!row) return;
+                lbFilter = row.dataset.lbTeam;
+                renderLobbyLeaderboard(cachedParticipants);
+            });
+
+            function setPodium(items) {
+                [1, 2, 3].forEach((pos) => {
+                    const it = items[pos - 1];
+                    const n = document.getElementById(`lobbyPodium${pos}Name`);
+                    const sc = document.getElementById(`lobbyPodium${pos}Score`);
+                    if (n) n.textContent = it ? it.name : '-';
+                    if (sc) sc.textContent = it ? `Nilai ${it.grade}` : 'Nilai -';
+                });
+            }
+            function setColumns(nameLabel, groupLabel, timeLabel) {
+                const n = document.getElementById('lobbyLbColName'); if (n) n.textContent = nameLabel;
+                const g = document.getElementById('lobbyLbColGroup'); if (g) g.textContent = groupLabel;
+                const t = document.getElementById('lobbyLbColTime'); if (t) t.textContent = timeLabel;
+            }
+            function rankBadge(rank) {
+                const cls = rank <= 3 ? 'bg-marker-tint text-ink border-marker/60' : 'bg-sheet-muted text-ink-3 border-line';
+                return `<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-xs font-bold border ${cls}">${rank}</span>`;
+            }
+
             function renderLobbyLeaderboard(participants) {
                 if (!participants) return;
-                const sorted = [...participants].sort((a, b) => {
-                    const diff = (Number(b.score) || 0) - (Number(a.score) || 0);
-                    if (diff !== 0) return diff;
-                    return (Number(a.total_time) || 0) - (Number(b.total_time) || 0);
-                });
-
-                const p1 = sorted[0];
-                const p2 = sorted[1];
-                const p3 = sorted[2];
-
-                const p1Name = document.getElementById('lobbyPodium1Name');
-                const p1Score = document.getElementById('lobbyPodium1Score');
-                const p2Name = document.getElementById('lobbyPodium2Name');
-                const p2Score = document.getElementById('lobbyPodium2Score');
-                const p3Name = document.getElementById('lobbyPodium3Name');
-                const p3Score = document.getElementById('lobbyPodium3Score');
-
-                if (p1Name) p1Name.textContent = p1 ? p1.student_name : '-';
-                if (p1Score) p1Score.textContent = p1 ? `${Number(p1.score) || 0} Pts` : '0 Pts';
-                if (p2Name) p2Name.textContent = p2 ? p2.student_name : '-';
-                if (p2Score) p2Score.textContent = p2 ? `${Number(p2.score) || 0} Pts` : '0 Pts';
-                if (p3Name) p3Name.textContent = p3 ? p3.student_name : '-';
-                if (p3Score) p3Score.textContent = p3 ? `${Number(p3.score) || 0} Pts` : '0 Pts';
-
+                renderLbFilter();
                 const tbody = document.getElementById('lobbyLbTableBody');
                 if (!tbody) return;
 
+                // Mode peringkat kelompok: nilai kelompok = rata-rata nilai anggota
+                if (IS_KELOMPOK_SESSION && lbFilter === 'teams') {
+                    const teams = cachedTeamGrades || [];
+                    setColumns('Kelompok', 'Anggota', 'Tuntas KKM');
+                    setPodium(teams.slice(0, 3).map(t => ({ name: teamLabel(t.team), grade: t.grade })));
+                    if (!teams.length) {
+                        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-ink-3">Belum ada siswa yang masuk kelompok.</td></tr>`;
+                        return;
+                    }
+                    tbody.innerHTML = teams.map(t => `
+                        <tr class="cursor-pointer hover:bg-sheet-muted transition-colors" data-lb-team="${t.team}" title="Lihat nilai anggota ${escapeHtml(teamLabel(t.team))}">
+                            <td class="py-3 px-4 text-center">${rankBadge(t.rank)}</td>
+                            <td class="py-3 px-4">
+                                <div class="flex items-center gap-2">${teamDot(t.team)}<span class="font-bold text-ink text-xs sm:text-sm">${escapeHtml(teamLabel(t.team))}</span></div>
+                                ${t.top_name ? `<span class="mt-0.5 block text-[12px] text-ink-3">Tertinggi: ${escapeHtml(t.top_name)} (${t.top_grade})</span>` : ''}
+                            </td>
+                            <td class="hidden py-3 px-4 text-center text-ink-2 sm:table-cell"><span class="num">${t.count}</span> siswa</td>
+                            <td class="hidden py-3 px-4 text-center text-ink-2 sm:table-cell"><span class="num">${t.passed}/${t.count}</span></td>
+                            <td class="py-3 px-4 text-right">${gradeCell(t.grade, 'rata-rata anggota', t.grade >= KKM)}</td>
+                        </tr>`).join('');
+                    return;
+                }
+
+                // Mode siswa: semua siswa, atau anggota satu kelompok saja
+                const filtered = (lbFilter === 'all' || !IS_KELOMPOK_SESSION)
+                    ? [...participants]
+                    : participants.filter(p => String(Number(p.team) || 0) === String(lbFilter));
+                const sorted = filtered.sort(byGrade);
+                setColumns('Nama', IS_KELOMPOK_SESSION ? 'Kelompok' : 'Arena / Tim', 'Waktu');
+                setPodium(sorted.slice(0, 3).map(p => ({ name: p.student_name, grade: gradeOf(p) })));
+
                 if (sorted.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-ink-3">Belum ada siswa di ruangan ini.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-ink-3">Belum ada siswa di sini.</td></tr>`;
                     return;
                 }
 
                 tbody.innerHTML = sorted.map((s, idx) => {
-                    const rank = idx + 1;
-                    const rankBadge = rank;
-                    const rankClass = rank <= 3 ? 'bg-marker-tint text-ink border-marker/60' : 'bg-sheet-muted text-ink-3 border-line';
                     const rawAvatar = s.avatar || 'avatar_cowo_1';
                     const fileName = rawAvatar.endsWith('.png') ? rawAvatar : (rawAvatar + '.png');
-                    const teamBadge = s.team ? `<span class="ui-badge">Kelompok ${s.team}</span>` : '';
+                    const teamBadge = s.team ? `<span class="ui-badge gap-1">${teamDot(s.team)}${escapeHtml(teamLabel(s.team))}</span>` : '';
                     const arenaBadge = subRoomsEnabled ? `<span class="ui-badge">Arena ${s.arena_id || 1}</span>` : '';
+                    const state = presenceState(s);
+                    const stateLabel = state === 'on' ? 'Online' : (state === 'done' ? 'Selesai' : 'Offline');
 
                     return `
                         <tr class="hover:bg-sheet-muted transition-colors">
-                            <td class="py-3 px-4 text-center">
-                                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-xs font-bold border ${rankClass}">
-                                    ${rankBadge}
-                                </span>
-                            </td>
+                            <td class="py-3 px-4 text-center">${rankBadge(idx + 1)}</td>
                             <td class="py-3 px-4">
                                 <div class="flex items-center gap-2.5">
                                     <div class="w-8 h-8 rounded-xl bg-sheet border border-line overflow-hidden flex items-center justify-center shrink-0">
                                         <img src="/avatars/${escapeHtml(fileName)}" alt="" class="w-full h-full object-cover" onerror="this.src='/avatars/avatar_cowo_1.png'">
                                     </div>
-                                    <span class="h-2 w-2 shrink-0 rounded-full ${presenceState(s) === 'on' ? 'bg-school' : 'bg-ink-3 opacity-60'}" title="${presenceState(s) === 'on' ? 'Online' : (presenceState(s) === 'done' ? 'Selesai' : 'Offline')}" aria-label="${presenceState(s) === 'on' ? 'Online' : (presenceState(s) === 'done' ? 'Selesai' : 'Offline')}"></span>
+                                    <span class="h-2 w-2 shrink-0 rounded-full ${state === 'on' ? 'bg-school' : 'bg-ink-3 opacity-60'}" title="${stateLabel}" aria-label="${stateLabel}"></span>
                                     <span class="font-bold text-ink text-xs sm:text-sm">${escapeHtml(s.student_name)}</span>
                                 </div>
                             </td>
                             <td class="hidden py-3 px-4 text-center sm:table-cell">
                                 <div class="flex flex-wrap items-center justify-center gap-1">
-                                    ${arenaBadge}
-                                    ${teamBadge}
-                                    ${!arenaBadge && !teamBadge ? '<span class="text-ink-3 text-xs">-</span>' : ''}
+                                    ${arenaBadge}${teamBadge}${!arenaBadge && !teamBadge ? '<span class="text-ink-3 text-xs">-</span>' : ''}
                                 </div>
                             </td>
                             <td class="hidden py-3 px-4 text-center sm:table-cell">
                                 <span class="num font-bold text-xs text-ink-2 bg-sheet px-2 py-1 rounded-lg border border-line">${Number(s.total_time || 0).toFixed(1)}s</span>
                             </td>
-                            <td class="py-3 px-4 text-right">
-                                <span class="num text-base font-extrabold text-ink">${Number(s.score) || 0}</span>
-                            </td>
-
+                            <td class="py-3 px-4 text-right">${gradeCell(gradeOf(s), correctText(s), gradeOf(s) >= KKM)}</td>
                         </tr>
                     `;
                 }).join('');

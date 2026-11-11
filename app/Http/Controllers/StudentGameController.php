@@ -2727,6 +2727,24 @@ class StudentGameController extends Controller
                 }
             }
 
+            // Catat benar/salah per soal (dipakai untuk NILAI murid, bukan poin). Soal berulang setelah
+            // semua soal keluar: yang dicatat hanya jawaban pertama untuk soal tersebut.
+            if (! $data['is_demo'] && $data['participant'] instanceof SessionParticipant && ! empty($state['questions'])) {
+                $qIdx = ((int) $validated['slot'] - 1) % count($state['questions']);
+                $p = $data['participant'];
+                $answers = (array) ($p->answers ?? []);
+                if ($qIdx >= 0 && ! isset($answers['q_'.$qIdx])) {
+                    $answers['q_'.$qIdx] = [
+                        'option_index' => (int) $validated['option_id'],
+                        'is_correct' => (bool) ($res['correct'] ?? false),
+                        'points' => ! empty($res['correct']) ? 10 : 0,
+                        'submitted_at' => now()->toIso8601String(),
+                    ];
+                    $p->answers = $answers;
+                    $p->save();
+                }
+            }
+
             if ($data['is_demo']) {
                 session(["tebak_angka_demo_{$roomCode}" => $state]);
             } elseif ($data['session'] instanceof GameSession) {

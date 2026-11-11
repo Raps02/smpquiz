@@ -10,6 +10,7 @@ use App\Models\GameSession;
 use App\Models\Quiz;
 use App\Models\SessionParticipant;
 use App\Notifications\AppNotification;
+use App\Services\GradeService;
 use App\Services\LiveQuizService;
 use App\Services\PeekService;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +52,8 @@ class SessionController extends Controller
         if ($request->filled('class_name') && $request->class_name !== 'all') {
             $query->where('class_name', $request->class_name);
         }
+
+        ReportController::applyModeFilter($query, $request->query('mode'));
 
         if ($request->filled('search')) {
             $search = trim($request->search);
@@ -300,7 +303,35 @@ class SessionController extends Controller
             ->orderByDesc('score')
             ->orderBy('total_time')
             ->latest()
-            ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id', 'created_at', 'finished_at']);
+            ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id', 'created_at', 'finished_at', 'answers']);
+
+        // Nilai 0–100 dari jawaban benar (bukan poin). Kecepatan hanya penentu bila nilai sama.
+        $gradeRows = GradeService::participants($session, $participants);
+        $gradeById = $gradeRows->keyBy('id');
+        $participants->each(function (SessionParticipant $p) use ($gradeById) {
+            $g = $gradeById[(int) $p->id] ?? null;
+            $p->setAttribute('grade', $g['grade'] ?? 0);
+            $p->setAttribute('correct', $g['correct'] ?? 0);
+            $p->setAttribute('answered', $g['answered'] ?? 0);
+            $p->setAttribute('total_questions', $g['total'] ?? 0);
+            $p->setAttribute('grade_rank', $g['rank'] ?? null);
+            if (isset($g['turn_correct'])) {
+                $p->setAttribute('turn_correct', $g['turn_correct']);
+                $p->setAttribute('turn_answered', $g['turn_answered']);
+            }
+        });
+        $participants->makeHidden('answers');
+        $teamGrades = $session->mode === 'pvp_kelompok'
+            ? GradeService::teams($gradeRows)->map(fn ($t) => [
+                'team' => $t['team'],
+                'rank' => $t['rank'],
+                'grade' => $t['grade'],
+                'count' => $t['count'],
+                'passed' => $t['passed'],
+                'top_name' => $t['top']['name'] ?? null,
+                'top_grade' => $t['top']['grade'] ?? null,
+            ])->values()
+            : collect();
 
         // Status online/offline dari heartbeat murid (lihat PeekService & middleware ResolveParticipantUser).
         $now = time();
@@ -373,6 +404,9 @@ class SessionController extends Controller
             'success' => true,
             'count' => $participants->count(),
             'online_count' => $onlineCount,
+            'team_grades' => $teamGrades,
+            'is_team_quiz' => GradeService::isTeamQuiz($session),
+            'kkm' => GradeService::KKM,
             'is_locked' => (bool) $session->is_locked,
             'status' => $session->status,
             'mode' => $session->mode,
