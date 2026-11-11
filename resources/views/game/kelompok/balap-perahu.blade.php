@@ -832,7 +832,45 @@
         function applyTeamData(teams, quiet = false) {
             state.teamData = teams;
             syncBoatsWithTeams();
+            if (state.raceEnding) return;   // klasemen akhir sudah dikunci
             state.boats.forEach((b) => setTeamCorrect(b, teams[b.id] ? teams[b.id].correct : 0, quiet));
+            checkRaceEnd();
+        }
+
+        /**
+         * Soal habis tetapi perahu belum finis: lomba selesai saat SEMUA tim sudah menjawab semua soalnya.
+         * Juara = jawaban benar terbanyak (jarak terjauh), bukan siapa yang lebih dulu selesai.
+         * Semua perahu lalu melaju ke garis finis sesuai urutan juara, dan klasemen akhir ditampilkan.
+         */
+        function showFinalStandings() {
+            if (state.finalStandingsShown === true) return;
+            state.finalStandingsShown = true;
+            state.raceFinished = true;
+            const evalOpen = document.getElementById('studentEvaluationModal');
+            if (IS_HOST || IS_SPECTATOR || !evalOpen || evalOpen.classList.contains('hidden')) openStandingsModal(true);
+        }
+
+        function checkRaceEnd() {
+            if (state.raceEnding || !state.boats.length) return;
+            const allDone = state.boats.every((b) => state.teamData[b.id] && state.teamData[b.id].done);
+            if (!allDone) return;
+            state.raceEnding = true;
+            const order = [...state.boats].sort((a, b) => {
+                const d = (b.targetMeters || 0) - (a.targetMeters || 0);
+                return d !== 0 ? d : (b.correct || 0) - (a.correct || 0);
+            });
+            order.forEach((b, i) => {
+                b.finalMeters = b.targetMeters || 0;
+                b.finishRank = i + 1;
+                // Juara melaju paling cepat: perahu di belakang menyusul sedikit demi sedikit.
+                setTimeout(() => { b.targetMeters = TRACK_LENGTH_METERS; }, i * 700);
+            });
+            const winner = order[0];
+            showToast('🏁', `Semua soal sudah dijawab! Juara: Tim ${winner.name} (${winner.correct || 0} jawaban benar)`);
+            if (winner.id === state.player.teamId && !IS_SPECTATOR) {
+                triggerDragonTurboVFX(winner, '🏆 JUARA 1!');
+            }
+            setTimeout(showFinalStandings, 12000);
         }
 
         let progressBusy = false;
@@ -853,8 +891,19 @@
                     const t = Number(p.team) >= 1 ? Number(p.team) : (Number(p.id) % 2 === 1 ? 1 : 2);
                     if (!(t >= 1 && t <= TEAM_BOATS_CONFIG.length)) return;
                     if (!teams[t]) teams[t] = { members: [], correct: 0 };
-                    teams[t].members.push({ id: p.id, name: String(p.name || 'Murid') });
+                    teams[t].members.push({
+                        id: p.id,
+                        name: String(p.name || 'Murid'),
+                        answered: Number(p.answered) || 0,
+                        online: p.online !== false,
+                    });
                     teams[t].correct += Number(p.tasks_done) || 0;
+                });
+                // Tim selesai = setiap anggota sudah menjawab semua soal (anggota yang keluar/offline tidak ditunggu).
+                const total = RACE_QUESTIONS.length;
+                Object.values(teams).forEach((t) => {
+                    t.done = t.members.length > 0 && t.members.every((m) => m.answered >= total || !m.online)
+                        && t.members.some((m) => m.answered >= total);
                 });
                 Object.values(teams).forEach((t) => t.members.sort((a, b) => a.id - b.id));
                 applyTeamData(teams, !progressLoaded);
@@ -886,12 +935,14 @@
                     team.members.forEach((m) => {
                         if (m.id === 'me') {
                             m.correct = state.player.correctCount;
+                            m.answered = Math.min(total, state.questionIndex);
                         } else if (m.answered < total && Math.random() < 0.16) {
                             m.answered++;
                             if (Math.random() < 0.7) m.correct++;
                         }
                     });
                     team.correct = team.members.reduce((sum, m) => sum + m.correct, 0);
+                    team.done = team.members.every((m) => m.answered >= total);
                 });
                 applyTeamData(teams, quiet);
             };
@@ -913,6 +964,8 @@
 
         function initBoatsAndTrack() {
             state.raceFinished = false;
+            state.raceEnding = false;
+            state.finalStandingsShown = false;
             state.tick = 0;
             state.waterDroplets = [];
             state.rippleRings = [];
@@ -1706,7 +1759,9 @@
                 // Perahu melaju mulus menuju jarak hasil jawaban benar tim (tidak pernah mundur).
                 const targetX = START_X + (boat.targetMeters || 0) * PIXELS_PER_METER;
                 const gap = targetX - boat.x;
-                const currentVel = gap > 0.5 ? Math.min(6, Math.max(0.4, gap * 0.03)) : 0;
+                // Sprint akhir (semua soal sudah dijawab): melaju cepat ke garis finis (±3 detik).
+                const maxVel = state.raceEnding ? Math.max(6, gap * 0.05) : 6;
+                const currentVel = gap > 0.5 ? Math.min(maxVel, Math.max(state.raceEnding ? 3 : 0.4, gap * 0.03)) : 0;
                 boat.speedNow = currentVel;
                 boat.x += Math.min(currentVel, Math.max(0, gap));
                 boat.distanceMeters = Math.min(
@@ -1746,6 +1801,10 @@
 
             if (finishedBoatsCount === state.boats.length && !state.raceFinished) {
                 state.raceFinished = true;
+            }
+            if (state.raceEnding && finishedBoatsCount === state.boats.length && !state.finalStandingsShown) {
+                setTimeout(showFinalStandings, 1200);
+                state.finalStandingsShown = 'pending';
             }
 
             const leadX = Math.max(...state.boats.map((b) => b.x));
@@ -2142,7 +2201,7 @@
                     });
                 }, 900);
             } else {
-                setTimeout(() => openStandingsModal(true), 900);
+                setTimeout(() => { if (!state.raceEnding) openStandingsModal(false); }, 900);
             }
         }
 
@@ -2314,7 +2373,7 @@
                                 </div>
                             </div>
                             <div class="text-right">
-                                <div class="font-extrabold text-amber-300 text-sm">${Math.floor(b.targetMeters || 0)}m / 1000m</div>
+                                <div class="font-extrabold text-amber-300 text-sm">${Math.floor(b.finalMeters ?? b.targetMeters ?? 0)}m / 1000m</div>
                                 <div class="text-[11px] text-emerald-300 font-bold">${b.correct || 0} jawaban benar</div>
                             </div>
                         </div>

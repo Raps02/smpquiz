@@ -2578,7 +2578,7 @@ class StudentGameController extends Controller
         $sortedList = $session->participants()
             ->orderByDesc('score')
             ->orderBy('total_time')
-            ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id']);
+            ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id', 'answers']);
 
         $myRank = 1;
         $myArenaRank = 1;
@@ -2601,7 +2601,9 @@ class StudentGameController extends Controller
             }
         }
 
-        $participants = $sortedList->map(function ($p) {
+        $participants = $sortedList->map(function ($p) use ($session) {
+            $questionAnswers = array_filter((array) ($p->answers ?? []), fn ($k) => (bool) preg_match('/^q_\d+$/', (string) $k), ARRAY_FILTER_USE_KEY);
+
             return [
                 'id' => $p->id,
                 'name' => $p->student_name,
@@ -2611,6 +2613,11 @@ class StudentGameController extends Controller
                 'arena_id' => (int) $p->arena_id,
                 'team' => (int) $p->team,
                 'tasks_done' => (int) floor($p->score / 100),
+                // Jumlah soal yang sudah dijawab & yang benar (dipakai game kelompok untuk tahu kapan
+                // sebuah tim selesai), serta status online (anggota yang keluar tidak ditunggu).
+                'answered' => count($questionAnswers),
+                'correct' => count(array_filter($questionAnswers, fn ($a) => is_array($a) && ! empty($a['is_correct']))),
+                'online' => PeekService::isOnline($session, (int) $p->id),
             ];
         });
 

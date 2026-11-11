@@ -739,6 +739,8 @@
             streak: 0,
             stamina: 100,
             currentQuestionIdx: 0,
+            // Tim yang sudah menjawab semua soal (soal tidak lagi diulang tanpa akhir).
+            teamsDone: { red: false, blue: false },
             selectedOption: null,
             answersHistory: [],
             isGameOver: false,
@@ -868,6 +870,9 @@
                     if (data.team === state.myTeam && data.qIdx === state.currentQuestionIdx) {
                         handleAnswerResult(data.selectedIndex, data.isCorrect, data.responder);
                     }
+                })
+                .listenForWhisper('team-done', (data) => {
+                    if (data && (data.team === 'red' || data.team === 'blue')) markTeamDone(data.team, false);
                 })
                 .listenForWhisper('rope-pulled', (data) => {
                     if (typeof data.ropePosition === 'number') {
@@ -1107,6 +1112,10 @@
 
             setTimeout(() => {
                 state.currentQuestionIdx++;
+                if (state.currentQuestionIdx >= GAME_CONFIG.questions.length) {
+                    markTeamDone(state.myTeam, true);
+                    return;
+                }
                 renderCurrentQuestion();
             }, 650);
         }
@@ -1165,6 +1174,46 @@
             document.getElementById('ropePosText').textContent = `Posisi Pita: ${statusStr}`;
         }
 
+        /**
+         * Soal habis: dulu soal diulang terus dan pertandingan hanya berakhir bila tali menyentuh ±100.
+         * Kini setiap tim menjawab semua soal sekali; setelah KEDUA tim selesai, pemenang = tim yang
+         * tali/pitanya unggul (seri bila tepat di tengah).
+         */
+        function markTeamDone(team, announce) {
+            if (state.teamsDone[team]) return;
+            state.teamsDone[team] = true;
+            if (team === state.myTeam) {
+                const container = document.getElementById('optionsContainer');
+                if (container) container.innerHTML = '';
+                document.getElementById('questionText').textContent = 'Kelompokmu sudah menjawab semua soal. Menunggu kelompok lawan selesai…';
+                const feedbackEl = document.getElementById('feedbackStatus');
+                if (feedbackEl) {
+                    feedbackEl.className = 'text-info fw-bold';
+                    feedbackEl.textContent = '✓ Semua soal selesai. Pemenang ditentukan dari posisi tali setelah kedua kelompok selesai.';
+                }
+                const turnBadge = document.getElementById('turnStatusBadge');
+                if (turnBadge) {
+                    turnBadge.className = 'badge bg-info text-dark fw-bold rounded-pill px-2.5 py-1';
+                    turnBadge.textContent = '✓ SOAL SELESAI';
+                }
+            }
+            if (announce && state.echoChannel && typeof state.echoChannel.whisper === 'function') {
+                // Diulang beberapa kali agar tetap sampai walau koneksi sempat putus.
+                [0, 1500, 4000].forEach((d) => setTimeout(() => {
+                    try { state.echoChannel.whisper('team-done', { team }); } catch (e) {}
+                }, d));
+            }
+            // Pratinjau guru: tim lawan berisi bot yang tidak menjawab soal → ikut selesai.
+            if (state.roomId === 'DEMO99' && team === state.myTeam) {
+                state.teamsDone.red = true;
+                state.teamsDone.blue = true;
+            }
+            if (state.teamsDone.red && state.teamsDone.blue && !state.isGameOver) {
+                const pos = state.targetRopePos;
+                declareWinner(pos < 0 ? 'red' : pos > 0 ? 'blue' : 'draw');
+            }
+        }
+
         function checkWinCondition() {
             if (state.isGameOver) return;
             if (state.targetRopePos <= -100) {
@@ -1181,18 +1230,30 @@
             const title = document.getElementById('winnerTitle');
             const desc = document.getElementById('winnerDesc');
 
-            if (winnerTeam === 'red') {
+            const byQuestions = state.teamsDone.red && state.teamsDone.blue && Math.abs(state.targetRopePos) < 100;
+            if (winnerTeam === 'draw') {
+                title.className = 'font-game mb-2 text-warning';
+                title.textContent = '🤝 HASIL SERI!';
+            } else if (winnerTeam === 'red') {
                 title.className = 'font-game mb-2 text-danger';
-                title.textContent = '🔴 TIM MERAH MENANG TELAK!';
+                title.textContent = byQuestions ? '🔴 TIM MERAH MENANG!' : '🔴 TIM MERAH MENANG TELAK!';
             } else {
                 title.className = 'font-game mb-2 text-primary';
-                title.textContent = '🔵 TIM BIRU MENANG TELAK!';
+                title.textContent = byQuestions ? '🔵 TIM BIRU MENANG!' : '🔵 TIM BIRU MENANG TELAK!';
             }
 
             const isPlayerWin = winnerTeam === state.myTeam;
-            desc.textContent = isPlayerWin
-                ? `Selamat ${state.playerName}! Tim kamu berhasil menarik tambang melewati garis kemenangan dengan skor ${winnerTeam === 'red' ? state.redScore : state.blueScore} poin!`
-                : `Tim lawan berhasil menarik pita melewati batas. Tetap semangat dan balas di ronde berikutnya!`;
+            if (winnerTeam === 'draw') {
+                desc.textContent = 'Semua soal sudah dijawab dan posisi tali tepat di tengah. Kedua kelompok sama kuat!';
+            } else if (byQuestions) {
+                desc.textContent = isPlayerWin
+                    ? `Semua soal sudah dijawab. Selamat ${state.playerName}! Tali condong ke kelompokmu, jadi kelompokmu menang.`
+                    : 'Semua soal sudah dijawab dan tali condong ke kelompok lawan. Tetap semangat!';
+            } else {
+                desc.textContent = isPlayerWin
+                    ? `Selamat ${state.playerName}! Tim kamu berhasil menarik tambang melewati garis kemenangan dengan skor ${winnerTeam === 'red' ? state.redScore : state.blueScore} poin!`
+                    : `Tim lawan berhasil menarik pita melewati batas. Tetap semangat dan balas di ronde berikutnya!`;
+            }
 
             // Render Review List di Akhir Game
             const reviewList = document.getElementById('tarikTambangReviewList');
@@ -2122,6 +2183,8 @@
             state.stamina = 100;
             state.answersHistory = [];
             state.isGameOver = false;
+            state.currentQuestionIdx = 0;
+            state.teamsDone = { red: false, blue: false };
             updateHudNumbers();
             updateStaminaUI();
             document.getElementById('winnerModal').classList.add('d-none');
