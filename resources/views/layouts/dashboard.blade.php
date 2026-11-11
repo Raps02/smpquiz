@@ -171,7 +171,7 @@
     <!-- Global Pure Vanilla JavaScript Interaction Engine -->
 
     <script>
-    lucide.createIcons();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
     </script>
     <script>
 
@@ -286,9 +286,13 @@
                 const openBtns = document.querySelectorAll(openSelector);
                 const closeBtns = document.querySelectorAll(closeSelector);
                 const modalBd = modal?.querySelector(backdropSelector || '.modalBackdrop');
+                let hideTimer = null;
 
                 function open() {
                     if (!modal) return;
+                    // Batalkan "sembunyikan" yang masih tertunda dari penutupan sebelumnya;
+                    // tanpa ini modal yang dibuka lagi dengan cepat langsung tersembunyi.
+                    clearTimeout(hideTimer);
                     modal.classList.remove('hidden');
                     requestAnimationFrame(() => {
                         modal.classList.remove('opacity-0');
@@ -309,7 +313,8 @@
                         card.classList.remove('scale-100');
                         card.classList.add('scale-95');
                     }
-                    setTimeout(() => {
+                    clearTimeout(hideTimer);
+                    hideTimer = setTimeout(() => {
                         modal.classList.add('hidden');
                     }, 300);
                 }
@@ -350,6 +355,7 @@
 
             // Expose globally for cross-component triggers
             window.openModalSesi = modalSesiController.open;
+            window.closeModalSesi = modalSesiController.close;
             window.openModalAI = modalAIController.open;
             window.openModalImportExcel = modalExcelController.open;
 

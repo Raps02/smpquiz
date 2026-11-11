@@ -268,7 +268,13 @@
         const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang', 'balap_perahu', 'benteng_kuis', 'baseball_3d'];
         const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'block_blast', 'rpg_sekolah', 'balap_lari', 'lantai_runtuh', 'tower_jump', 'ular_tangga', 'balapan_matematika', 'pc_3d_lab', 'tebak_angka'];
 
+        // Tombol tutup & latar sudah ditangani pengendali modal di layout (window.closeModalSesi).
+        // Dulu ada handler kedua di sini sehingga dua "sembunyikan" tertunda saling balapan.
         function closeModalSesiDirectly() {
+            if (typeof window.closeModalSesi === 'function') {
+                window.closeModalSesi();
+                return;
+            }
             if (!modalSesi) return;
             modalSesi.classList.remove('opacity-100');
             modalSesi.classList.add('opacity-0');
@@ -276,7 +282,6 @@
             modalSesiCard?.classList.add('scale-95');
             setTimeout(() => modalSesi.classList.add('hidden'), 200);
         }
-        modalSesi?.querySelectorAll('.btnTutupModal, .btnTutupModalSesi, .modalBackdrop').forEach(btn => btn.addEventListener('click', closeModalSesiDirectly));
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && modalSesi && !modalSesi.classList.contains('hidden')) closeModalSesiDirectly();
         });

@@ -149,10 +149,17 @@
                     selectTheme.dispatchEvent(new Event('change'));
                 }
 
+                // Buka lewat pengendali modal yang sama dengan tombol "Buat sesi baru" di sidebar.
+                if (typeof window.openModalSesi === 'function') {
+                    window.openModalSesi();
+                    return;
+                }
                 modalSesi.classList.remove('hidden');
                 requestAnimationFrame(() => {
-                    modalSesi.classList.replace('opacity-0', 'opacity-100');
-                    modalCard?.classList.replace('scale-95', 'scale-100');
+                    modalSesi.classList.remove('opacity-0');
+                    modalSesi.classList.add('opacity-100');
+                    modalCard?.classList.remove('scale-95');
+                    modalCard?.classList.add('scale-100');
                 });
             });
         });
