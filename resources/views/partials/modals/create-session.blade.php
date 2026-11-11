@@ -106,14 +106,14 @@
                 <fieldset>
                     <legend class="ui-label">Format</legend>
                     <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <label class="cursor-pointer">
+                        <label class="relative cursor-pointer">
                             <input type="radio" name="session_type" value="kuis" id="radioTypeKuis" class="peer sr-only" checked>
                             <span class="qm-choice block p-3.5">
                                 <span class="block text-sm font-semibold text-ink">Kuis di proyektor</span>
                                 <span class="mt-0.5 block text-[13px] text-ink-2">Soal tampil di layar kelas, siswa menjawab A–D di HP.</span>
                             </span>
                         </label>
-                        <label class="cursor-pointer">
+                        <label class="relative cursor-pointer">
                             <input type="radio" name="session_type" value="game" id="radioTypeGame" class="peer sr-only">
                             <span class="qm-choice block p-3.5">
                                 <span class="block text-sm font-semibold text-ink">Game</span>
@@ -214,14 +214,14 @@
                 <fieldset>
                     <legend class="ui-label">Cara bermain</legend>
                     <div class="grid grid-cols-2 gap-2.5">
-                        <label class="cursor-pointer">
+                        <label class="relative cursor-pointer">
                             <input type="radio" name="mode" value="individu" id="radioModeIndividu" class="peer sr-only" checked>
                             <span class="qm-choice block p-3">
                                 <span class="block text-sm font-semibold text-ink">Individu</span>
                                 <span class="block text-[13px] text-ink-2">Peringkat per siswa</span>
                             </span>
                         </label>
-                        <label class="cursor-pointer">
+                        <label class="relative cursor-pointer">
                             <input type="radio" name="mode" value="pvp_kelompok" id="radioModeKelompok" class="peer sr-only">
                             <span class="qm-choice block p-3">
                                 <span class="block text-sm font-semibold text-ink">Kelompok</span>
@@ -267,6 +267,13 @@
 
         const KELOMPOK_KEYS = ['arena', 'kelompok_labirin', 'rebut', 'kata', 'estafet', 'tarik_tambang', 'balap_perahu', 'benteng_kuis', 'baseball_3d'];
         const INDIVIDU_KEYS = ['taman_bermain', 'labirin', 'block_blast', 'rpg_sekolah', 'balap_lari', 'lantai_runtuh', 'tower_jump', 'ular_tangga', 'balapan_matematika', 'pc_3d_lab', 'tebak_angka'];
+
+        // Kotak modal (overflow hidden) tidak boleh ikut ter-scroll saat browser memfokuskan elemen di
+        // dalamnya; yang boleh di-scroll hanya area isi formulir. Dulu kotak bergeser ke atas sehingga
+        // judul hilang dan muncul ruang hitam kosong di bawah tombol.
+        [modalSesiCard, document.getElementById('formCreateSession')].forEach(el => {
+            el?.addEventListener('scroll', () => { if (el.scrollTop !== 0) el.scrollTop = 0; });
+        });
 
         // Tombol tutup & latar sudah ditangani pengendali modal di layout (window.closeModalSesi).
         // Dulu ada handler kedua di sini sehingga dua "sembunyikan" tertunda saling balapan.
