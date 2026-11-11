@@ -284,7 +284,10 @@
     if (MODE !== 'demo') refresh();
     setTimeout(() => {
       busy = false;
-      if (done) renderPlayer(); else renderQuestion(true);
+      if (done) { renderPlayer(); return; }
+      renderQuestion(true);
+      // Jawaban salah: soal berikutnya terkunci 3 detik agar dibaca dulu (tidak menebak asal).
+      if (!d.is_correct && window.QMWrongLock) window.QMWrongLock.lock($('#options'), 3);
     }, d.is_correct ? FEEDBACK_OK_MS : FEEDBACK_NO_MS);
     if (MODE === 'demo') renderPlayer();
   }

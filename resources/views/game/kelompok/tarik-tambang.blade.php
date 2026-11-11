@@ -314,6 +314,8 @@
             }
         }
     </style>
+    {{-- Popup giliran & jeda setelah jawaban salah (lihat public/js/qm-play-aids.js) --}}
+    <script src="{{ asset('js/qm-play-aids.js') }}?v={{ @filemtime(public_path('js/qm-play-aids.js')) }}"></script>
 </head>
 <body class="bg-slate-950 text-slate-100" style="background-color: #0b1220; color: #f8fafc;">
 
@@ -1022,6 +1024,16 @@
                 col.appendChild(btn);
                 container.appendChild(col);
             });
+
+            // Popup giliran: "Sekarang waktunya kamu menjawab!" / "Temanmu X sedang berpikir…"
+            if (!IS_SPECTATOR && !state.isGameOver && window.QMTurnPopup) {
+                window.QMTurnPopup.show(isMyTurn, activeResponder, state.currentQuestionIdx);
+            }
+            // Jawaban regu sebelumnya salah: penjawab soal ini menunggu 3 detik (baca soal dulu).
+            if (state.lockNextQuestion) {
+                state.lockNextQuestion = false;
+                if (isMyTurn && window.QMWrongLock) window.QMWrongLock.lock(container, 3);
+            }
         }
 
         // Kirim jawaban ke server; diulang otomatis bila koneksi putus sesaat.
@@ -1096,6 +1108,7 @@
                 // TIDAK MENAMPILKAN KUNCI JAWABAN SAAT INI (Kunci akan ditampilkan di akhir game)
                 state.streak = 0;
 
+                state.lockNextQuestion = true;
                 const enemyTeam = state.myTeam === 'red' ? 'blue' : 'red';
                 const penalty = Number(GAME_CONFIG.gameplay.penaltyPower);
                 SoundFX.wrong();

@@ -95,6 +95,8 @@
             animation: pulseGlow 1.3s infinite;
         }
     </style>
+    {{-- Popup giliran & jeda setelah jawaban salah (lihat public/js/qm-play-aids.js) --}}
+    <script src="{{ asset('js/qm-play-aids.js') }}?v={{ @filemtime(public_path('js/qm-play-aids.js')) }}"></script>
 </head>
 <body class="relative w-screen h-screen overflow-hidden select-none">
 
@@ -2079,6 +2081,11 @@
                 btn.addEventListener('click', () => handleQuizAnswer(idx, btn, qObj));
                 grid.appendChild(btn);
             });
+            // Jawaban sebelumnya salah: soal ini terkunci 3 detik agar dibaca dulu (tidak menebak asal).
+            if (state.lockNextQuestion && !IS_SPECTATOR && window.QMWrongLock) {
+                state.lockNextQuestion = false;
+                window.QMWrongLock.lock(grid, 3);
+            }
         }
 
         function handleQuizAnswer(chosenIdx, btnEl, qObj) {
@@ -2153,6 +2160,7 @@
                 }, 950);
             } else {
                 SoundFX.playError();
+                state.lockNextQuestion = true;
                 if (myBoat) {
                     const me = myCrewMember(myBoat);
                     if (me) { me.emoji = '💦'; me.emojiTimer = 90; }

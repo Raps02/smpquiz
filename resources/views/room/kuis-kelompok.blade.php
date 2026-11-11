@@ -216,6 +216,8 @@
     }
   </style>
   @include('room.partials.player-fit-style')
+    {{-- Popup giliran & jeda setelah jawaban salah (lihat public/js/qm-play-aids.js) --}}
+    <script src="{{ asset('js/qm-play-aids.js') }}?v={{ @filemtime(public_path('js/qm-play-aids.js')) }}"></script>
 </head>
 <body class="bg-slate-950 text-white min-h-screen flex flex-col select-none overflow-x-hidden">
 
@@ -1412,6 +1414,11 @@
 
       const teamAnswered = state && state.me && state.me.team_answer;
       const canAnswer = isMyTurn && !teamAnswered && state && state.phase === 'question' && remainingSeconds(state) > 0;
+
+      // Popup giliran saat soal baru dimulai: "Sekarang waktunya kamu menjawab!" / "Temanmu X sedang berpikir…"
+      if (window.QMTurnPopup && state && state.phase === 'question' && !teamAnswered && responder) {
+        window.QMTurnPopup.show(isMyTurn, responderName, `${state.index}:${state.started_at_ms}`);
+      }
 
       document.querySelectorAll('#playerButtonsGrid button').forEach(b => {
         if (teamAnswered) return; // ditangani renderPlayerAnswer

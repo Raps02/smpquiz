@@ -63,6 +63,8 @@
             animation: flagWave 2s ease-in-out infinite;
         }
     </style>
+    {{-- Popup giliran & jeda setelah jawaban salah (lihat public/js/qm-play-aids.js) --}}
+    <script src="{{ asset('js/qm-play-aids.js') }}?v={{ @filemtime(public_path('js/qm-play-aids.js')) }}"></script>
 </head>
 <body class="relative w-screen h-screen">
 
@@ -1191,6 +1193,15 @@
                 grid.appendChild(btn);
             });
 
+            // Jawaban sebelumnya salah: soal ini terkunci 3 detik (waktu soal ikut ditambah 3 detik).
+            if (state.lockNextQuestion && window.QMWrongLock) {
+                state.lockNextQuestion = false;
+                state.timer += 3;
+                el('hudTimer').textContent = `⏱️ ${state.timer}s`;
+                el('qTimerText').textContent = `${state.timer}s`;
+                window.QMWrongLock.lock(grid, 3);
+            }
+
             clearInterval(state.timerInterval);
             state.timerInterval = setInterval(() => {
                 state.timer--;
@@ -1224,6 +1235,7 @@
                 if (btns[selectedIndex]) btns[selectedIndex].classList.add('bg-emerald-600', 'border-emerald-400');
             } else {
                 AudioFX.playWrong();
+                if (selectedIndex >= 0) state.lockNextQuestion = true;   // waktu habis bukan tebakan asal
                 if (GAME_CONFIG.myTeam) teamFail(GAME_CONFIG.myTeam);
                 fb.className = 'mt-3 p-3 rounded-xl text-center font-bold text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40';
                 fb.textContent = selectedIndex === -1 ? '⏰ Waktu habis! (0 Poin) Lanjut ke soal berikutnya.' : '⚠️ Jawaban kurang tepat (0 Poin). Lanjut ke soal berikutnya.';

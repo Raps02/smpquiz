@@ -73,6 +73,8 @@
       .icon-btn { width: 38px; height: 38px; font-size: 17px; }
     }
   </style>
+    {{-- Popup giliran & jeda setelah jawaban salah (lihat public/js/qm-play-aids.js) --}}
+    <script src="{{ asset('js/qm-play-aids.js') }}?v={{ @filemtime(public_path('js/qm-play-aids.js')) }}"></script>
 </head>
 <body>
   <div class="wrap">
