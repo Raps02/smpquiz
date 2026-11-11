@@ -215,5 +215,6 @@
   <script src="{{ $assetBase }}js/cars.js?v={{ $assetVersion }}"></script>
   <script src="{{ $assetBase }}js/ui.js?v={{ $assetVersion }}"></script>
   <script src="{{ $assetBase }}js/race.js?v={{ $assetVersion }}"></script>
+@include('partials.student-presence')
 </body>
 </html>

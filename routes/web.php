@@ -98,6 +98,7 @@ Route::post('/game/{room_code}/submit-task', [StudentGameController::class, 'sub
 Route::get('/game/{room_code}/race-state', [StudentGameController::class, 'raceState'])->name('game.race_state');
 Route::get('/game/{room_code}/benteng-state', [StudentGameController::class, 'bentengState'])->name('game.benteng_state');
 Route::get('/game/{room_code}/quiz-state', [StudentGameController::class, 'quizState'])->name('game.quiz_state');
+Route::match(['get', 'post'], '/game/{room_code}/presence', [StudentGameController::class, 'presence'])->middleware('throttle:presence')->name('game.presence');
 Route::get('/game/{room_code}/peek-status', [StudentGameController::class, 'peekStatus'])->middleware('throttle:peek')->name('game.peek_status');
 Route::post('/game/{room_code}/peek-frame', [StudentGameController::class, 'peekUpload'])->middleware('throttle:peek')->name('game.peek_upload');
 Route::match(['get', 'post'], '/game/{room_code}/sync-progress', [StudentGameController::class, 'syncProgress'])->name('game.sync_progress');

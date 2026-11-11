@@ -287,5 +287,6 @@ function finish() {
 @include('game.partials.host-game-controls')
 @include('game.partials.hud-kelompok-engine')
 @include('partials.game.session-watch', ['roomCode' => $roomCode, 'isHost' => $isHost])
+@include('partials.student-presence')
 </body>
 </html>

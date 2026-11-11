@@ -134,6 +134,10 @@
                     <span class="ui-section-icon" aria-hidden="true"><i data-lucide="users"></i></span>
                     Siswa di ruangan
                     <span id="liveCountLabel" class="num ui-badge ui-badge-green">{{ $participants->count() }}</span>
+                    @php
+                        $initialOnline = $participants->filter(fn ($p) => \App\Services\PeekService::isOnline($session, (int) $p->id))->count();
+                    @endphp
+                    <span id="onlineCountLabel" class="num ui-badge gap-1.5 font-semibold" title="Murid yang halaman kuisnya sedang terbuka"><span class="h-2 w-2 rounded-full bg-school" aria-hidden="true"></span><span id="onlineCountText">{{ $initialOnline }} online</span></span>
                 </h2>
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <div id="groupViewToggleWrapper" class="inline-flex flex-wrap gap-1 rounded-xl bg-sheet-muted p-1" role="group" aria-label="Tampilan">
@@ -173,12 +177,15 @@
                         $avatarFile = str_ends_with($rawAvatar, '.png') ? $rawAvatar : $rawAvatar . '.png';
                         $avatarPath = 'avatars/' . $avatarFile;
                     @endphp
+                    @php
+                        $stuState = $stu->finished_at ? 'done' : (\App\Services\PeekService::isOnline($session, (int) $stu->id) ? 'on' : 'off');
+                    @endphp
                     <div class="participant-card pop-in group relative flex flex-col items-center rounded-xl border border-line bg-paper p-2.5 text-center transition-colors hover:border-school/50" data-id="{{ $stu->id }}" data-name="{{ strtolower($stu->student_name) }}">
                         <button type="button" class="btnKickParticipant absolute right-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-sheet text-ink-3 opacity-0 transition-opacity hover:border-danger hover:text-danger focus:opacity-100 group-hover:opacity-100"
                                 data-id="{{ $stu->id }}" data-name="{{ $stu->student_name }}" title="Keluarkan {{ $stu->student_name }}" aria-label="Keluarkan {{ $stu->student_name }}">
                             <i data-lucide="user-x" class="h-3.5 w-3.5" aria-hidden="true"></i>
                         </button>
-                        <div class="mb-2 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sheet-muted sm:h-20 sm:w-20">
+                        <div class="avatar-box mb-2 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sheet-muted transition sm:h-20 sm:w-20 {{ $stuState === 'on' ? '' : 'opacity-50 grayscale' }}">
                             @if(file_exists(public_path($avatarPath)))
                                 <img src="{{ asset($avatarPath) }}" alt="" class="h-full w-full object-cover">
                             @else
@@ -186,6 +193,7 @@
                             @endif
                         </div>
                         <span class="block w-full truncate text-sm font-bold text-ink" title="{{ $stu->student_name }}">{{ $stu->student_name }}</span>
+                        <span class="presence-slot mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold {{ $stuState === 'on' ? 'text-school' : 'text-ink-3' }}" data-state="{{ $stuState }}"><span class="h-1.5 w-1.5 rounded-full {{ $stuState === 'on' ? 'bg-school' : 'bg-ink-3' }}" aria-hidden="true"></span>{{ $stuState === 'on' ? 'Online' : ($stuState === 'done' ? 'Selesai' : 'Offline') }}</span>
                         <div class="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[11px]">
                             @if(!empty($stu->score))<span class="num font-semibold text-ink-2">{{ $stu->score }} poin</span>@endif
                             <div class="team-badge-slot">@if($stu->team)<span class="font-semibold text-ink-3">Kelompok {{ $stu->team }}</span>@endif</div>
@@ -660,9 +668,40 @@
                 }
             });
 
+            let onlineCount = {{ $initialOnline }};
             function updateCounterDisplay(count) {
                 if (studentCountBadge) studentCountBadge.textContent = `${count} Siswa Bergabung`;
                 if (liveCountLabel) liveCountLabel.textContent = `${count}`;
+                const onlineText = document.getElementById('onlineCountText');
+                if (onlineText) onlineText.textContent = `${Math.min(onlineCount, count)} online`;
+            }
+
+            // Status online/offline murid (heartbeat dari halaman kuis murid).
+            function presenceState(p) {
+                if (p.is_finished) return 'done';
+                return p.online ? 'on' : 'off';
+            }
+            function formatLastSeen(sec) {
+                if (sec === null || sec === undefined) return '';
+                if (sec < 60) return `${sec} detik`;
+                if (sec < 3600) return `${Math.floor(sec / 60)} menit`;
+                return `${Math.floor(sec / 3600)} jam`;
+            }
+            function applyPresence(card, p) {
+                const slot = card.querySelector('.presence-slot');
+                if (!slot) return;
+                const state = presenceState(p);
+                const label = state === 'on' ? 'Online' : (state === 'done' ? 'Selesai' : 'Offline');
+                slot.title = state === 'off' && p.last_seen_seconds != null ? `Terakhir aktif ${formatLastSeen(p.last_seen_seconds)} lalu` : '';
+                if (slot.dataset.state === state) return;
+                slot.dataset.state = state;
+                slot.className = 'presence-slot mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold ' + (state === 'on' ? 'text-school' : 'text-ink-3');
+                slot.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${state === 'on' ? 'bg-school' : 'bg-ink-3'}" aria-hidden="true"></span>${label}`;
+                const box = card.querySelector('.avatar-box');
+                if (box) {
+                    box.classList.toggle('opacity-50', state !== 'on');
+                    box.classList.toggle('grayscale', state !== 'on');
+                }
             }
 
             // 4. FILTER PENCARIAN SISWA
@@ -812,8 +851,9 @@
                                     data-id="${p.id}" data-name="${safeStudentName}" title="Keluarkan ${safeStudentName}" aria-label="Keluarkan ${safeStudentName}">
                                     <i data-lucide="user-x" class="h-3.5 w-3.5" aria-hidden="true"></i>
                                 </button>
-                                <div class="mb-2 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sheet-muted sm:h-20 sm:w-20">${avatarMarkup}</div>
+                                <div class="avatar-box mb-2 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sheet-muted transition sm:h-20 sm:w-20">${avatarMarkup}</div>
                                 <span class="block w-full truncate text-sm font-bold text-ink" title="${safeStudentName}">${safeStudentName}</span>
+                                <span class="presence-slot mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold"></span>
                                 <div class="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[11px]">
                                     ${Number(p.score) > 0 ? `<span class="num font-semibold text-ink-2">${Number(p.score)} poin</span>` : ''}
                                     ${arenaBadge}
@@ -822,10 +862,12 @@
                             `;
 
                             participantGrid.appendChild(newCard);
+                            applyPresence(newCard, p);
                         } else {
                             // Update existing card data-team and badge
                             const existingCard = document.querySelector(`.participant-card[data-id="${strId}"]`);
                             if (existingCard) {
+                                applyPresence(existingCard, p);
                                 existingCard.setAttribute('data-team', p.team || '');
                                 const slot = existingCard.querySelector('.team-badge-slot');
                                 if (slot) {
@@ -836,6 +878,7 @@
                     });
 
                     studentCount = json.count !== undefined ? json.count : json.data.length;
+                    if (json.online_count !== undefined) onlineCount = json.online_count;
                     updateCounterDisplay(studentCount);
                     attachKickEvents();
                     attachMoveEvents();
@@ -1270,6 +1313,7 @@
                                     <div class="w-8 h-8 rounded-xl bg-sheet border border-line overflow-hidden flex items-center justify-center shrink-0">
                                         <img src="/avatars/${escapeHtml(fileName)}" alt="" class="w-full h-full object-cover" onerror="this.src='/avatars/avatar_cowo_1.png'">
                                     </div>
+                                    <span class="h-2 w-2 shrink-0 rounded-full ${presenceState(s) === 'on' ? 'bg-school' : 'bg-ink-3 opacity-60'}" title="${presenceState(s) === 'on' ? 'Online' : (presenceState(s) === 'done' ? 'Selesai' : 'Offline')}" aria-label="${presenceState(s) === 'on' ? 'Online' : (presenceState(s) === 'done' ? 'Selesai' : 'Offline')}"></span>
                                     <span class="font-bold text-ink text-xs sm:text-sm">${escapeHtml(s.student_name)}</span>
                                 </div>
                             </td>

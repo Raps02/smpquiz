@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Events\QuizControlEvent;
 use App\Models\GameSession;
+use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\SessionParticipant;
 use App\Services\Games\GuessQuiz\GuessQuizEngine;
 use App\Services\LiveQuizService;
 use App\Services\PeekService;
+use App\Support\PlayerCookie;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -103,13 +105,18 @@ class StudentGameController extends Controller
         $participantId = session('participant_id');
         $isExistingParticipant = $participantId && SessionParticipant::where('game_session_id', $session->id)->where('id', $participantId)->exists();
 
-        if ($session->is_locked && ! $isExistingParticipant) {
-            return redirect('/')
-                ->withInput(['pin' => $cleanPin])
-                ->withErrors(['pin' => 'Ruang kuis telah dikunci oleh Guru pengampu.']);
+        // Identitas peserta dari ruangan LAIN (mis. komputer lab dipakai kelas sebelumnya) tidak boleh
+        // terbawa ke ruangan ini: dulu membuat murid tampil dengan nama orang lain lalu "dikeluarkan".
+        if (! $isExistingParticipant) {
+            session()->forget(['participant_id', 'student_name', 'avatar', 'player_team', 'arena_id']);
+            $cookieRef = PlayerCookie::read($request);
+            if ($cookieRef && $cookieRef['r'] !== $session->room_code) {
+                PlayerCookie::forget();
+            }
         }
 
-        // Simpan room_code yang valid di session browser murid
+        // Ruangan terkunci tetap dibuka sampai form nama: murid yang SUDAH terdaftar bisa masuk lagi
+        // dengan nama yang sama (registerPlayer menolak nama baru selama ruangan terkunci).
         session()->forget(['logged_out_guard', 'left_game_guard', 'left_room_code']);
         session(['room_code' => $session->room_code]);
 
@@ -160,8 +167,11 @@ class StudentGameController extends Controller
             $participant = SessionParticipant::where('game_session_id', $session->id)->find($participantId);
             if ($participant) {
                 $this->markParticipantFinished($participant);
+                PeekService::markOffline($session, (int) $participant->id);
             }
         }
+
+        PlayerCookie::forget();
 
         $finishedRooms = (array) $request->session()->get('finished_rooms', []);
         $finishedRooms[] = (string) $roomCode;
@@ -202,6 +212,16 @@ class StudentGameController extends Controller
     {
         $targetRoom = $roomCode ?: session('room_code') ?: 'DEMO99';
 
+        // Murid keluar dengan sengaja: langsung tampil offline di layar guru.
+        $leavingId = session('participant_id');
+        if ($leavingId && ! Auth::check()) {
+            $leavingRoom = GameSession::where('room_code', session('room_code') ?: $targetRoom)->first();
+            if ($leavingRoom) {
+                PeekService::markOffline($leavingRoom, (int) $leavingId);
+            }
+        }
+        PlayerCookie::forget();
+
         $request->session()->forget([
             'participant_id',
             'room_code',
@@ -234,14 +254,16 @@ class StudentGameController extends Controller
             $token = (string) request()->query('_t');
             $usedTokens = (array) session('used_nav_tokens', []);
 
-            if (in_array($token, $usedTokens, true)) {
+            // Token bekas (halaman di-refresh / dimuat ulang oleh game) tidak boleh melempar murid
+            // yang sah ke beranda — dulu inilah penyebab murid "tiba-tiba mental" ke landing page.
+            if (in_array($token, $usedTokens, true) && ! $this->isRegisteredIn($roomCode)) {
                 return Auth::check() ? redirect()->route('dashboard') : redirect()->route('landing');
             }
 
             $usedTokens[] = $token;
             session(['used_nav_tokens' => array_slice($usedTokens, -50)]);
             session()->forget(['left_game_guard', 'left_room_code']);
-        } elseif (session('left_game_guard') || session('left_room_code') === $roomCode) {
+        } elseif ((session('left_game_guard') || session('left_room_code') === $roomCode) && ! $this->isRegisteredIn($roomCode)) {
             return Auth::check() ? redirect()->route('dashboard') : redirect()->route('landing');
         }
 
@@ -275,8 +297,8 @@ class StudentGameController extends Controller
         $participantId = session('participant_id');
         $participant = null;
 
-        if ($participantId && session('room_code') === $roomCode) {
-            $participant = SessionParticipant::find($participantId);
+        if ($participantId && session('room_code') === $roomCode && $session->exists) {
+            $participant = SessionParticipant::where('game_session_id', $session->id)->find($participantId);
         }
 
         // Jika guru sudah memulai kuis DAN murid sudah terdaftar (atau login sebagai guru), murid langsung dialihkan ke arena bermain
@@ -285,8 +307,48 @@ class StudentGameController extends Controller
         }
 
         $groupDefinitions = SessionController::getGroupDefinitions(8);
+        // Ruangan terkunci & belum terdaftar di browser ini: hanya boleh masuk lagi dengan nama lama.
+        $rejoinOnly = ! $participant && ! Auth::check() && $session->exists && $session->is_locked;
 
-        return view('room.waiting', compact('session', 'participant', 'groupDefinitions'));
+        return view('room.waiting', compact('session', 'participant', 'groupDefinitions', 'rejoinOnly'));
+    }
+
+    /**
+     * Browser ini memegang peserta sah (belum selesai) di ruangan tersebut.
+     */
+    private function isRegisteredIn(string $roomCode): bool
+    {
+        if (Auth::check()) {
+            return false;
+        }
+
+        $participantId = session('participant_id');
+        if (! $participantId || session('room_code') !== $roomCode) {
+            return false;
+        }
+
+        return SessionParticipant::whereKey($participantId)
+            ->whereNull('finished_at')
+            ->whereHas('session', fn ($q) => $q->where('room_code', $roomCode)->where('status', '!=', 'finished'))
+            ->exists();
+    }
+
+    /**
+     * Simpan identitas peserta ke sesi browser + cookie cadangan.
+     */
+    private function rememberParticipant(SessionParticipant $participant, GameSession $session): void
+    {
+        session()->forget(['logged_out_guard', 'left_game_guard', 'left_room_code']);
+        session([
+            'participant_id' => $participant->id,
+            'room_code' => $session->room_code,
+            'student_name' => $participant->student_name,
+            'avatar' => $participant->avatar,
+            'player_team' => $participant->team,
+            'arena_id' => $participant->arena_id ?? 1,
+        ]);
+        PlayerCookie::remember($participant, (string) $session->room_code);
+        PeekService::heartbeat($session, (int) $participant->id);
     }
 
     /**
@@ -345,24 +407,32 @@ class StudentGameController extends Controller
 
         if ($existingParticipant) {
             $currentSessionParticipantId = session('participant_id');
+            $ownedByThisBrowser = $currentSessionParticipantId && (int) $currentSessionParticipantId === (int) $existingParticipant->id;
 
-            // Hanya izinkan reconnect jika sesi browser saat ini memang milik partisipan tersebut
-            if ($currentSessionParticipantId && (int) $currentSessionParticipantId === (int) $existingParticipant->id) {
-                if ($existingParticipant->finished_at !== null) {
-                    return response()->json(['success' => false, 'message' => self::FINISHED_MESSAGE], 422);
-                }
+            if ($ownedByThisBrowser && $existingParticipant->finished_at !== null) {
+                return response()->json(['success' => false, 'message' => self::FINISHED_MESSAGE], 422);
+            }
+
+            // Masuk kembali dengan nama yang sama setelah tidak sengaja menekan Back / menutup browser /
+            // pindah komputer. Diizinkan bila nama itu sedang OFFLINE (tidak ada perangkat lain yang
+            // masih aktif memakainya) dan murid tersebut belum menyelesaikan kuis.
+            $canReclaim = ! $ownedByThisBrowser
+                && $existingParticipant->finished_at === null
+                && ! PeekService::isOnline($session, (int) $existingParticipant->id);
+
+            if (! $ownedByThisBrowser && $existingParticipant->finished_at === null && ! $canReclaim) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Nama "'.$existingParticipant->student_name.'" sedang aktif di perangkat lain. Jika itu memang kamu, tutup perangkat lama lalu tunggu ±15 detik dan coba lagi. Jika bukan, gunakan nama lain atau tambahkan inisial.',
+                ], 422);
+            }
+
+            if ($ownedByThisBrowser || $canReclaim) {
                 if (! empty($validated['avatar'])) {
                     $existingParticipant->update(['avatar' => $validated['avatar']]);
                 }
 
-                session([
-                    'participant_id' => $existingParticipant->id,
-                    'room_code' => $session->room_code,
-                    'student_name' => $existingParticipant->student_name,
-                    'avatar' => $existingParticipant->avatar,
-                    'player_team' => $existingParticipant->team,
-                    'arena_id' => $existingParticipant->arena_id ?? 1,
-                ]);
+                $this->rememberParticipant($existingParticipant, $session);
 
                 return response()->json([
                     'success' => true,
@@ -459,16 +529,8 @@ class StudentGameController extends Controller
             ]);
         });
 
-        // Simpan ke session browser siswa
-        session()->forget(['logged_out_guard', 'left_game_guard', 'left_room_code']);
-        session([
-            'participant_id' => $participant->id,
-            'room_code' => $session->room_code,
-            'student_name' => $participant->student_name,
-            'avatar' => $participant->avatar,
-            'player_team' => $participant->team,
-            'arena_id' => $participant->arena_id,
-        ]);
+        // Simpan ke session browser siswa (+ cookie cadangan untuk masuk kembali)
+        $this->rememberParticipant($participant, $session);
 
         return response()->json([
             'success' => true,
@@ -500,8 +562,13 @@ class StudentGameController extends Controller
                 ->where('game_session_id', $session->id)
                 ->exists();
 
-            if (! $isParticipantActive) {
-                session()->forget(['participant_id', 'student_name', 'avatar', 'player_team']);
+            // Peserta milik ruangan LAIN (sisa sesi lama di browser ini) bukan berarti dikeluarkan guru.
+            if (! $isParticipantActive && SessionParticipant::whereKey($participantId)->exists()) {
+                session()->forget(['participant_id', 'student_name', 'avatar', 'player_team', 'arena_id']);
+                $participantId = null;
+            } elseif (! $isParticipantActive) {
+                session()->forget(['participant_id', 'student_name', 'avatar', 'player_team', 'arena_id']);
+                PlayerCookie::forget();
 
                 return response()->json([
                     'success' => true,
@@ -695,21 +762,27 @@ class StudentGameController extends Controller
             $token = (string) $request->query('_t');
             $usedTokens = (array) $request->session()->get('used_nav_tokens', []);
 
-            if (in_array($token, $usedTokens, true)) {
+            // Murid sah yang me-refresh halaman game (URL masih membawa token lama) tetap di permainan.
+            if (in_array($token, $usedTokens, true) && ! $participant) {
                 return Auth::check() ? redirect()->route('dashboard') : redirect()->route('landing');
             }
 
             $usedTokens[] = $token;
             $request->session()->put('used_nav_tokens', array_slice($usedTokens, -50));
             $request->session()->forget(['left_game_guard', 'left_room_code']);
-        } elseif ((session('left_game_guard') || session('left_room_code') === $session->room_code) && ! $request->filled('name')) {
+        } elseif ((session('left_game_guard') || session('left_room_code') === $session->room_code) && ! $request->filled('name') && ! $participant) {
             return Auth::check() ? redirect()->route('dashboard') : redirect()->route('landing');
         }
 
-        // Jika ruangan terkunci dan bukan host serta belum terdaftar sebagai peserta sah, tolak akses langsung
+        // Ruangan terkunci & browser ini belum terdaftar: arahkan ke form nama. Murid yang pernah masuk
+        // bisa melanjutkan dengan nama yang sama; nama baru tetap ditolak (terlambat bergabung).
         if ($session->exists && $session->is_locked && ! $isHost && ! $participant) {
-            return redirect('/')
-                ->withErrors(['pin' => 'Ruangan kuis sedang dikunci oleh guru.']);
+            if (Auth::check()) {
+                return redirect('/')->withErrors(['pin' => 'Ruangan kuis sedang dikunci oleh guru.']);
+            }
+            session(['room_code' => $session->room_code]);
+
+            return redirect()->route('game.waiting', ['room_code' => $session->room_code]);
         }
 
         // Jika murid belum terdaftar dan sesi belum terkunci, daftarkan otomatis dengan nama default atau input
@@ -724,13 +797,7 @@ class StudentGameController extends Controller
                 // Kolom `team` NOT NULL (default 0): 0 = tanpa tim (sesi individu).
                 'team' => ($session->mode ?? 'individu') === 'pvp_kelompok' ? (int) session('player_team', 1) : 0,
             ]);
-            session([
-                'participant_id' => $participant->id,
-                'room_code' => $session->room_code,
-                'student_name' => $participant->student_name,
-                'avatar' => $participant->avatar,
-                'player_team' => $participant->team,
-            ]);
+            $this->rememberParticipant($participant, $session);
         }
 
         $initialScore = $participant ? (int) $participant->score : 0;
@@ -1524,8 +1591,8 @@ class StudentGameController extends Controller
             'hint' => $petunjuk,
             'pembahasan' => $pembahasan,
             'explanation' => $pembahasan,
-            'komponen' => \App\Models\Question::normalizePcTag($q['komponen'] ?? null, $q['jawab_klik'] ?? false)[0],
-            'jawab_klik' => \App\Models\Question::normalizePcTag($q['komponen'] ?? null, $q['jawab_klik'] ?? false)[1],
+            'komponen' => Question::normalizePcTag($q['komponen'] ?? null, $q['jawab_klik'] ?? false)[0],
+            'jawab_klik' => Question::normalizePcTag($q['komponen'] ?? null, $q['jawab_klik'] ?? false)[1],
         ];
     }
 
@@ -2128,6 +2195,28 @@ class StudentGameController extends Controller
     /**
      * Heartbeat murid + cek apakah guru sedang mengintip layar murid ini (Layar Monitor game solo).
      */
+    /**
+     * Status online/offline murid untuk layar guru.
+     * GET  = heartbeat ("aku masih di ruangan").
+     * POST state=leaving = halaman ditutup / pindah (sendBeacon) → offline beberapa detik kemudian
+     * bila tidak ada halaman ruangan yang segera mengirim heartbeat lagi.
+     */
+    public function presence(Request $request, string $roomCode): JsonResponse
+    {
+        [$session, $participant] = $this->resolvePeekParticipant($roomCode);
+        if (! $session || ! $participant) {
+            return response()->json(['success' => false, 'registered' => false]);
+        }
+
+        if ($request->isMethod('post') && $request->input('state') === 'leaving') {
+            PeekService::markLeaving($session, (int) $participant->id);
+        } else {
+            PeekService::heartbeat($session, (int) $participant->id);
+        }
+
+        return response()->json(['success' => true, 'registered' => true, 'status' => $session->status]);
+    }
+
     public function peekStatus(string $roomCode): JsonResponse
     {
         [$session, $participant] = $this->resolvePeekParticipant($roomCode);

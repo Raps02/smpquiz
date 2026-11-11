@@ -302,7 +302,8 @@ class SecurityAndScoringTest extends TestCase
         $res2->assertJson([
             'success' => false,
         ]);
-        $this->assertStringContainsString('sudah digunakan', $res2->json('message'));
+        // Pemilik nama masih online (baru mendaftar) sehingga browser lain tidak bisa mengambil alih.
+        $this->assertStringContainsString('sedang aktif di perangkat lain', $res2->json('message'));
     }
 
     public function test_session_lobby_ownership_protection(): void
@@ -508,11 +509,17 @@ class SecurityAndScoringTest extends TestCase
         ])->get(route('game.play', ['room_code' => $this->session->room_code]));
         $registeredPlay->assertStatus(200);
 
-        // Pengunjung baru yang belum terdaftar ditolak karena ruangan terkunci
+        // Pengunjung yang belum terdaftar di browser ini diarahkan ke form nama (masuk kembali)...
         $this->flushSession();
         $strangerPlay = $this->get(route('game.play', ['room_code' => $this->session->room_code]));
-        $strangerPlay->assertRedirect('/');
-        $strangerPlay->assertSessionHasErrors('pin');
+        $strangerPlay->assertRedirect(route('game.waiting', ['room_code' => $this->session->room_code]));
+
+        // ...tetapi nama baru tetap ditolak karena ruangan terkunci (terlambat bergabung).
+        $this->postJson(route('game.register_player', $this->session->room_code), [
+            'student_name' => 'Murid Telat',
+            'avatar' => 'avatar_cowo_1',
+        ])->assertStatus(422)->assertJson(['success' => false]);
+        $this->assertSame(1, SessionParticipant::where('game_session_id', $this->session->id)->count());
     }
 
     public function test_save_kelompok_hasil_requires_membership_and_caps_score_tampering(): void

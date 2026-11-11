@@ -660,6 +660,7 @@
         })();
     </script>
     @include('game.partials.peek-client')
+@include('partials.student-presence')
 </body>
 </html>
 

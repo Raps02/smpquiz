@@ -89,8 +89,13 @@
     <!-- Modal: nama & avatar -->
     <div id="modalPlayerRegister" class="fixed inset-0 z-50 {{ $participant ? 'hidden' : 'flex' }} items-end justify-center bg-black/60 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="registerModalTitle">
         <div id="modalPlayerContent" class="max-h-[94vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-line bg-sheet p-5 opacity-0 shadow-2xl sm:rounded-2xl sm:p-7">
-            <h2 id="registerModalTitle" class="text-xl font-bold text-ink">Pilih avatar dan namamu</h2>
-            <p class="mt-1 text-sm text-ink-2">Namamu akan tampil di layar proyektor.</p>
+            @if(!empty($rejoinOnly))
+                <h2 id="registerModalTitle" class="text-xl font-bold text-ink">Masuk kembali ke kuis</h2>
+                <p class="mt-2 rounded-lg border border-l-4 border-line border-l-school bg-school-tint px-3.5 py-2.5 text-sm text-ink-2">Ruangan sudah dikunci guru. Jika tadi kamu sudah bergabung lalu tidak sengaja keluar, ketik <strong class="text-ink">nama yang sama persis</strong> seperti sebelumnya untuk melanjutkan.</p>
+            @else
+                <h2 id="registerModalTitle" class="text-xl font-bold text-ink">Pilih avatar dan namamu</h2>
+                <p class="mt-1 text-sm text-ink-2">Namamu akan tampil di layar proyektor.</p>
+            @endif
 
             <p id="registerErrorBox" class="mt-4 hidden rounded-lg border border-l-4 border-line border-l-danger bg-danger-tint px-3.5 py-2.5 text-sm font-semibold text-danger" role="alert"><span id="registerErrorMsg"></span></p>
 

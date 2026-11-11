@@ -18,6 +18,9 @@ class PeekService
     /** Murid dianggap online bila heartbeat terakhir < N detik. */
     public const ONLINE_WINDOW_SECONDS = 15;
 
+    /** Catatan "terakhir aktif" disimpan cukup lama agar guru tahu kapan murid terakhir online. */
+    public const HEARTBEAT_TTL_SECONDS = 4 * 3600;
+
     /** Target intip hidup selama guru masih menarik frame (diperpanjang setiap polling). */
     public const TARGET_TTL_SECONDS = 12;
 
@@ -33,7 +36,36 @@ class PeekService
 
     public static function heartbeat(GameSession $session, int $participantId): void
     {
-        Cache::put(self::key($session, 'hb:'.$participantId), time(), self::ONLINE_WINDOW_SECONDS * 4);
+        Cache::put(self::key($session, 'hb:'.$participantId), time(), self::HEARTBEAT_TTL_SECONDS);
+    }
+
+    /**
+     * Heartbeat hemat tulis: hanya menyimpan bila catatan terakhir sudah lebih dari 3 detik.
+     * Dipanggil middleware pada setiap request murid ke ruangannya (polling status, jawab soal, dll).
+     */
+    public static function touch(GameSession $session, int $participantId): void
+    {
+        $last = self::lastSeen($session, $participantId);
+        if ($last === null || (time() - $last) >= 3) {
+            self::heartbeat($session, $participantId);
+        }
+    }
+
+    /**
+     * Murid meninggalkan halaman (tab ditutup / pindah halaman). Dianggap offline beberapa detik
+     * kemudian, kecuali halaman berikutnya di ruangan yang sama segera mengirim heartbeat lagi
+     * (mis. pindah dari ruang tunggu ke arena permainan).
+     */
+    public static function markLeaving(GameSession $session, int $participantId, int $graceSeconds = 6): void
+    {
+        $ts = time() - max(0, self::ONLINE_WINDOW_SECONDS - $graceSeconds);
+        Cache::put(self::key($session, 'hb:'.$participantId), $ts, self::HEARTBEAT_TTL_SECONDS);
+    }
+
+    /** Murid keluar dengan sengaja (tombol Keluar / Selesai): langsung offline. */
+    public static function markOffline(GameSession $session, int $participantId): void
+    {
+        self::markLeaving($session, $participantId, -1);
     }
 
     public static function lastSeen(GameSession $session, int $participantId): ?int

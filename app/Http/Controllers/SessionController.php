@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\FiltersByDateRange;
 use App\Events\GameSessionFinished;
 use App\Events\QuizControlEvent;
+use App\Http\Controllers\Concerns\FiltersByDateRange;
 use App\Models\Classroom;
 use App\Models\GameSession;
 use App\Models\Quiz;
@@ -300,7 +300,17 @@ class SessionController extends Controller
             ->orderByDesc('score')
             ->orderBy('total_time')
             ->latest()
-            ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id', 'created_at']);
+            ->get(['id', 'student_name', 'avatar', 'score', 'total_time', 'team', 'arena_id', 'created_at', 'finished_at']);
+
+        // Status online/offline dari heartbeat murid (lihat PeekService & middleware ResolveParticipantUser).
+        $now = time();
+        $participants->each(function (SessionParticipant $p) use ($session, $now) {
+            $lastSeen = PeekService::lastSeen($session, (int) $p->id);
+            $p->setAttribute('online', $lastSeen !== null && ($now - $lastSeen) <= PeekService::ONLINE_WINDOW_SECONDS);
+            $p->setAttribute('last_seen_seconds', $lastSeen ? max(0, $now - $lastSeen) : null);
+            $p->setAttribute('is_finished', $p->finished_at !== null);
+        });
+        $onlineCount = $participants->where('online', true)->count();
 
         $settings = $session->settings ?? [];
         // Sesi individu tidak memiliki pembagian kelompok (data lama diabaikan).
@@ -362,6 +372,7 @@ class SessionController extends Controller
         return response()->json([
             'success' => true,
             'count' => $participants->count(),
+            'online_count' => $onlineCount,
             'is_locked' => (bool) $session->is_locked,
             'status' => $session->status,
             'mode' => $session->mode,

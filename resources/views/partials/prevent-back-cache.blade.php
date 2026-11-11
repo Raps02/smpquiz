@@ -2,10 +2,24 @@
     $qmFallbackRoomCode = $room->code ?? $room->room_code ?? ($session->room_code ?? ($room_code ?? 'DEMO99'));
     $qmLeaveUrl = $exitUrl ?? route('game.leave', ['room_code' => $qmFallbackRoomCode ?: 'DEMO99']);
     $qmDashboardUrl = Auth::check() ? route('dashboard') : route('login');
+    // Murid yang sudah terdaftar di ruangan ini: tombol Back / gestur kembali TIDAK mengeluarkan
+    // murid dari permainan. Halaman tetap / dimuat ulang ke ruangan yang sama (bisa lanjut main).
+    $qmResumeRoom = session('room_code');
+    $qmResumeUrl = (! Auth::check()
+        && session('participant_id')
+        && $qmResumeRoom
+        && $qmResumeRoom !== 'DEMO99'
+        && request()->is('game/*')
+        && ! request()->is('game/preview/*')
+        && request()->route('room_code') === $qmResumeRoom)
+        ? route('game.waiting', ['room_code' => $qmResumeRoom])
+        : null;
 @endphp
+@include('partials.student-presence')
 <script>
     (function () {
         var leaveUrl = @json($qmLeaveUrl);
+        var resumeUrl = @json($qmResumeUrl);
         var dashboardUrl = @json($qmDashboardUrl);
         var pathname = window.location.pathname || '';
 
@@ -40,7 +54,9 @@
 
             hideDocumentImmediately();
 
-            if (isGameOrSession) {
+            if (resumeUrl) {
+                window.location.replace(resumeUrl);
+            } else if (isGameOrSession) {
                 window.location.replace(leaveUrl);
             } else if (isCatalogPage) {
                 window.location.replace(dashboardUrl);
@@ -48,6 +64,23 @@
                 window.location.replace(window.location.href);
             }
             return true;
+        }
+
+        function showStayToast() {
+            try {
+                var el = document.getElementById('qmStayToast');
+                if (!el) {
+                    el = document.createElement('div');
+                    el.id = 'qmStayToast';
+                    el.setAttribute('role', 'status');
+                    el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483000;max-width:min(92vw,420px);padding:10px 16px;border-radius:12px;background:rgba(15,23,42,.94);color:#f8fafc;font:600 14px/1.4 system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35);pointer-events:none;transition:opacity .25s';
+                    el.textContent = 'Kamu masih di dalam permainan. Gunakan tombol Keluar jika ingin keluar.';
+                    (document.body || document.documentElement).appendChild(el);
+                }
+                el.style.opacity = '1';
+                clearTimeout(el.__t);
+                el.__t = setTimeout(function () { el.style.opacity = '0'; }, 2600);
+            } catch (e) {}
         }
 
         // 1. Cek sinkron di <head> sebelum <body> di-render
@@ -67,7 +100,13 @@
                 window.history.pushState({ qmGuard: 1 }, '', window.location.href);
 
                 window.addEventListener('popstate', function (event) {
-                    if (isGameOrSession) {
+                    if (resumeUrl) {
+                        // Tetap di permainan; cukup beri tahu murid cara keluar yang benar.
+                        try {
+                            window.history.pushState({ qmGuard: 1 }, '', window.location.href);
+                        } catch (err) {}
+                        showStayToast();
+                    } else if (isGameOrSession) {
                         hideDocumentImmediately();
                         window.location.replace(leaveUrl);
                     } else if (isCatalogPage) {

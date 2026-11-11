@@ -1113,5 +1113,6 @@
     </script>
     @include('game.partials.peek-client')
     @include('partials.game.session-watch', ['roomCode' => $roomCode, 'isHost' => $isHost])
+@include('partials.student-presence')
 </body>
 </html>
