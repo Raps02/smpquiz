@@ -1,2 +1,9 @@
 User-agent: *
-Disallow:
+Disallow: /dashboard
+Disallow: /game/
+Disallow: /sessions/
+Disallow: /join
+Disallow: /lupa-sandi
+Disallow: /atur-sandi/
+
+Sitemap: https://quizsmpipar.com/sitemap.xml
